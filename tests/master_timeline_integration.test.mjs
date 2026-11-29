@@ -36,8 +36,6 @@ const serverSrc = fs.readFileSync(path.join(ROOT, "frontend", "server.mjs"), "ut
 
 const promptInput = () => ({
   title: "Test Song",
-  genre: "Devotional",
-  visualStyle: "3D Cinematic",
   language: "Hindi",
   sceneSeconds: 3,
   song: { durationSeconds: 24, hasLyrics: true },
@@ -82,7 +80,7 @@ const approvedMaster = () => ({
 // ---------------------------------------------------------------------------
 
 describe("buildScenesPrompt — approved master timeline contract", () => {
-  const base = { input: promptInput(), blueprint: promptBlueprint(), beats: [], startNumber: 1, count: 3, styleLock: "cinematic" };
+  const base = { input: promptInput(), blueprint: promptBlueprint(), beats: [], startNumber: 1, count: 3 };
 
   test("boards without a master timeline get NO timing contract (byte-identical prompt)", () => {
     const out = buildScenesPrompt({ ...base, lyricTiming: [], lineRange: [] });
@@ -264,7 +262,7 @@ describe("server wiring — the approved timeline drives the REAL workflow", () 
     assert.ok(idx > 0, "the approve route never applies the approved timing");
     const before = serverSrc.indexOf("const generationBoard = {", idx);
     assert.ok(before > idx, "the snap must run BEFORE boardToScenario builds the config");
-    assert.ok(serverSrc.indexOf("boardToScenario(generationBoard)", before) > before, "the enriched generation board must be assembled after timing snap");
+    assert.ok(serverSrc.indexOf("boardToScenario(generationBoard", before) > before, "the enriched generation board must be assembled after timing snap");
     assert.ok(serverSrc.includes("timing_corrections: timingCorrections"), "the approve response must report the snaps");
     assert.ok(/applyApprovedTimelineToScenes,\s*\}\s*from\s*"\.\.\/lib\/master_timeline\.mjs"/.test(serverSrc), "the import is missing");
   });

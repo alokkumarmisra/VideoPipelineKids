@@ -41,13 +41,13 @@ test("silence yields no confident beat estimate", () => {
 });
 
 test("Kids song story prompt receives measured analysis as context", () => {
-  const prompt = buildBiblePrompt({ title: "Rhyme", language: "Hindi", genre: "Kids", visualStyle: "Cartoon", targetSeconds: 10, story: "lyrics", song: { fileName: "rhyme.wav", durationSeconds: 10, hasLyrics: true }, songAnalysis: { mood: "gentle", measured: { signal: { bpm: 92, beatTimes: [0.1, 0.75] } } } });
+  const prompt = buildBiblePrompt({ title: "Rhyme", language: "Hindi", targetSeconds: 10, story: "lyrics", song: { fileName: "rhyme.wav", durationSeconds: 10, hasLyrics: true }, songAnalysis: { mood: "gentle", measured: { signal: { bpm: 92, beatTimes: [0.1, 0.75] } } } });
   assert.match(prompt, /AUDIO ANALYSIS/);
   assert.match(prompt, /"bpm":92/);
 });
 
 test("narration audio keeps story-director framing separate from song rules", () => {
-  const prompt = buildBiblePrompt({ title: "Narrated tale", language: "Hindi", genre: "Kids", visualStyle: "Cartoon", targetSeconds: 20, story: "A child finds a lost puppy and returns it home.", sourceAudio: { fileName: "narration.wav", durationSeconds: 20 }, songAnalysis: { mood: "gentle", narrationStyle: "warm" } });
+  const prompt = buildBiblePrompt({ title: "Narrated tale", language: "Hindi", targetSeconds: 20, story: "A child finds a lost puppy and returns it home.", sourceAudio: { fileName: "narration.wav", durationSeconds: 20 }, songAnalysis: { mood: "gentle", narrationStyle: "warm" } });
   assert.match(prompt, /SOURCE AUDIO: SPOKEN NARRATION \/ DIALOGUE/);
   assert.doesNotMatch(prompt, /SOURCE: SONG \(music video/);
 });

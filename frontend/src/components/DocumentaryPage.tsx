@@ -454,7 +454,7 @@ export default function DocumentaryPage({ onOpenProject, onProjectsChanged }: {
     const b = await docCreate({
       title: title.trim(),
       sourceMaterial, instructions,
-      language: "", tone: "", audience: "", visualStyle: "", narrationStyle: "",
+      language: "", tone: "", audience: "", narrationStyle: "",
       narrationVoice: "", musicStyle: "", sourceType: "", characters: "", events: "", locations: "",
     });
     await refreshList();

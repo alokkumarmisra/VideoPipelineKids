@@ -9,7 +9,7 @@ import {
 } from "../lib/director.mjs";
 
 const board = () => ({
-  input: { visualStyle: "3D Preschool Animation" },
+  input: {},
   blueprint: {
     characters: [{ character_id: "rabbit", name: "Rabbit", visual_identity_prompt: "small white rabbit, big eyes" }],
     locations: [{ location_id: "meadow", name: "Meadow", visual_identity_prompt: "wide sunny meadow" }],

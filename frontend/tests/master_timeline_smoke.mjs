@@ -128,8 +128,6 @@ const LYRICS = [
     story: LYRICS,
     language: "Hindi",
     semanticsLanguage: "hi",
-    genre: "Devotional",
-    visualStyle: "3D Cinematic",
     targetSeconds: 24,
     sceneSeconds: 3,
     aspectRatio: "16:9",

@@ -40,16 +40,16 @@ test("invalid explicit asset ids are removed and flagged for review", () => {
 
 test("planning prompt sends compact id/name mappings, not full asset prompts", () => {
   const prompt = buildScenesPrompt({
-    input: { title: "Test", genre: "Drama", visualStyle: "3D", sceneSeconds: 3 },
-    blueprint, beats: [], prevScene: null, startNumber: 1, count: 1, styleLock: "cinematic",
+    input: { title: "Test", sceneSeconds: 3 },
+    blueprint, beats: [], prevScene: null, startNumber: 1, count: 1,
     approvedAssets: assets,
   });
   assert.ok(prompt.includes("SHIV_01=Lord Shiva (v1)"));
   assert.ok(prompt.includes('"asset_refs"'));
-  assert.ok(prompt.includes("For EVERY scene and shot, put each visible approved character, location and object in asset_refs using its exact asset ID"));
+  assert.ok(prompt.includes("whenever an approved asset is visible, attach its exact approved asset ID"));
   assert.ok(prompt.includes("Do not copy asset descriptions, appearance text, prompts, or image paths"));
   assert.ok(prompt.includes('"image_prompt": "", "video_prompt": ""'));
-  assert.ok(prompt.includes("leave image_prompt and video_prompt empty because the server composes them"));
+  assert.ok(prompt.includes("Leave image_prompt and video_prompt empty"));
   assert.ok(!prompt.includes("paste each required verbatim identity"));
   assert.ok(!prompt.includes("verbatim identity paste + global style"));
   assert.ok(!prompt.includes("APPROVED SHIVA DESIGN"));
@@ -58,8 +58,8 @@ test("planning prompt sends compact id/name mappings, not full asset prompts", (
 
 test("boards without approved assets retain self-contained prompt generation", () => {
   const prompt = buildScenesPrompt({
-    input: { title: "Test", genre: "Drama", visualStyle: "3D", sceneSeconds: 3 },
-    blueprint, beats: [], prevScene: null, startNumber: 1, count: 1, styleLock: "cinematic",
+    input: { title: "Test", sceneSeconds: 3 },
+    blueprint, beats: [], prevScene: null, startNumber: 1, count: 1,
   });
   assert.ok(prompt.includes("self-contained image prompt"));
   assert.ok(prompt.includes('"video_prompt": "MOTION ONLY for THIS scene'));
@@ -67,8 +67,8 @@ test("boards without approved assets retain self-contained prompt generation", (
 
 test("repair and single-scene regeneration keep approved asset context compact", () => {
   const scene = { scene_number: 1, title: "Raise the trishul", duration_seconds: 3, characters: ["shiv"], location: "kailash", objects: ["trishul"], image_prompt: "Action: raise it" };
-  const input = { title: "Test", genre: "Drama", visualStyle: "3D", language: "English", chainContinuity: false };
-  const regen = buildRegenPrompt({ input, blueprint, scene, styleLock: "cinematic", approvedAssets: assets });
+  const input = { title: "Test", language: "English", chainContinuity: false };
+  const regen = buildRegenPrompt({ input, blueprint, scene, approvedAssets: assets });
   const repair = buildDirectionRepairPrompt({ input, blueprint, scenes: [scene], issues: ["scene 1: missing camera"], approvedAssets: assets });
   for (const prompt of [regen, repair]) {
     assert.ok(prompt.includes("SHIV_01=Lord Shiva (v1)"));
@@ -88,9 +88,9 @@ test("prompt assembly expands approved assets after planning and carries their r
     video_prompt: "Animate the raised arm", dialogue: [], shots: [],
   };
   const board = {
-    input: { title: "Test", visualStyle: "3D Cinematic", sceneSeconds: 3 },
+    input: { title: "Test", sceneSeconds: 3 },
     blueprint: { ...blueprint, logline: "A divine story" },
-    assetProduction: { assets }, styleLock: "cinematic light lock", scenes: [scene],
+    assetProduction: { assets }, scenes: [scene],
   };
   const config = boardToScenario(board);
   const beat = config.sequence[0];

@@ -173,7 +173,6 @@ import {
   SCENE_BATCH_MIN,
   SCENE_BATCH_MAX,
   sceneCountFor,
-  styleLockFor,
   DIRECTOR_SYSTEM,
   DIRECTOR_PROMPT_RULES,
   normalizeDirectorPromptSettings,
@@ -238,10 +237,8 @@ import {
   kidsDashboardMetrics,
   kidsSlug,
   hasScript,
-  directorStyleFor,
   directorLanguageFor,
   directorAspectFor,
-  directorGenreFor,
 } from "../lib/kids.mjs";
 import {
   kidsOptions,
@@ -3494,7 +3491,6 @@ async function analyzeSongAudio(body = {}) {
       mood: "cheerful, gentle, child-friendly",
       structure: "verse-chorus with repeating motifs",
       narrationStyle: "warm, expressive, clear pronunciation",
-      visualStyle: "bright, colorful, simple shapes",
       educationalFocus: "learning through repetition",
       segments,
       source: "heuristic",
@@ -3510,12 +3506,11 @@ async function analyzeSongAudio(body = {}) {
   try {
     const raw = await llmChatJson({
       system: audioMode === "story"
-        ? `Analyze uploaded spoken narration/dialogue for a children's story video. Reply JSON only. Use transcript and measured facts provided: infer narration delivery, emotional tone, pauses and broad story-audio sections; do not invent words or measurements and do not impose music/beat-cut rules. Return mood, structure, narrationStyle, visualStyle, educationalFocus and 2-6 segments (start/end seconds, label, mood, action) covering 0-${durationSeconds}s. Write everything in English. NEVER write Chinese, Japanese or Korean.`
-        : `You analyze children's songs for AI video generation. Reply with JSON only. Given title, lyrics, duration, genre/language and measured audio features, infer mood, likely narrative/song style and visual recommendations. Do not claim audio measurements. When measured beat times exist, use them as anchors and return 2-6 broad musical sections with approximate boundaries; do not claim verse/chorus as certain without lyric evidence. Return mood, structure, narrationStyle, visualStyle, educationalFocus and segments (start/end seconds, label, mood, action). Segment times must cover 0-${durationSeconds}s. Write everything in English. NEVER write Chinese, Japanese or Korean.`,
+        ? `Analyze uploaded spoken narration/dialogue for a children's story video. Reply JSON only. Use transcript and measured facts provided: infer narration delivery, emotional tone, pauses and broad story-audio sections; do not invent words or measurements and do not impose music/beat-cut rules. Return mood, structure, narrationStyle, educationalFocus and 2-6 segments (start/end seconds, label, mood, action) covering 0-${durationSeconds}s. Write everything in English. NEVER write Chinese, Japanese or Korean.`
+        : `You analyze songs for AI video generation. Reply with JSON only. Given title, lyrics, duration, language and measured audio features, infer mood, likely narrative/song style and visual recommendations. Do not claim audio measurements. When measured beat times exist, use them as anchors and return 2-6 broad musical sections with approximate boundaries; do not claim verse/chorus as certain without lyric evidence. Return mood, structure, narrationStyle, educationalFocus and segments (start/end seconds, label, mood, action). Segment times must cover 0-${durationSeconds}s. Write everything in English. NEVER write Chinese, Japanese or Korean.`,
       user: JSON.stringify({
         title,
         lyrics: hasLyrics ? lyrics.slice(0, 4000) : "(no lyrics — instrumental)",
-        genre,
         language,
         durationSeconds,
         hasLyrics,
@@ -3550,7 +3545,6 @@ async function analyzeSongAudio(body = {}) {
       mood: String(raw.mood || "cheerful, gentle, child-friendly").slice(0, 120),
       structure: String(raw.structure || "verse-chorus").slice(0, 160),
       narrationStyle: String(raw.narrationStyle || "warm, expressive, clear").slice(0, 160),
-      visualStyle: String(raw.visualStyle || "bright, colorful, simple").slice(0, 160),
       educationalFocus: String(raw.educationalFocus || "learning through repetition").slice(0, 160),
       segments: cleanSegments,
       source: "llm",
@@ -3611,13 +3605,13 @@ function analyzeLinesDeterministic(lines, { language = "auto", bible = null, gen
  * The model-assisted pass. The ORIGINAL text always comes from the source
  * lines — the model can only enrich the reading, never replace the line.
  */
-async function enrichSemanticsWithModel(lines, { language = "auto", bible = null, genre = "", styleLock = "", timeoutMs = REQUEST_TIMEOUT_MS } = {}) {
+async function enrichSemanticsWithModel(lines, { language = "auto", bible = null, timeoutMs = REQUEST_TIMEOUT_MS } = {}) {
   const src = arr(lines);
   if (!src.length) return { rows: [], source: "none" };
   try {
     const raw = await llmChatJsonLive({
       system: SEMANTIC_SYSTEM,
-      user: buildSemanticAnalysisPrompt(src, { language, genre, bible, styleLock }),
+      user: buildSemanticAnalysisPrompt(src, { language, bible }),
       maxTokens: 6000,
       temperature: 0.2,
       timeoutMs,
@@ -3630,7 +3624,7 @@ async function enrichSemanticsWithModel(lines, { language = "auto", bible = null
     } catch (e) {
       return { rows: [], source: "offline", warning: `${e.message} — the deterministic analysis is used` };
     }
-    const merged = mergeModelSemantics(raw, src, { language, genre });
+    const merged = mergeModelSemantics(raw, src, { language });
     if (!Array.isArray(merged) || merged.length !== src.length) {
       return { rows: [], source: "malformed", warning: "the model returned an unexpected number of lines — the deterministic analysis is used" };
     }
@@ -3669,13 +3663,14 @@ function attachSemanticsToScenes(board, semantics) {
     if (!sem) continue;
     attachSemantics(scene, sem);
     attached += 1;
-    const check = validateSceneSemantics(scene, sem);
-    if (!check.ok) {
-      issues.push(`Scene ${scene.scene_number}: ${check.errors.slice(0, 2).join("; ")}`);
-      // The deterministic repair fills the camera, the action plan and the
-      // beats from the meaning — it never invents a new action.
+    if (!validateSceneSemantics(scene, sem).ok) {
+      // Repair FIRST, then report. A stale 5s beat list on a 3s scene or an
+      // old placeholder action is fixed deterministically here; reporting the
+      // pre-repair state told the user to regenerate a scene we just repaired.
       repairSceneSemantics(scene, sem);
       repaired += 1;
+      const after = validateSceneSemantics(scene, sem);
+      if (!after.ok) issues.push(`Scene ${scene.scene_number}: ${after.errors.slice(0, 2).join("; ")}`);
     }
   }
   return { attached, repaired, issues };
@@ -3691,7 +3686,9 @@ function boardSemanticIssues(board) {
     const from = Number(scene.line_from) || 0;
     const sem = from ? byId.get(from) : null;
     if (!sem) continue;
-    const check = validateSceneSemantics(scene, sem);
+    // Report the REPAIRED state so old boards with stale beats/placeholders
+    // are not flagged for a defect the pure repair already fixes.
+    const check = validateSceneSemantics(repairSceneSemantics({ ...scene }, sem), sem);
     for (const e of check.errors.slice(0, 3)) issues.push(`Scene ${scene.scene_number}: ${e}`);
     for (const w of (check.warnings || []).slice(0, 2)) issues.push(`Scene ${scene.scene_number}: ${w}`);
   }
@@ -4002,7 +3999,6 @@ async function analyzeKidsLyrics(store, db, project, body = {}) {
         mood: String(raw.mood || "").slice(0, 200),
         structure: String(raw.structure || "").slice(0, 200),
         educational_focus: String(raw.educationalFocus || "").slice(0, 200),
-        visual_style: String(raw.visualStyle || "").slice(0, 200),
         warnings: Array.isArray(raw.warnings) ? raw.warnings.map(String).slice(0, 10) : [],
       };
     } catch (e) {
@@ -4243,7 +4239,6 @@ async function buildKidsTimelineForProject(store, db, project) {
       characters,
       locations,
       props,
-      style: project.visual_style || "",
     });
     return {
       ...row,
@@ -4885,8 +4880,17 @@ function startRun(scenario, opts = {}) {
     if (engine === "wan") argv.push("--wan");
   } else {
     if (opts.imageMode) argv.push("--image-mode", opts.imageMode);
+    // The CLI documented --flux-steps but startRun never forwarded it, making
+    // the knob dead for every UI-triggered run. cfg.fluxSteps still wins when
+    // no explicit value is supplied.
+    if (opts.fluxSteps != null && Number.isFinite(Number(opts.fluxSteps)))
+      argv.push("--flux-steps", String(Math.min(20, Math.max(1, Math.round(Number(opts.fluxSteps))))));
     if (stitch) argv.push("--stitch");
     if (opts.noDialogue) argv.push("--no-dialogue");
+    if (opts.musicBed === true) argv.push("--music-bed");
+    if (opts.musicBed === false) argv.push("--no-music-bed");
+    // Opt-in quality-for-speed: skip LTX's second sampler + latent upsampler.
+    if (opts.fastVideo) argv.push("--fast-video");
     // Connected movie: beat N>1 carries "seamless continuation" TEXT
     // wording (independent pixels — every clip still animates its own
     // keyframe). Devotional boards also set cfg.chainContinuity, so the
@@ -5368,17 +5372,17 @@ async function buildCraftPreview({ description = "", masterPrompt = "", topic = 
 // visual direction; the Description provides the story/content. Empty layers are skipped.
 // Rule-free crafts (rulesDisabled) omit the preset block entirely.
   const briefParts = [];
-  // Preset rules (video-type) — highest priority system rules
-  if (presetContent) {
-    briefParts.push(`Video-type rules (preset "${presetMeta.name}") — follow these for the referencePrompt and every image + motion prompt:\n${presetContent}`);
+  // Description — the user's story/brief (always included when present)
+  if (idea && String(idea).trim()) {
+    briefParts.push(`Description: ${idea}`);
   }
   // Project Master Prompt — visual direction from the project
   if (details && String(details).trim()) {
     briefParts.push(`Master prompt / visual direction: ${details}`);
   }
-  // Description — the user's story/brief (always included when present)
-  if (idea && String(idea).trim()) {
-    briefParts.push(`Description: ${idea}`);
+  // Preset rules (video-type) — highest priority system rules
+  if (presetContent) {
+    briefParts.push(`Video-type rules (preset "${presetMeta.name}") — follow these for the referencePrompt and every image + motion prompt:\n${presetContent}`);
   }
   const user = reference
     ? `Reference example (match its style and level of detail, NOT its subject):\n${JSON.stringify(reference, null, 2)}\n\nNew scenario to craft:\n${briefParts.join("\n\n")}`
@@ -7696,7 +7700,7 @@ const server = http.createServer(async (req, res) => {
           vocalActivity: corrected.vocal_activity || input.whisperxAudio?.activity || null,
           duration: lyricTimelineDuration(board),
           characters: arr(board.blueprint?.characters),
-          style: [input.visualStyle, input.artStyle, input.style].filter((v) => typeof v === "string" && v.trim()),
+          style: [],
           semantics: (board.semantics && board.semantics.lines) || [],
           previous: corrected.master || null,
         });
@@ -7714,10 +7718,7 @@ const server = http.createServer(async (req, res) => {
     // meaning layer, so it can never drift from them; the stored `master`
     // object only carries the manual corrections and the approval state.
     const mstr = (v) => String(v ?? "").trim();
-    const boardVisualStyles = (board) => {
-      const input = (board && board.input) || {};
-      return [input.visualStyle, input.artStyle, input.style].filter((v) => typeof v === "string" && v.trim());
-    };
+    const boardVisualStyles = () => [];
     const castForBoard = (board) => arr(board && board.blueprint && board.blueprint.characters);
     const characterIdentityOf = (board) => {
       const cast = castForBoard(board);
@@ -7737,7 +7738,7 @@ const server = http.createServer(async (req, res) => {
         vocalActivity: timeline.vocal_activity || (board.input && board.input.whisperxAudio && board.input.whisperxAudio.activity) || null,
         duration,
         characters: castForBoard(board),
-        style: boardVisualStyles(board),
+        style: boardVisualStyles(),
         semantics: (board.semantics && board.semantics.lines) || [],
         previous: timeline.master || null,
       });
@@ -7807,15 +7808,11 @@ const server = http.createServer(async (req, res) => {
       updatedAt: b.updatedAt ?? null,
       // Card fields for the Saved Storyboards grid.
       createdAt: b.createdAt ?? null,
-      genre: b.input?.genre ?? null,
-      visualStyle: b.input?.visualStyle ?? null,
       language: b.input?.language ?? null,
       aspectRatio: b.input?.aspectRatio ?? null,
       targetSeconds: b.input?.targetSeconds ?? null,
       logline: b.blueprint?.logline ?? null,
     });
-    const DIRECTOR_GENRES = ["Kids", "Devotional", "Adventure", "Fantasy", "Horror", "Comedy", "Educational", "Custom"];
-    const DIRECTOR_STYLES = ["3D Preschool Animation", "3D Cinematic", "Realistic", "Anime", "Cartoon", "Indian Mythological", "Fantasy", "Custom"];
     const DIRECTOR_LANGS = ["Hindi", "English", "Hinglish"];
     const DIRECTOR_ASPECTS = ["16:9", "9:16", "1:1"];
     const DIRECTOR_AUDIO_EXTS = { ".mp3": "audio/mpeg", ".wav": "audio/wav", ".m4a": "audio/mp4" };
@@ -7859,8 +7856,6 @@ const server = http.createServer(async (req, res) => {
         ? "paste the song lyrics (20+ characters), or leave them empty for an instrumental visual story"
         : "story is too short — paste the full story");
       const language = DIRECTOR_LANGS.includes(b.language) ? b.language : "English";
-      const genre = DIRECTOR_GENRES.includes(b.genre) ? b.genre : "Adventure";
-      const visualStyle = DIRECTOR_STYLES.includes(b.visualStyle) ? b.visualStyle : "3D Cinematic";
       const aspectRatio = DIRECTOR_ASPECTS.includes(b.aspectRatio) ? b.aspectRatio : "16:9";
       // Song mode: the timeline IS the song length (rounded, clamped).
       const audioDuration = song?.durationSeconds || sourceAudio?.durationSeconds;
@@ -7882,16 +7877,6 @@ const server = http.createServer(async (req, res) => {
         semanticsLanguage: ["auto", "hi", "en", "hinglish"].includes(String(b.semanticsLanguage || "").trim().toLowerCase())
           ? String(b.semanticsLanguage || "auto").trim().toLowerCase()
           : "auto",
-        genre,
-        genreCustom: genre === "Custom" ? String(b.genreCustom || "").trim() : "",
-        visualStyle,
-        styleCustom: visualStyle === "Custom" ? String(b.styleCustom || "").trim() : "",
-        // Master Prompt: the UI auto-fills it from the analyzer directive +
-        // visual-style preset and the user may edit it — a non-empty value
-        // becomes THE style lock (styleLockFor prefers it over the
-        // preset/custom text). 20000 chars: the sectioned Song Director
-        // directive is ~12k and must reach the model complete.
-        masterPrompt: String(b.masterPrompt || "").trim().slice(0, 20000),
         directorTemplate: b.directorTemplate === "mahadev_devotional" ? "mahadev_devotional" : "standard",
         targetSeconds,
         sceneSeconds,
@@ -8107,6 +8092,65 @@ const server = http.createServer(async (req, res) => {
           : null,
       });
     }
+    // Optimize the full Director prompt (system + user + master prompt) as a
+    // dry-run preview: the AI tightens the combined brief while keeping every
+    // constraint, id list and JSON-shape instruction intact. Nothing is saved
+    // and nothing is sent to the planner — the result is shown in the Show
+    // Prompt popup only, with token-reduction stats.
+    if (p === "/api/director/optimize-full-prompt" && req.method === "POST") {
+      const body = await readJson(req);
+      const system = String(body.system || "").trim();
+      const user = String(body.user || "").trim();
+      const title = String(body.title || "").trim().slice(0, 120);
+      if (!user && !system) return json(res, 400, { error: "nothing to optimize — system and user are both empty" });
+      const combined = [
+        system ? `SYSTEM:\n${system}` : null,
+        user ? `USER:\n${user}` : null,
+      ].filter(Boolean).join("\n\n");
+      if (combined.length < 40) return json(res, 400, { error: "nothing to optimize — the prompt is empty or too short" });
+      if (combined.length > 120000) return json(res, 400, { error: "prompt too long to optimize (120000 character cap)" });
+      const base = (process.env.LLM_BASE || "").replace(/\/+$/, "");
+      if (!base) throw new Error("LLM_BASE not set — the director needs the local LLM (LM Studio / llama-server).");
+      const est = (t) => Math.round(String(t).length / 4);
+      const d = await llmPostChat(`${base}/v1/chat/completions`, {
+        model: LLM_MODEL,
+        messages: [
+          { role: "system", content: "You are a prompt-optimization assistant for an AI video director. Optimize the given directing prompt (SYSTEM + USER): make it clearer, better structured and free of redundancy so a local LLM follows it more reliably. STRICT RULES: keep EVERY constraint, id list, JSON-shape instruction, duration, placeholder and layout intact; never invent new story details, characters or requirements; never answer the prompt yourself; keep the same language(s). The optimized_prompt value MUST stay PLAIN TEXT in the SAME format as the original prompt — never convert it to JSON, YAML, a table or a summary, never shorten it below half its length, and never wrap the whole prompt in a new data structure. Reply with JSON only: { \"optimized_prompt\": \"<the complete optimized prompt>\" }." },
+          { role: "user", content: JSON.stringify({ ...(title ? { title } : {}), prompt: combined }) },
+        ],
+        temperature: 0.3,
+        max_tokens: 8000,
+        chat_template_kwargs: { enable_thinking: false },
+      }, { tag: "optimize-full-prompt" });
+      const text = String(d.choices?.[0]?.message?.content ?? "");
+      let optimized = "";
+      try {
+        const raw = stripJson(text);
+        optimized = String(raw.optimized_prompt || raw.optimizedPrompt || raw.prompt || "").trim();
+      } catch {
+        let s = text.trim();
+        const fence = s.match(/```(?:json)?\s*([\s\S]*?)\s*```/i);
+        if (fence) s = fence[1].trim();
+        optimized = s.replace(/^optimized[_ ]?prompt\s*:\s*/i, "").trim();
+      }
+      if (!optimized) throw new Error("the optimizer returned an empty prompt — try again");
+      const originalIsJson = combined.startsWith("{");
+      const optimizedIsJson = optimized.startsWith("{") && /"\s*:\s*["{[]/.test(optimized.slice(0, 400));
+      if (!originalIsJson && optimizedIsJson)
+        throw new Error("the optimizer converted the prompt into a data structure instead of plain text — try again (or optimize manually)");
+      const originalChars = combined.length;
+      const optimizedChars = optimized.length;
+      return json(res, 200, {
+        optimized: optimized.slice(0, 120000),
+        tokens: { original: est(combined), optimized: est(optimized) },
+        chars: { original: originalChars, optimized: optimizedChars },
+        reductionPct: originalChars > 0 ? Math.round(((originalChars - optimizedChars) / originalChars) * 100) : 0,
+        savings: originalChars - optimizedChars,
+        usage: d.usage && typeof d.usage === "object"
+          ? { prompt_tokens: Number(d.usage.prompt_tokens) || null, completion_tokens: Number(d.usage.completion_tokens) || null }
+          : null,
+      });
+    }
     // Story audio analysis rides the REAL WhisperX board flow:
     // POST /api/director/boards/:id/audio-upload → .../whisperx/analyze →
     // .../master-timeline (see AGENTS.md). The old /api/story/* stub routes
@@ -8166,7 +8210,6 @@ const server = http.createServer(async (req, res) => {
       const semanticRows = analyzeLinesDeterministic(sourceLines, {
         language: String(input.semanticsLanguage || "auto"),
         bible: blueprint,
-        genre: input.genre,
       });
       const board = writeDirectorBoard({
         id,
@@ -8184,7 +8227,6 @@ const server = http.createServer(async (req, res) => {
         storyPlan: buildStoryPlan({ input, blueprint }),
         scenes: [],
         sceneCount: sceneCountFor(input.targetSeconds, input.sceneSeconds),
-        styleLock: styleLockFor(input.visualStyle, input.styleCustom, input.masterPrompt),
         scenarioName: null,
         error: null,
         createdAt: new Date().toISOString(),
@@ -8314,26 +8356,8 @@ const server = http.createServer(async (req, res) => {
               board.input.language = patch.input.language;
             if (typeof patch.input.analyzerType === "string" && ["story_director", "song_director", "story_from_song_director", "kids_director", "devotional_director"].includes(patch.input.analyzerType))
               board.input.analyzerType = patch.input.analyzerType;
-            if (typeof patch.input.genre === "string" && DIRECTOR_GENRES.includes(patch.input.genre))
-              board.input.genre = patch.input.genre;
-            if (typeof patch.input.genreCustom === "string")
-              board.input.genreCustom = patch.input.genreCustom.trim().slice(0, 40);
-            if (typeof patch.input.visualStyle === "string" && DIRECTOR_STYLES.includes(patch.input.visualStyle)) {
-              board.input.visualStyle = patch.input.visualStyle;
-              // Keep the server-side style lock in step so future batches
-              // ground on the newly chosen style.
-              try { board.styleLock = styleLockFor(board.input.visualStyle, board.input.styleCustom); } catch { /* keep old lock */ }
-            }
-            if (typeof patch.input.styleCustom === "string") {
-              board.input.styleCustom = patch.input.styleCustom.trim().slice(0, 120);
-              try { board.styleLock = styleLockFor(board.input.visualStyle, board.input.styleCustom, board.input.masterPrompt); } catch { /* keep old lock */ }
-            }
-            if (typeof patch.input.masterPrompt === "string") {
-              board.input.masterPrompt = patch.input.masterPrompt.trim().slice(0, 20000);
-              // The Master Prompt is THE style lock when set — refresh so
-              // future batches ground on the edited text.
-              try { board.styleLock = styleLockFor(board.input.visualStyle, board.input.styleCustom, board.input.masterPrompt); } catch { /* keep old lock */ }
-            }
+            // Legacy fields (genre/visualStyle/masterPrompt/styleCustom) are
+            // accepted but ignored — the app no longer uses them.
             // Song boards lock their timeline to the uploaded song length —
             // ignore target edits there (scene pacing stays editable).
             const hasSong = !!(board.input.song && board.input.song.durationSeconds);
@@ -9531,7 +9555,7 @@ except Exception as e:
       }
       const user = buildScenesPrompt({
         input: board.input, blueprint: board.blueprint, prevScene: spec.prevScene,
-        startNumber: spec.done + 1, count: spec.n, styleLock: board.styleLock,
+        startNumber: spec.done + 1, count: spec.n,
         totalScenes: board.sceneCount, priorDialogue: spec.priorDialogue,
         lyricLines: Array.isArray(board.blueprint.lyric_lines) ? board.blueprint.lyric_lines : [],
         lyricTiming: spec.lyricTiming,
@@ -9600,7 +9624,7 @@ except Exception as e:
             id: Number(l.lyric_line_id || l.line_id) || 0,
             text: String(l.lyric_text ?? l.text ?? l.line ?? ""),
           })).filter((l) => l.text),
-          { language: semanticLanguage, bible: board.blueprint, genre: board.input && board.input.genre },
+          { language: semanticLanguage, bible: board.blueprint },
         );
         let semanticRows = deterministicRows;
         if (deterministicRows.length && body.useModel === true) {
@@ -9608,7 +9632,6 @@ except Exception as e:
             deterministicRows.map((r) => ({ id: r.line_id, text: r.source_text })),
             {
               language: semanticLanguage, bible: board.blueprint,
-              genre: board.input && board.input.genre, styleLock: board.styleLock || "",
             },
           );
           if (enriched.rows.length) semanticRows = enriched.rows;
@@ -9663,7 +9686,7 @@ except Exception as e:
             system: DIRECTOR_SYSTEM,
             user: buildScenesPrompt({
               input: board.input, blueprint: board.blueprint, prevScene,
-              startNumber: done + 1, count: attemptN, styleLock: board.styleLock,
+              startNumber: done + 1, count: attemptN,
               totalScenes: board.sceneCount, priorDialogue,
               lyricLines: Array.isArray(board.blueprint.lyric_lines) ? board.blueprint.lyric_lines : [],
               lyricTiming,
@@ -10171,7 +10194,6 @@ except Exception as e:
           input: board.input, blueprint: board.blueprint, scene,
           prevScene: index > 0 ? board.scenes[index - 1] : null,
           nextScene: index < board.scenes.length - 1 ? board.scenes[index + 1] : null,
-          styleLock: board.styleLock,
           approvedAssets: approvedSceneAssets,
           promptAddons: directorPromptAddons(readDirectorPromptSettings()),
         }),
@@ -10334,7 +10356,6 @@ except Exception as e:
         blueprint,
         scenes,
         sceneCount: copyScenes ? (src.sceneCount || scenes.length) : (copyBrief ? sceneCountFor(newInput.targetSeconds, newInput.sceneSeconds) : 0),
-        styleLock: copyBrief || copyScenes ? src.styleLock : "",
         processedTabs: importedTabList,
         ...(copyAudio ? {
           audioTimeline: clone(src.audioTimeline),
@@ -11544,7 +11565,6 @@ except Exception as e:
         analysis: null,
         stage_approvals: {},
         stage_history: [],
-        styleLock: brief.visualStyle,
         sceneCount: 0, shotCount: 0,
         scenarioName: null, project_id: null,
         error: null, createdAt: now, updatedAt: now,
@@ -11635,10 +11655,9 @@ except Exception as e:
           // mark dependent shots stale (status back to WAITING, approved
           // cleared) — images/videos of unrelated shots are never touched.
           if (patch.brief && typeof patch.brief === "object") {
-            for (const k of ["audience", "tone", "visualStyle", "narrationStyle", "narrationVoice", "musicStyle", "instructions", "sourceType"]) {
+            for (const k of ["audience", "tone", "narrationStyle", "narrationVoice", "musicStyle", "instructions", "sourceType"]) {
               if (typeof patch.brief[k] === "string" && patch.brief[k].trim()) board.brief[k] = patch.brief[k].trim().slice(0, 2000);
             }
-            board.styleLock = board.brief.visualStyle;
           }
           if (Array.isArray(patch.characters)) board.characters = patch.characters.map(normalizeDocCharacter);
           if (Array.isArray(patch.locations)) board.locations = patch.locations.map(normalizeDocLocation);
@@ -11845,8 +11864,8 @@ except Exception as e:
                 characters: main ? [main.character_id] : [],
                 location: loc ? loc.location_id : "",
                 flux_prompt: devotionalFill
-                  ? withDevotionalRealism([board.brief.visualStyle, main ? (main.identity_prompt || main.name) : "", loc ? (loc.description || loc.name) : "", `${q.visual_goal || q.title}, cinematic ${["wide", "medium", "close-up"][hi % 3]} framing`].filter(Boolean).join(", "))
-                  : [board.brief.visualStyle, main ? (main.identity_prompt || main.name) : "", loc ? (loc.description || loc.name) : "", `${q.visual_goal || q.title}, cinematic ${["wide", "medium", "close-up"][hi % 3]} framing`].filter(Boolean).join(", "),
+                  ? withDevotionalRealism([main ? (main.identity_prompt || main.name) : "", loc ? (loc.description || loc.name) : "", `${q.visual_goal || q.title}, cinematic ${["wide", "medium", "close-up"][hi % 3]} framing`].filter(Boolean).join(", "))
+                  : [main ? (main.identity_prompt || main.name) : "", loc ? (loc.description || loc.name) : "", `${q.visual_goal || q.title}, cinematic ${["wide", "medium", "close-up"][hi % 3]} framing`].filter(Boolean).join(", "),
                 ltx_prompt: "gentle cinematic motion, clouds drifting, subtle divine glow; keep the exact character, face, clothing, colors, lighting and background from the input image — animate natural motion only",
                 camera: { shot_type: ["Wide Shot", "Medium Shot", "Close-Up"][hi % 3], angle: "Eye Level", movement: "slow cinematic push-in" },
                 audio: { music: true, sfx: false },
@@ -12304,7 +12323,6 @@ except Exception as e:
           system: "You time a story for AI video generation. Reply with JSON only: {\"duration_seconds\": <integer 15-600>, \"reasoning\": \"<one short sentence>\"}. Base it on story length and complexity: short tales 30-60s, medium stories 60-180s, epics 180-600s. Assume ~3s scenes.",
           user: JSON.stringify({
             title: String(body.title || "").slice(0, 120),
-            genre: String(body.genre || "Kids"),
             language: String(body.language || "English"),
             sceneSeconds: Math.min(30, Math.max(1, Number(body.sceneSeconds) || 3)),
             story: story.slice(0, 6000),
@@ -12362,8 +12380,6 @@ except Exception as e:
                 role: "user",
                 content: JSON.stringify({
                   title,
-                  genre: String(body.genre || "Kids").slice(0, 40),
-                  visualStyle: String(body.visualStyle || body.style || "3D Preschool Animation").slice(0, 120),
                   language: String(body.language || "English").slice(0, 24),
                   ...(existing ? { existingInstructions: existing } : {}),
                   story: story.slice(0, 6000),

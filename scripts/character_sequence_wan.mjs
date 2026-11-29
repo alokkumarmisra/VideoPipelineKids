@@ -61,7 +61,7 @@ const cfgNameIdx = args.indexOf("--config-name");
 const cfgName = cfgNameIdx >= 0 && args[cfgNameIdx + 1] ? args[cfgNameIdx + 1] : scenario;
 // --image-mode <value>: same semantics as character_sequence.mjs
 const imageModeIdx = args.indexOf("--image-mode");
-const imageMode = imageModeIdx >= 0 && args[imageModeIdx + 1] ? args[imageModeIdx + 1] : "flux_text_image";
+const imageMode = imageModeIdx >= 0 && args[imageModeIdx + 1] ? args[imageModeIdx + 1] : "flux";
 // --vertical: regenerate every asset at 9:16 into outputs/<scenario>_wan_vertical/
 // (Instagram Reel cut). Never touches the landscape outputs.
 const format = normalizeFormat(args.includes("--vertical") ? VERTICAL : "landscape");
@@ -80,6 +80,9 @@ if (!fs.existsSync(cfgPath)) {
   process.exit(1);
 }
 const cfg = JSON.parse(fs.readFileSync(cfgPath, "utf8"));
+// Music beds are opt-in (an extra ComfyUI job per project).
+if (args.includes("--music-bed")) { cfg.musicBed = true; cfg.skipMusicBed = false; }
+if (args.includes("--no-music-bed")) { cfg.musicBed = false; cfg.skipMusicBed = true; }
 const outDir = path.resolve(here, `../outputs/${outDirName(storageName, "wan", format)}`);
 const prefix = prefixForDir(outDirName(scenario, "wan", format));
 fs.mkdirSync(outDir, { recursive: true });
@@ -92,7 +95,7 @@ const fluxSize = vertical ? { width: VERTICAL_FLUX_WIDTH, height: VERTICAL_FLUX_
 const frame = (prompt) => (vertical ? verticalImagePrompt(prompt) : prompt);
 const move = (motion) => (vertical ? verticalMotionPrompt(motion) : motion);
 // Flux quality: scenario may request higher steps for photoreal detail
-// (documentary devotional boards set fluxSteps=14; default 4 stays fast).
+// (documentary devotional boards set fluxSteps=8; default 4 stays fast).
 const fluxStepsIdx = args.indexOf("--flux-steps");
 const fluxSteps = fluxStepsIdx >= 0 && Number(args[fluxStepsIdx + 1])
   ? Math.min(20, Math.max(1, Math.round(Number(args[fluxStepsIdx + 1]))))
@@ -126,11 +129,11 @@ const opts = {
   buildClip: (motion, image, i) => buildWanGraph({
     prompt: move(motion),
     image,
-    width: vertical ? VERTICAL_WAN_WIDTH : (cfg.width ?? 512),
-    height: vertical ? VERTICAL_WAN_HEIGHT : (cfg.height ?? 512),
+    width: vertical ? VERTICAL_WAN_WIDTH : (cfg.width ?? 384),
+    height: vertical ? VERTICAL_WAN_HEIGHT : (cfg.height ?? 384),
     // Dialogue beats grow to fit their voice audio (lib/tts.mjs).
     length: wanFrames(beatTargetDuration({ outDir, prefix, n: i + 1, beat: cfg.sequence[i], fallback: cfg.duration ?? 3 })),
-    steps: cfg.steps ?? 8,
+    steps: cfg.steps ?? 6,
     negative: cfg.negative,
     prefix: `${storageName}/wan_clip${i + 1}_${fileSlug(cfg.sequence[i].title)}`,
   }),

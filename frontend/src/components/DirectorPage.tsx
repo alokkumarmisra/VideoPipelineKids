@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
 import {
-  alertServiceError, directorAddEntry, directorAnalyze, directorAnalyzeLive, directorApprove, directorAssets, directorBiblePreview, directorBoard, directorBoards, directorDeleteBoard, directorOptimizePrompt,
+  alertServiceError, directorAddEntry, directorAnalyze, directorAnalyzeLive, directorApprove, directorAssets, directorBiblePreview, directorBoard, directorBoards, directorDeleteBoard, directorOptimizePrompt, directorOptimizeFullPrompt,
   directorDuplicateBoard, directorLive, directorPromptPreview, directorRegenEntry, directorRegenScene, directorScenes, directorSongUrl, directorUpdateBoard, fmtRelative, directorDisplayId, getScenario, listOutputs, outScenario, folderOf, saveScenario, suggestDirectorInstructions,
   uploadLyricAudio, startWhisperXAnalysis, getWhisperXJobStatus, directorMasterTimeline, approveMasterTimeline, listScenarios,
   directorGenerateAssets, directorApproveAssets, directorSkipAssets, directorRegenerateAsset, directorUploadAsset, directorAssetFileUrl,
-  type DirectorAssetProduction, type DirectorMasterAsset, type DirectorBoard, type DirectorBoardMeta, type DirectorEntryKind, type DirectorInput, type DirectorLive, type DirectorPromptPreview, type DirectorScene, type DirectorShot, type ImageMode, type MasterTimelineResponse,
+  type DirectorAssetProduction, type DirectorMasterAsset, type DirectorBoard, type DirectorBoardMeta, type DirectorEntryKind, type DirectorInput, type DirectorLive, type DirectorPromptOptimizeFull, type DirectorPromptPreview, type DirectorScene, type DirectorShot, type ImageMode, type MasterTimelineResponse,
 } from "../api";
 import type { ScenarioInfo } from "../types";
 import type { Scenario } from "../types";
@@ -93,29 +93,8 @@ function DirectorAssetPreview({ name, reference, versions = [] }: { name: string
   </>;
 }
 
-const GENRES = ["Kids", "Devotional", "Adventure", "Fantasy", "Horror", "Comedy", "Educational", "Custom"];
-const STYLES = ["3D Preschool Animation", "3D Cinematic", "Realistic", "Anime", "Cartoon", "Indian Mythological", "Fantasy", "Custom"];
-// Master Prompt presets — one per visual style, auto-filled into the Master
-// Prompt box when the style changes (the user can then edit it freely; the
-// edited text is sent as THE style lock). Mirrors STYLE_LOCKS in
-// lib/director.mjs (the frontend cannot import that module).
-const STYLE_MASTER_PROMPTS: Record<string, string> = {
-  "3D Preschool Animation":
-    "Colorful 3D preschool animation, cute rounded characters, big expressive eyes, warm lighting, clean simple backgrounds, soft cinematic rendering",
-  "3D Cinematic":
-    "High-end 3D cinematic animation, detailed characters, dramatic lighting, rich textures, film-quality rendering",
-  Realistic:
-    "Ultra photorealistic highly detailed 8k uhd cinematic film still, natural skin texture, detailed expressive eyes, sharp focus, intricate details, realistic lighting and shadows, volumetric lighting, rich colors, shallow depth of field, no cartoon, no painting, no illustration, no blur",
-  Anime:
-    "Vibrant anime style, clean cel shading, expressive large eyes, dynamic composition, detailed backgrounds",
-  Cartoon:
-    "Classic 2D cartoon style, bold outlines, bright flat colors, playful squash-and-stretch feel",
-  "Indian Mythological":
-    "Ultra photorealistic Indian mythological cinematic film still, highly detailed 8k uhd, divine glowing palette, lifelike faces with natural skin texture and detailed expressive eyes, ornate traditional costumes and jewelry with intricate fabric detail, volumetric temple lighting, sharp focus, epic realistic backgrounds, no cartoon, no painting, no illustration, no blur",
-  Fantasy:
-    "Epic fantasy illustration style, magical glowing accents, lush detailed environments, cinematic atmosphere",
-  Custom: "",
-};
+// Genre, Visual Style, and Master Prompt brief fields were removed.
+// Directing prompts are built from story, analyzer instructions, and scene content.
 
 // Analyzer director types — each with role, task, and instructions
 // Based on the Director instruction prompts for generating story and song videos
@@ -806,15 +785,8 @@ export default function DirectorPage({ onOpenProject, onProjectsChanged, onPlann
   // The language of the SOURCE TEXT for the meaning analysis. "auto" detects
   // it per line (Hindi / English / Hinglish).
   const [semanticsLanguage, setSemanticsLanguage] = useState("auto");
-  const [genre, setGenre] = useState("Adventure");
-  const [genreCustom, setGenreCustom] = useState("");
-  const [visualStyle, setVisualStyle] = useState("3D Cinematic");
-  const [styleCustom, setStyleCustom] = useState("");
   // Analyzer type: selects which director prompt to use
   const [analyzerType, setAnalyzerType] = useState<AnalyzerType>("story_director");
-  // Master Prompt: auto-filled from the visual-style preset on style change,
-  // freely editable — it is sent as THE style lock for every image prompt.
-  const [masterPrompt, setMasterPrompt] = useState(STYLE_MASTER_PROMPTS["3D Cinematic"]);
   const [targetOpt, setTargetOpt] = useState(60);
   const [targetCustom, setTargetCustom] = useState("90");
   const [sceneOpt, setSceneOpt] = useState(3);
@@ -1048,8 +1020,7 @@ export default function DirectorPage({ onOpenProject, onProjectsChanged, onPlann
   const [inputBoard, setInputBoard] = useState<DirectorBoard | null>(null);
   const [inputEditing, setInputEditing] = useState(false);
   const [inputDraft, setInputDraft] = useState({
-    title: "", story: "", language: "English", genre: "Adventure", genreCustom: "",
-    visualStyle: "3D Cinematic", styleCustom: "", masterPrompt: "", targetSeconds: 60,
+    title: "", story: "", language: "English", targetSeconds: 60,
     sceneSeconds: 3, aspectRatio: "16:9", instructions: "",
     includeDialogue: true, chainContinuity: true,
   });
@@ -1086,8 +1057,6 @@ export default function DirectorPage({ onOpenProject, onProjectsChanged, onPlann
     try {
       const r = await suggestDirectorInstructions(story, {
         title: title.trim(),
-        genre: genre === "Custom" && genreCustom.trim() ? genreCustom.trim() : genre,
-        visualStyle: visualStyle === "Custom" && styleCustom.trim() ? styleCustom.trim() : visualStyle,
         language,
         existing: instructions.trim(),
       });
@@ -1245,66 +1214,7 @@ export default function DirectorPage({ onOpenProject, onProjectsChanged, onPlann
     }
   };
 
-  // Build the Master Prompt from the selected Analyzer + Visual Style + Additional Director Instructions
-  const buildMasterPrompt = (analyzer: AnalyzerType, style: string, styleCustomVal: string, additionalInstructions: string) => {
-    const a = ANALYZER_TYPES[analyzer];
-    const stylePreset = style === "Custom" ? (styleCustomVal.trim() || "Custom style — describe the look in full.") : (STYLE_MASTER_PROMPTS[style] ?? "");
-    // Sectioned analyzers (Song Director) render a full structured directive;
-    // the Additional Instructions box overrides the analyzer's own default
-    // bullet list when the user has typed something.
-    const additional = additionalInstructions.trim()
-      || ("additionalDefault" in a && a.additionalDefault ? a.additionalDefault : "")
-      || "(none)";
-    if ("sections" in a && a.sections) {
-      // The directive's style-lock line is a full sentence (ends with a
-      // period); the shared presets are comma lists, so normalize here.
-      const styleLock = /[.!?]$/.test(stylePreset) ? stylePreset : `${stylePreset}.`;
-      const lines: string[] = [
-        `ROLE: ${a.role}`,
-        "",
-        `TASK: ${a.task}`,
-        "",
-        "## INSTRUCTIONS",
-        "",
-      ];
-      a.sections.forEach((sec, i) => lines.push(`### ${i + 1}. ${sec.title}`, "", sec.body, ""));
-      lines.push("## VISUAL STYLE LOCK", "", styleLock, "");
-      lines.push("Apply this style consistently to all scenes while preserving the registered identity of each character, location, and object.", "");
-      lines.push("## ADDITIONAL DIRECTOR INSTRUCTIONS", "", additional, "");
-      if ("objective" in a && a.objective) lines.push("FINAL DIRECTOR OBJECTIVE:", "", a.objective);
-      return lines.join("\n");
-    }
-    const lines = [
-      `ROLE: ${a.role}`,
-      `TASK: ${a.task}`,
-      "INSTRUCTIONS:",
-      ...a.instructions.map((inst, i) => `${i + 1}. ${inst}`),
-      "",
-      "VISUAL STYLE LOCK:",
-      stylePreset,
-      "",
-      "ADDITIONAL DIRECTOR INSTRUCTIONS:",
-      additional
-    ];
-    return lines.join("\n");
-  };
-
-  // Update Master Prompt when Analyzer type changes
-  useEffect(() => {
-    setMasterPrompt(buildMasterPrompt(analyzerType, visualStyle, styleCustom, instructions));
-  }, [analyzerType]);
-
-  // Update Master Prompt when Visual Style changes (append/replace style lock at the end)
-  useEffect(() => {
-    const newPrompt = buildMasterPrompt(analyzerType, visualStyle, styleCustom, instructions);
-    setMasterPrompt(newPrompt);
-  }, [visualStyle, styleCustom]);
-
-  // Update Master Prompt when Additional Director Instructions change
-  useEffect(() => {
-    const newPrompt = buildMasterPrompt(analyzerType, visualStyle, styleCustom, instructions);
-    setMasterPrompt(newPrompt);
-  }, [instructions]);
+  // Master prompt/genre/visual style removed; directing uses analyzer + story content.
 
   // AI/ComfyUI failures pop the centered alert dialog — inline text under
   // the header is too easy to miss mid-flow. A down LLM/ComfyUI API gets its
@@ -1524,12 +1434,10 @@ export default function DirectorPage({ onOpenProject, onProjectsChanged, onPlann
     const input: DirectorInput = {
       title: title.trim(),
       story: story.trim(),
-      analyzerType, masterPrompt: masterPrompt.trim(),
-      language, genre,
+      analyzerType,
+      language,
       // The source language for the meaning analysis (auto | hi | en | hinglish).
       semanticsLanguage,
-      genreCustom: genre === "Custom" ? genreCustom.trim() : "",
-      visualStyle, styleCustom: visualStyle === "Custom" ? styleCustom.trim() : "",
       targetSeconds, sceneSeconds, aspectRatio, instructions: instructions.trim(),
       includeDialogue, chainContinuity,
     };
@@ -1674,11 +1582,8 @@ export default function DirectorPage({ onOpenProject, onProjectsChanged, onPlann
       const r = await directorBiblePreview({
         title: title.trim(),
         story: story.trim(),
-        language, genre,
+        language,
         semanticsLanguage,
-        genreCustom: genre === "Custom" ? genreCustom.trim() : "",
-        visualStyle, styleCustom: visualStyle === "Custom" ? styleCustom.trim() : "",
-        masterPrompt: masterPrompt.trim(),
         targetSeconds, sceneSeconds, aspectRatio, instructions: instructions.trim(),
         includeDialogue, chainContinuity,
       });
@@ -1736,6 +1641,41 @@ export default function DirectorPage({ onOpenProject, onProjectsChanged, onPlann
   // nothing planned or saved. Read-only, so it works even mid-planning.
   const [promptPreview, setPromptPreview] = useState<DirectorPromptPreview | null>(null);
   const [promptLoading, setPromptLoading] = useState(false);
+  // Optimize the full Director prompt (system + user + master prompt) as a
+  // dry-run preview — nothing is saved or sent to the planner.
+  const [promptOptimizing, setPromptOptimizing] = useState(false);
+  const [promptOptimized, setPromptOptimized] = useState<string | null>(null);
+  const [promptTokenStats, setPromptTokenStats] = useState<{ original: number; optimized: number; reductionPct: number; savings: number; chars: { original: number; optimized: number } } | null>(null);
+  const [promptOptimizeError, setPromptOptimizeError] = useState("");
+  const optimizeFullPrompt = async () => {
+    if (promptOptimizing || !promptPreview) return;
+    if (!promptPreview.user && !promptPreview.system) return;
+    setPromptOptimizing(true);
+    setPromptOptimizeError("");
+    setPromptOptimized(null);
+    setPromptTokenStats(null);
+    try {
+      const r = await directorOptimizeFullPrompt({
+        system: promptPreview.system || "",
+        user: promptPreview.user || "",
+        title: (board?.input?.title || "").trim() || undefined,
+      });
+      setPromptOptimized(r.optimized);
+      setPromptTokenStats({
+        original: r.tokens.original,
+        optimized: r.tokens.optimized,
+        reductionPct: r.reductionPct,
+        savings: r.savings,
+        chars: r.chars,
+      });
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : String(e);
+      setPromptOptimizeError(msg);
+      alertIfLlm(msg);
+    } finally {
+      setPromptOptimizing(false);
+    }
+  };
   const onShowPrompt = async () => {
     if (!board || promptLoading) return;
     setPromptLoading(true);
@@ -2166,13 +2106,6 @@ export default function DirectorPage({ onOpenProject, onProjectsChanged, onPlann
       title: str(b.input.title),
       story: str(b.input.story),
       language: str(b.input.language) || "English",
-      genre: str(b.input.genre) || "Adventure",
-      genreCustom: str(b.input.genreCustom),
-      visualStyle: str(b.input.visualStyle) || "3D Cinematic",
-      styleCustom: str(b.input.styleCustom),
-      // Legacy boards predate the Master Prompt — show the style's preset so
-      // the box reflects the lock the server actually derives.
-      masterPrompt: str(b.input.masterPrompt) || STYLE_MASTER_PROMPTS[str(b.input.visualStyle)] || "",
       targetSeconds: Math.max(15, Math.round(Number(b.input.targetSeconds) || 60)),
       sceneSeconds: Math.min(30, Math.max(1, Math.round(Number(b.input.sceneSeconds) || 3))),
       aspectRatio: str(b.input.aspectRatio) || "16:9",
@@ -2223,11 +2156,6 @@ export default function DirectorPage({ onOpenProject, onProjectsChanged, onPlann
           title: inputDraft.title.trim().slice(0, 120),
           story: inputDraft.story.trim().slice(0, 10000),
           language: inputDraft.language,
-          genre: inputDraft.genre,
-          genreCustom: inputDraft.genreCustom.trim().slice(0, 40),
-          visualStyle: inputDraft.visualStyle,
-          styleCustom: inputDraft.styleCustom.trim().slice(0, 120),
-          masterPrompt: inputDraft.masterPrompt.trim().slice(0, 20000),
           targetSeconds: Math.max(15, Math.min(3600, Math.round(Number(inputDraft.targetSeconds) || 60))),
           sceneSeconds: Math.min(30, Math.max(1, Math.round(Number(inputDraft.sceneSeconds) || 3))),
           aspectRatio: inputDraft.aspectRatio,
@@ -2756,7 +2684,7 @@ export default function DirectorPage({ onOpenProject, onProjectsChanged, onPlann
   const storedAnalyzerType = board?.input.analyzerType as AnalyzerType | undefined;
   const storedAnalyzerLabel = storedAnalyzerType && ANALYZER_TYPES[storedAnalyzerType]
     ? ANALYZER_TYPES[storedAnalyzerType].role
-    : (str(board?.input.masterPrompt).match(/^ROLE:\s*(.+)$/m)?.[1] || "Not recorded for this older board");
+    : "Not recorded for this older board";
   const masterAssets = assetProduction?.assets ?? [];
   const masterAssetsGenerated = masterAssets.filter((asset) => Boolean(asset.reference));
   const masterAssetsReady = masterAssets.filter((asset) => asset.status === "review" && Boolean(asset.reference));
@@ -3002,7 +2930,7 @@ export default function DirectorPage({ onOpenProject, onProjectsChanged, onPlann
         const avg = done > 0 ? Math.max(1, shotsDone / done) : 1;
         const shotsTotal = done >= total ? shotsDone : Math.max(total, shotsDone, Math.round(shotsDone + Math.max(0, total - done) * avg));
         const pct = shotsTotal > 0 ? Math.round((shotsDone / shotsTotal) * 100) : 0;
-        const chips = [b.genre, b.visualStyle, b.language, b.aspectRatio].filter(Boolean) as string[];
+        const chips = [b.language, b.aspectRatio].filter(Boolean) as string[];
         const when = b.updatedAt ? Date.parse(b.updatedAt) : null;
         return (
           <article
@@ -3026,7 +2954,7 @@ export default function DirectorPage({ onOpenProject, onProjectsChanged, onPlann
                 className="icon-btn"
                 onClick={(e) => { e.stopPropagation(); void openInputsById(b.id); }}
                 disabled={loadingCardInputs === b.id}
-                title={`View/edit the saved directing inputs for "${b.title}" (project name, story, language, genre, style, durations, instructions)`}
+                title={`View/edit the saved directing inputs for "${b.title}" (project name, story, language, durations, instructions)`}
                 aria-label={`View directing inputs for "${b.title}"`}
               >
                 {loadingCardInputs === b.id ? <Spinner size={12} /> : <span aria-hidden="true">📝</span>}
@@ -3184,15 +3112,6 @@ export default function DirectorPage({ onOpenProject, onProjectsChanged, onPlann
                   {Object.entries(ANALYZER_TYPES).map(([key, val]) => <option key={key} value={key}>{val.role}</option>)}
                 </select>
               </div>
-              <div style={{ flex: "1.5 1 130px" }}>
-                <label htmlFor="dir-style" title="Changing the style updates the Visual Style Lock in the Master Prompt">Visual style</label>
-                <select id="dir-style" value={visualStyle} onChange={(e) => setVisualStyle(e.target.value)}>
-                  {STYLES.map((s) => <option key={s} value={s}>{s}</option>)}
-                </select>
-                {visualStyle === "Custom" && (
-                  <input value={styleCustom} maxLength={120} placeholder="Describe the custom style…" onChange={(e) => setStyleCustom(e.target.value)} style={{ marginTop: 6 }} />
-                )}
-              </div>
               <div style={{ flex: "1.2 1 110px" }}>
                 <label htmlFor="dir-target">Target duration</label>
                 <div style={{ display: "flex", gap: 6, alignItems: "center", flexWrap: "wrap" }}>
@@ -3250,23 +3169,6 @@ export default function DirectorPage({ onOpenProject, onProjectsChanged, onPlann
                 <span aria-hidden="true" style={{ fontSize: 16 }}>🔗</span>
               </label>
             </div>
-            <div style={{ marginTop: 8 }}>
-              <label htmlFor="dir-master" title="Shows the selected Analyzer's task and instructions. The Visual style preset is appended at the end — edit freely. This text is sent as THE style lock appended to every image prompt, so scenes cannot drift off-style.">
-                Master Prompt <span className="hint" style={{ fontWeight: 400 }}>(Analyzer task + instructions + Visual style preset — editable)</span>
-              </label>
-              <textarea
-                id="dir-master"
-                rows={10}
-                value={masterPrompt}
-                maxLength={4000}
-                placeholder="Select an Analyzer to see its task and instructions…"
-                onChange={(e) => setMasterPrompt(e.target.value)}
-                style={{ fontFamily: "monospace", fontSize: 12, whiteSpace: "pre-wrap" }}
-              />
-              <p className="hint" style={{ margin: "4px 0 0" }}>
-                The Analyzer's task and instructions are shown above. The Visual style preset is appended at the end. Your edits are kept and used verbatim.
-              </p>
-            </div>
               <label htmlFor="dir-story" style={{ marginTop: 8 }}>
                 Story
               </label>
@@ -3297,15 +3199,6 @@ export default function DirectorPage({ onOpenProject, onProjectsChanged, onPlann
                 <p className="hint" style={{ margin: "4px 0 0" }}>
                   Every line is read for its meaning before a scene is planned.
                 </p>
-              </div>
-              <div style={{ flex: "1 1 0", minWidth: 110 }}>
-                <label htmlFor="dir-genre">Genre</label>
-                <select id="dir-genre" value={genre} onChange={(e) => setGenre(e.target.value)}>
-                  {GENRES.map((g) => <option key={g} value={g}>{g}</option>)}
-                </select>
-                {genre === "Custom" && (
-                  <input value={genreCustom} maxLength={40} placeholder="Custom genre…" onChange={(e) => setGenreCustom(e.target.value)} style={{ marginTop: 6 }} />
-                )}
               </div>
               <div style={{ flex: "1 1 0", minWidth: 110 }}>
                 <label htmlFor="dir-aspect">Aspect ratio</label>
@@ -3364,15 +3257,7 @@ export default function DirectorPage({ onOpenProject, onProjectsChanged, onPlann
                   Every line is read for its meaning before a scene is planned.
                 </p>
               </div>
-              <div style={{ flex: "1 1 0", minWidth: 110 }}>
-                <label htmlFor="dir-genre2">Genre</label>
-                <select id="dir-genre2" value={genre} onChange={(e) => setGenre(e.target.value)}>
-                  {GENRES.map((g) => <option key={g} value={g}>{g}</option>)}
-                </select>
-                {genre === "Custom" && (
-                  <input value={genreCustom} maxLength={40} placeholder="Custom genre…" onChange={(e) => setGenreCustom(e.target.value)} style={{ marginTop: 6 }} />
-                )}
-              </div>
+
               <div style={{ flex: "1 1 0", minWidth: 110 }}>
                 <label htmlFor="dir-aspect2">Aspect ratio</label>
                 <select id="dir-aspect2" value={aspectRatio} onChange={(e) => setAspectRatio(e.target.value)}>
@@ -3482,15 +3367,7 @@ export default function DirectorPage({ onOpenProject, onProjectsChanged, onPlann
                     Edit freely — this text is sent to the model verbatim in place of the default prompt
                     (the system rules and every downstream stage stay the same). Reset restores the generated prompt.
                   </p>
-                  <details open style={{ marginBottom: 8 }}>
-                    <summary><b>MASTER PROMPT</b> — the style lock (from Analyzer + Visual Style + Additional Instructions) that will be appended to every image prompt</summary>
-                    <textarea
-                      value={masterPrompt}
-                      onChange={(e) => setMasterPrompt(e.target.value)}
-                      style={{ width: "100%", height: "10vh", fontFamily: "monospace", fontSize: 12, resize: "vertical", whiteSpace: "pre-wrap", marginTop: 8, background: "rgba(0,0,0,0.15)", border: "1px solid var(--line, #e5e7eb)", borderRadius: 8, padding: 10 }}
-                      spellCheck={false}
-                    />
-                  </details>
+
                   <details open style={{ marginBottom: 8 }}>
                     <summary><b>USER PROMPT</b> — the story/lyrics + settings sent to the model</summary>
                     <textarea
@@ -3623,7 +3500,7 @@ export default function DirectorPage({ onOpenProject, onProjectsChanged, onPlann
                   </button>
                 </>
               )}
-              {" "}· {board.input.genre} · {board.input.language} · {board.input.aspectRatio} ·
+              {" "}· {board.input.language} · {board.input.aspectRatio} ·
               {" "}{board.scenes.length}/{sceneCap} scenes · 🎞 {boardBeats(board.scenes)}/{boardBeatsTotal(board.scenes, sceneCap)} shots · ~{boardPlannedSeconds(board.scenes)}s/~{Math.round(Number(board.input.song?.durationSeconds ?? board.input.targetSeconds) || 0)}s
               {board.scenarioName ? <> · approved → <b>{board.scenarioName}</b></> : null}
               {" "}· {board.input.includeDialogue === false ? "🔇 silent" : `🎙 ${board.scenes.filter((s) => (s.dialogue ?? []).length).length} dialogue`}
@@ -3666,8 +3543,7 @@ export default function DirectorPage({ onOpenProject, onProjectsChanged, onPlann
                 <div className="dir-saved-brief-field"><span>Analyzer</span><b>{storedAnalyzerLabel}</b></div>
                 <div className="dir-saved-brief-field"><span>Language</span><b>{board.input.language || "—"}</b></div>
                 <div className="dir-saved-brief-field"><span>Source language</span><b>{{ auto: "Auto detect", hi: "Hindi", en: "English", hinglish: "Hinglish" }[str(board.input.semanticsLanguage)] || "Auto detect"}</b></div>
-                <div className="dir-saved-brief-field"><span>Genre</span><b>{board.input.genre || "—"}{board.input.genre === "Custom" && board.input.genreCustom ? ` · ${board.input.genreCustom}` : ""}</b></div>
-                <div className="dir-saved-brief-field"><span>Visual style</span><b>{board.input.visualStyle || "—"}{board.input.visualStyle === "Custom" && board.input.styleCustom ? ` · ${board.input.styleCustom}` : ""}</b></div>
+
                 <div className="dir-saved-brief-field"><span>Target duration</span><b>~{Math.round(Number(board.input.song?.durationSeconds ?? board.input.targetSeconds) || 0)} seconds{board.input.song?.durationSeconds ? " · locked to song" : ""}</b></div>
                 <div className="dir-saved-brief-field"><span>Scene duration</span><b>~{Math.round(Number(board.input.sceneSeconds) || 3)} seconds</b></div>
                 <div className="dir-saved-brief-field"><span>Aspect ratio</span><b>{board.input.aspectRatio || "—"}</b></div>
@@ -3685,7 +3561,7 @@ export default function DirectorPage({ onOpenProject, onProjectsChanged, onPlann
               <details className="dir-saved-brief-details">
                 <summary>Master prompt and additional instructions</summary>
                 <div className="dir-saved-brief-detail-content">
-                  <div><span>Master prompt</span><p>{board.input.masterPrompt || board.styleLock || "Not recorded for this older board."}</p></div>
+
                   <div><span>Additional director instructions</span><p>{board.input.instructions || "None"}</p></div>
                 </div>
               </details>
@@ -4381,7 +4257,12 @@ export default function DirectorPage({ onOpenProject, onProjectsChanged, onPlann
                     );
                     });
                   })()}
-                  {live?.active && (
+                  {live?.active && (() => {
+                    const landed = new Set((board?.scenes ?? []).map((s) => s.scene_number));
+                    const pendingLive = live.scenes.filter((ps) => !ps.scene_number || !landed.has(ps.scene_number));
+                    const showLive = pendingLive.length > 0 || !!live.tail || (!!live.thinking && !!live.reasoning);
+                    if (!showLive) return null;
+                    return (
                     <div
                       className="dir-scene-row typing live"
                       aria-live="polite"
@@ -4392,7 +4273,7 @@ export default function DirectorPage({ onOpenProject, onProjectsChanged, onPlann
                         <span className="dir-scene-row-title">
                           Scenes {live.batchFrom ?? "…"}–{live.batchTo ?? "…"}{" "}
                           {live.thinking && !live.tail ? "thinking…" : "writing…"}
-                          {live.scenes.length > 0 && ` · ${live.scenes.length} scene${live.scenes.length === 1 ? "" : "s"} complete in stream`}
+                          {pendingLive.length > 0 && ` · ${pendingLive.length} scene${pendingLive.length === 1 ? "" : "s"} in stream`}
                         </span>
                         <span className="muted" style={{ fontSize: 11 }}>
                           {live.llmElapsedMs != null
@@ -4402,7 +4283,7 @@ export default function DirectorPage({ onOpenProject, onProjectsChanged, onPlann
                         </span>
                         <span className="muted" style={{ fontSize: 11 }}>read-only · planning unaffected</span>
                       </div>
-                      {live.scenes.map((ps, k) => (
+                      {pendingLive.map((ps, k) => (
                         <div className="live-scene" key={ps.scene_number || `live-${k}`}>
                           <span className="live-scene-num" aria-hidden="true">
                             {ps.scene_number ? `S${ps.scene_number}` : "S…"}
@@ -4434,7 +4315,8 @@ export default function DirectorPage({ onOpenProject, onProjectsChanged, onPlann
                         </p>
                       )}
                     </div>
-                  )}
+                    );
+                  })()}
                   {!live?.active && board.scenePlanningMetrics?.batches?.length ? (() => {
                     const latest = board.scenePlanningMetrics.batches[board.scenePlanningMetrics.batches.length - 1];
                     const retryCount = Math.max(0, latest.attempts.length - 1);
@@ -4928,21 +4810,59 @@ export default function DirectorPage({ onOpenProject, onProjectsChanged, onPlann
                 <summary><b>SYSTEM message</b> — the shared director rules</summary>
                 <pre style={{ whiteSpace: "pre-wrap", wordBreak: "break-word", maxHeight: 320, overflowY: "auto", background: "rgba(0,0,0,0.25)", padding: 10, borderRadius: 8 }}>{promptPreview.system || "(empty)"}</pre>
               </details>
-              <details style={{ marginTop: 8 }}>
-                <summary><b>MASTER PROMPT</b> — the style lock (from Analyzer + Visual Style)</summary>
-                <pre style={{ whiteSpace: "pre-wrap", wordBreak: "break-word", maxHeight: 200, overflowY: "auto", background: "rgba(0,0,0,0.25)", padding: 10, borderRadius: 8 }}>{masterPrompt || "(empty)"}</pre>
-              </details>
+
             </>
           )}
           <div className="dlg-actions" style={{ marginTop: 12 }}>
             {!promptPreview.ready && promptPreview.user && (
-              <button
-                className="ghost"
-                onClick={() => { try { void navigator.clipboard.writeText(`SYSTEM:\n${promptPreview.system || ""}\n\nUSER:\n${promptPreview.user || ""}`); } catch { /* clipboard unavailable */ } }}
-                title="Copy system + user prompt to clipboard"
-              >
-                Copy
-              </button>
+              <>
+                <button
+                  className="ghost"
+                  onClick={() => { try { void navigator.clipboard.writeText(`SYSTEM:\n${promptPreview.system || ""}\n\nUSER:\n${promptPreview.user || ""}`); } catch { /* clipboard unavailable */ } }}
+                  title="Copy system + user prompt to clipboard"
+                >
+                  Copy
+                </button>
+                <button
+                  className="ghost"
+                  onClick={optimizeFullPrompt}
+                  disabled={promptOptimizing || !!promptOptimized}
+                  title="Ask the AI to tighten the combined SYSTEM + USER + MASTER PROMPT (dry-run only — nothing is saved or sent to the planner)"
+                >
+                  {promptOptimizing ? "Optimizing…" : "Optimize prompt"}
+                </button>
+              </>
+            )}
+            {promptOptimizeError && <p className="error" role="alert" style={{ margin: "8px 0 0", fontSize: 12 }}>{promptOptimizeError}</p>}
+            {promptOptimized && (
+              <>
+                <details open style={{ marginTop: 10 }}>
+                  <summary><b>✨ Optimized prompt</b> (AI-tightened — copy to reuse)</summary>
+                  <pre style={{ whiteSpace: "pre-wrap", wordBreak: "break-word", maxHeight: 300, overflowY: "auto", background: "rgba(0,0,0,0.25)", padding: 10, borderRadius: 8 }}>{promptOptimized}</pre>
+                  <button
+                    className="ghost"
+                    onClick={() => { try { void navigator.clipboard.writeText(promptOptimized || ""); } catch { /* clipboard unavailable */ } }}
+                    title="Copy optimized prompt to clipboard"
+                    style={{ marginTop: 8 }}
+                  >
+                    Copy optimized prompt
+                  </button>
+                  {promptTokenStats && (
+                    <p className="hint" style={{ margin: "8px 0 0", fontSize: 12 }}>
+                      Token reduction: <b>{promptTokenStats.original}</b> → <b>{promptTokenStats.optimized}</b> approx. tokens
+                      ({promptTokenStats.reductionPct}% smaller, ~{promptTokenStats.savings} tokens saved)·
+                      chars <b>{promptTokenStats.chars.original}</b> → <b>{promptTokenStats.chars.optimized}</b>. This is a preview only — nothing is saved or sent to the planner.
+                    </p>
+                  )}
+                </details>
+                <button
+                  className="ghost"
+                  onClick={() => { setPromptOptimized(null); setPromptTokenStats(null); setPromptOptimizeError(""); }}
+                  title="Hide optimized preview"
+                >
+                  Hide optimized preview
+                </button>
+              </>
             )}
             <button className="primary" onClick={() => setPromptPreview(null)} title="Close preview">Close</button>
           </div>
@@ -4975,14 +4895,10 @@ export default function DirectorPage({ onOpenProject, onProjectsChanged, onPlann
               <div className="shotlist-detail-label">Story{inputBoard.input.song ? " / lyrics" : ""}</div>
               <p style={{ whiteSpace: "pre-wrap", maxHeight: 220, overflowY: "auto" }}>{str(inputBoard.input.story) || "—"}</p>
               <div className="dir-scene-row-head" style={{ display: "flex", gap: 16, flexWrap: "wrap" }}>
-                <span><span className="shotlist-detail-label">Analyzer</span><p style={{ margin: "2px 0 0" }}>{inputBoard.input.analyzerType && ANALYZER_TYPES[inputBoard.input.analyzerType as AnalyzerType] ? ANALYZER_TYPES[inputBoard.input.analyzerType as AnalyzerType].role : (str(inputBoard.input.masterPrompt).match(/^ROLE:\s*(.+)$/m)?.[1] || "Not recorded for this older board")}</p></span>
+                <span><span className="shotlist-detail-label">Analyzer</span><p style={{ margin: "2px 0 0" }}>{inputBoard.input.analyzerType && ANALYZER_TYPES[inputBoard.input.analyzerType as AnalyzerType] ? ANALYZER_TYPES[inputBoard.input.analyzerType as AnalyzerType].role : "Not recorded for this older board"}</p></span>
                 <span><span className="shotlist-detail-label">Language</span><p style={{ margin: "2px 0 0" }}>{str(inputBoard.input.language) || "—"}</p></span>
-                <span><span className="shotlist-detail-label">Genre</span><p style={{ margin: "2px 0 0" }}>{str(inputBoard.input.genre) || "—"}{inputBoard.input.genre === "Custom" && inputBoard.input.genreCustom ? ` (${inputBoard.input.genreCustom})` : ""}</p></span>
-                <span><span className="shotlist-detail-label">Visual style</span><p style={{ margin: "2px 0 0" }}>{str(inputBoard.input.visualStyle) || "—"}{inputBoard.input.visualStyle === "Custom" && inputBoard.input.styleCustom ? ` (${inputBoard.input.styleCustom})` : ""}</p></span>
                 <span><span className="shotlist-detail-label">Aspect ratio</span><p style={{ margin: "2px 0 0" }}>{str(inputBoard.input.aspectRatio) || "—"}</p></span>
               </div>
-              <div className="shotlist-detail-label" style={{ marginTop: 8 }}>Master prompt</div>
-              <p style={{ whiteSpace: "pre-wrap" }}>{str(inputBoard.input.masterPrompt) || "—"}</p>
               <div className="dir-scene-row-head" style={{ display: "flex", gap: 16, flexWrap: "wrap", marginTop: 8 }}>
                 <span><span className="shotlist-detail-label">Target duration</span><p style={{ margin: "2px 0 0" }}>~{Math.round(Number(inputBoard.input.song?.durationSeconds ?? inputBoard.input.targetSeconds) || 0)}s{inputBoard.input.song?.durationSeconds ? " (🔒 song length)" : ""}</p></span>
                 <span><span className="shotlist-detail-label">Scene duration (AI pace hint)</span><p style={{ margin: "2px 0 0" }}>~{inputBoard.input.sceneSeconds}s</p></span>
@@ -5030,34 +4946,7 @@ export default function DirectorPage({ onOpenProject, onProjectsChanged, onPlann
                     {LANGS.map((l) => <option key={l} value={l}>{l}</option>)}
                   </select>
                 </div>
-                <div>
-                  <label>Genre</label>
-                  <select value={inputDraft.genre} onChange={(e) => setInputDraft((d) => ({ ...d, genre: e.target.value }))}>
-                    {GENRES.map((g) => <option key={g} value={g}>{g}</option>)}
-                  </select>
-                  {inputDraft.genre === "Custom" && (
-                    <input value={inputDraft.genreCustom} maxLength={40} placeholder="Custom genre…" onChange={(e) => setInputDraft((d) => ({ ...d, genreCustom: e.target.value }))} style={{ marginTop: 6 }} />
-                  )}
-                </div>
-                <div>
-                  <label>Visual style</label>
-                  <select value={inputDraft.visualStyle} onChange={(e) => { const v = e.target.value; setInputDraft((d) => ({ ...d, visualStyle: v, masterPrompt: STYLE_MASTER_PROMPTS[v] ?? d.masterPrompt })) }}>
-                    {STYLES.map((s) => <option key={s} value={s}>{s}</option>)}
-                  </select>
-                  {inputDraft.visualStyle === "Custom" && (
-                    <input value={inputDraft.styleCustom} maxLength={120} placeholder="Describe the custom style…" onChange={(e) => setInputDraft((d) => ({ ...d, styleCustom: e.target.value }))} style={{ marginTop: 6 }} />
-                  )}
-                </div>
               </div>
-              <label style={{ marginTop: 8 }}>Master prompt (style preset — auto-filled from Visual style)</label>
-              <textarea
-                rows={2}
-                value={inputDraft.masterPrompt}
-                maxLength={2000}
-                placeholder="Style master prompt — sent as THE style lock for every image prompt…"
-                onChange={(e) => setInputDraft((d) => ({ ...d, masterPrompt: e.target.value }))}
-                title="Auto-filled from the Visual style preset; edits are used verbatim as the style lock"
-              />
               <div className="grid grid-3" style={{ marginTop: 8 }}>
                 <div>
                   <label>Target duration (sec){inputBoard.input.song?.durationSeconds ? " 🔒" : ""}</label>

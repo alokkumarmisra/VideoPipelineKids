@@ -247,10 +247,12 @@ the client sends `body.workflow`, the server stores it on
 `devotional_jobs.workflow` (+ `model`) and the pump spawns the script with
 `--workflow <id> --width --height --steps`; the generated file row records
 the workflow/model that actually ran. THE DEVOTIONAL LIBRARY DEFAULTS TO
-`flux_reference_image` (`DEFAULT_IMAGE_WORKFLOW`) — every asset still is
-rendered with the Flux Reference Image workflow unless the header dropdown
-says otherwise. The same dropdown drives the project pipeline
-(`--image-mode` → `buildImageGraph` in `lib/comfy.mjs`).
+`flux_reference_image` (`DEFAULT_IMAGE_WORKFLOW`) — server-side library jobs
+use the Flux Reference Image workflow unless an explicit `workflow` is sent.
+Project scene runs default to the FAST Flux 2 Klein graph
+(`FAST_SCENE_IMAGE_WORKFLOW = "flux"`); the same header dropdown drives both
+(`--image-mode` → `buildImageGraph` in `lib/comfy.mjs`), so an explicit pick
+still wins.
 One-click media: every library card has a Generate button (detail dialog has
 Still + clip too) → `POST /api/devotional/assets/:id/generate` with
 `{ both: true }` queues a still only when no reference image exists plus an

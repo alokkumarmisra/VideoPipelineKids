@@ -396,7 +396,7 @@ export default function RunPanel({ scenario, projectDisplayName, projectLastUsed
     return () => clearInterval(t);
   }, [status, serverRun]);
 
-  const begin = async (stitch: boolean, regen: RegenSpec | null = null, count = 1, which: "run" | "stitch" | "dialogue" | "external" = "external", runEngine: Engine = engine, runFormat: VideoFormat = "landscape", mode?: "dialogue" | "song", beats?: string, noStitch?: boolean, imageMode: ImageMode = "flux_text_image") => {
+  const begin = async (stitch: boolean, regen: RegenSpec | null = null, count = 1, which: "run" | "stitch" | "dialogue" | "external" = "external", runEngine: Engine = engine, runFormat: VideoFormat = "landscape", mode?: "dialogue" | "song", beats?: string, noStitch?: boolean, imageMode: ImageMode = "flux") => {
     if (!scenario) return;
     if (which !== "external") setStarting(which);
     try {
@@ -453,7 +453,7 @@ export default function RunPanel({ scenario, projectDisplayName, projectLastUsed
   // Runs triggered from the output gallery (stitch / regenerate) or the
   // scenario editor (batch reference generation).
   useEffect(() => {
-    if (pendingRun) begin(!!pendingRun.stitch, pendingRun.regen || null, pendingRun.count ?? 1, "external", pendingRun.engine ?? engine, pendingRun.format ?? "landscape", pendingRun.mode, pendingRun.beats, pendingRun.noStitch, pendingRun.imageMode ?? "flux_text_image");
+    if (pendingRun) begin(!!pendingRun.stitch, pendingRun.regen || null, pendingRun.count ?? 1, "external", pendingRun.engine ?? engine, pendingRun.format ?? "landscape", pendingRun.mode, pendingRun.beats, pendingRun.noStitch, pendingRun.imageMode ?? "flux");
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pendingRun?.nonce]);
 

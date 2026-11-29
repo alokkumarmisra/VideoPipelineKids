@@ -23,9 +23,9 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, "..");
 const read = (p) => fs.readFileSync(path.join(ROOT, p), "utf8");
 
-test("auto fields cover tone/audience/visuals/narration/music/source/language/cast", () => {
+test("auto fields cover tone/audience/narration/music/source/language/cast", () => {
   assert.deepEqual(DOC_BRIEF_AUTO_FIELDS, [
-    "language", "tone", "audience", "visualStyle", "narrationStyle",
+    "language", "tone", "audience", "narrationStyle",
     "narrationVoice", "musicStyle", "sourceType", "characters", "events", "locations",
   ]);
 });
@@ -59,7 +59,6 @@ test("heuristic detects a Hindi devotional poem brief", () => {
   assert.equal(d.language, "Hindi");
   assert.match(d.tone, /Spiritual/);
   assert.match(d.audience, /devotional/);
-  assert.match(d.visualStyle, /devotional/);
   assert.match(d.musicStyle, /temple bells/);
   assert.match(d.narrationStyle, /Hindi/);
   assert.ok(d.characters.includes("Shiva"), d.characters);
@@ -72,7 +71,6 @@ test("heuristic detects an English historical brief", () => {
   assert.equal(d.language, "English");
   assert.match(d.tone, /Epic/);
   assert.equal(d.sourceType, "historical");
-  assert.match(d.visualStyle, /historical/);
 });
 
 test("heuristic detects scriptural source type from verse cues", () => {
@@ -84,7 +82,6 @@ test("fill keeps manual values and fills only blanks", () => {
   const out = fillDocBriefAuto({ title: "x", tone: "My tone", audience: "  " });
   assert.equal(out.tone, "My tone");
   assert.ok(out.audience.length > 0, "blank audience detected");
-  assert.ok(out.visualStyle.length > 0);
   // ...and the filled body still validates with defaults as final fallback.
   const v = validateDocBrief(out);
   assert.equal(v.tone, "My tone");
@@ -128,10 +125,10 @@ test("detected brief carries an analyzed duration", () => {
 
 test("brief form shows no auto-detect inputs - detection is fully automatic", () => {
   const page = read("frontend/src/components/DocumentaryPage.tsx");
-  // No editable inputs for detected fields (tone/audience/visuals/narration/
+  // No editable inputs for detected fields (tone/audience/narration/
   // music/source/language/cast) - and no topic, duration or aspect either:
   // the form is title + tall source box + instructions.
-  for (const needle of ["setTone(", "setAudience(", "setVisualStyle(", "setNarrationStyle(",
+  for (const needle of ["setTone(", "setAudience(", "setNarrationStyle(",
     "setNarrationVoice(", "setMusicStyle(", "setSourceType(", "setCharacters(",
     "setEvents(", "setLocations(", "setLanguage(", "setTopic(", "setTargetMinutes(",
     "DURATIONS", "5-min test", "Target duration", "Duration (auto-analyzed)",

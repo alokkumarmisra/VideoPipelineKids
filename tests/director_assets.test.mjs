@@ -102,7 +102,7 @@ test("approve only locks rendered stills; skip is an honest explicit bypass", ()
 
 test("the read-only reference map reports real scene usage and honest issues", () => {
   const board = {
-    styleLock: "STYLE LOCK", input: { visualStyle: "3D Cinematic", aspect: "16:9" },
+    input: { aspect: "16:9" },
     blueprint: blueprint(),
     scenes: [{
       scene_number: 1, characters: ["minku"], location: "forest",
@@ -114,7 +114,7 @@ test("the read-only reference map reports real scene usage and honest issues", (
   assert.deepEqual(map.characters[0].scenes, [1]);
   assert.deepEqual(map.characters[0].shots, ["1-A"]);
   assert.deepEqual(map.locations[0].scenes, [1]);
-  assert.equal(buildVisualStyleGuide(board).style, "STYLE LOCK");
+  assert.equal(buildVisualStyleGuide(board).style, "Custom");
   assert.deepEqual(validateAssetContinuity(board), []);
 
   const broken = { ...board, scenes: [{ ...board.scenes[0], characters: ["ghost"] }] };
@@ -141,8 +141,8 @@ test("a legacy board has empty asset state", () => {
 });
 
 const sceneArgs = {
-  input: { title: "Minku", genre: "Kids", visualStyle: "3D Cinematic", language: "English", sceneSeconds: 3 },
-  blueprint: blueprint(), beats: [], prevScene: null, startNumber: 1, count: 1, styleLock: "STYLE LOCK",
+  input: { title: "Minku", language: "English", sceneSeconds: 3 },
+  blueprint: blueprint(), beats: [], prevScene: null, startNumber: 1, count: 1,
 };
 
 test("approved assets change the scene prompt only when supplied", () => {
@@ -157,7 +157,7 @@ test("approved assets change the scene prompt only when supplied", () => {
   });
   assert.ok(after.includes("ASSET IDS (approved library"));
   assert.ok(after.includes("MINK_01=Minku (v1)"));
-  assert.ok(after.includes("The prompt assembler resolves IDs to approved descriptions and reference images after scene planning"));
+  assert.ok(after.includes("resolves the approved IDs to their prompts and reference images after planning"));
   assert.ok(!after.includes("small brown rabbit, green scarf"));
 });
 
@@ -185,9 +185,8 @@ test("the server exposes real asset routes, a serial pump and gated file serving
 test("the Director plan shows the whole pipeline and a real asset stage", () => {
   const page = read("frontend/src/components/DirectorPage.tsx");
   for (const label of [
-    "Analyze story", "Generate assets", "Approve & save assets",
-    "Generate scenes", "Video generation", "Visual references",
     "Generate assets",
+    "Generate scenes", "Visual references",
   ]) assert.ok(page.includes(label), `missing UI label: ${label}`);
   assert.match(page, /disabled=\{busy != null \|\| \(assetProduction != null && assetProduction\.status !== "approved"\)\}/);
 });

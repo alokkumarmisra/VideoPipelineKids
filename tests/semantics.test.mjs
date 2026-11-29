@@ -129,7 +129,7 @@ test("buildActionPlan builds a grounded action with the line's object", () => {
   assert.equal(plan[0].body_part, "arms");
 });
 
-test("buildActionPlan flags an unresolved verb instead of inventing", () => {
+test("buildActionPlan flags an unresolved verb with a concrete symbolic visual", () => {
   const sem = {
     text: "The child does something impossible",
     language: "en",
@@ -138,7 +138,9 @@ test("buildActionPlan flags an unresolved verb instead of inventing", () => {
   };
   const plan = buildActionPlan(sem);
   assert.equal(plan[0].grounded, false);
-  assert.ok(plan[0].note.includes("no known verb matched"));
+  assert.ok(plan[0].note.includes("no physical verb matched"));
+  assert.equal(plan[0].symbolic, true);
+  assert.ok(!/performs the action described/i.test(plan[0].action));
 });
 
 // ---------------------------------------------------------------------------

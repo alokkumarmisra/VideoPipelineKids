@@ -63,7 +63,7 @@ describe("acceptance 7-13: pipeline and compatibility", () => {
   });
   it("8. selective regeneration targets exact shots", () => {
     assert.ok(serverSrc.includes("/regenerate-scene"), "scene regen route missing");
-    assert.ok(serverSrc.includes("/repair"), "staged repair route missing");
+    assert.ok(serverSrc.includes("repairSceneSemantics"), "staged repair helper missing");
     const job = buildRenderJob({ scenes: [scene({ shot_id: "1-A" }), scene({ shot_id: "1-B", scene_number: 2 })] }, { beats: ["1-A"] });
     assert.deepEqual(job.beats, ["1-A"]);
   });
@@ -73,7 +73,7 @@ describe("acceptance 7-13: pipeline and compatibility", () => {
   });
   it("10. approve output stays CLI-compatible (prompts/<name>.json shape)", () => {
     const sc = boardToScenario({
-      input: { visualStyle: "Cartoon" },
+      input: {},
       blueprint: { characters: [{ character_id: "rabbit", name: "Rabbit", visual_identity_prompt: "white rabbit" }], locations: [], objects: [] },
       scenes: [scene({ characters: ["rabbit"], duration_seconds: 3 })],
     });

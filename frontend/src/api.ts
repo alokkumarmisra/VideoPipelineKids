@@ -353,9 +353,15 @@ export interface RunRequest {
   songModel?: string;
   /** Image generation mode for ref/keyframes ("flux" t2i | "flux_text_image" ref-anchored). */
   imageMode?: ImageMode;
+  /** Flux sampler steps override (the scenario's fluxSteps wins when omitted). */
+  fluxSteps?: number;
+  /** Render an optional ACE-Step instrumental bed under the final cut. */
+  musicBed?: boolean;
+  /** Skip LTX's refine sampler + latent upsampler for a faster, softer clip. */
+  fastVideo?: boolean;
 }
 
-export const startRun = (scenario: string, opts: { stitch?: boolean; engine?: Engine; format?: VideoFormat; regen?: RegenSpec | null; count?: number; mode?: "dialogue" | "song"; beats?: string; skipTts?: boolean; skipLipsync?: boolean; noStitch?: boolean; noDialogue?: boolean; chain?: boolean; lipsync?: string; songModel?: string; imageMode?: ImageMode } = {}) =>
+export const startRun = (scenario: string, opts: { stitch?: boolean; engine?: Engine; format?: VideoFormat; regen?: RegenSpec | null; count?: number; mode?: "dialogue" | "song"; beats?: string; skipTts?: boolean; skipLipsync?: boolean; noStitch?: boolean; noDialogue?: boolean; chain?: boolean; lipsync?: string; songModel?: string; imageMode?: ImageMode; fluxSteps?: number; musicBed?: boolean; fastVideo?: boolean } = {}) =>
   fetch("/api/runs", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -376,6 +382,9 @@ export const startRun = (scenario: string, opts: { stitch?: boolean; engine?: En
         lipsync: opts.lipsync,
         songModel: opts.songModel,
       imageMode: opts.imageMode,
+      fluxSteps: opts.fluxSteps,
+      musicBed: opts.musicBed,
+      fastVideo: opts.fastVideo,
     }),
   }).then((r) => r.json() as Promise<{ id: string; folder?: string; error?: string }>);
 
@@ -515,7 +524,7 @@ export const estimateSongLength = (lyrics: string, presetId?: string, language?:
     if (!r.ok) throw new Error(d?.error || `estimate failed (HTTP ${r.status})`);
     return d as SongEstimate;
   });
-// Ask the local LLM to read a story (+ genre/language) and suggest the exact
+// Ask the local LLM to read a story (+ language) and suggest the exact
 // video target duration in seconds. Falls back to a local heuristic
 // server-side when the LLM is offline — never rejects for a missing LLM,
 // the `source` field tells which path answered.
@@ -524,7 +533,7 @@ export interface DirectorEstimate {
   reasoning?: string;
   source: "llm" | "heuristic";
 }
-export const estimateDirectorLength = (story: string, opts?: { title?: string; genre?: string; language?: string; sceneSeconds?: number }) =>
+export const estimateDirectorLength = (story: string, opts?: { title?: string; language?: string; sceneSeconds?: number }) =>
   fetch("/api/director-estimate", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -534,7 +543,7 @@ export const estimateDirectorLength = (story: string, opts?: { title?: string; g
     if (!r.ok) throw new Error(d?.error || `estimate failed (HTTP ${r.status})`);
     return d as DirectorEstimate;
   });
-// Ask the local LLM to read a story/lyrics (+ title/genre/style/language) and
+// Ask the local LLM to read a story/lyrics (+ title/language) and
 // draft Additional director instructions. Stateless — the caller fills its
 // textarea with the result. Rejects when the LLM is offline (no heuristic
 // fallback for free-form text); the `source` field tells which path answered.
@@ -543,7 +552,7 @@ export interface DirectorInstructionsSuggestion {
   reasoning?: string;
   source: "llm";
 }
-export const suggestDirectorInstructions = (story: string, opts?: { title?: string; genre?: string; visualStyle?: string; language?: string; existing?: string }) =>
+export const suggestDirectorInstructions = (story: string, opts?: { title?: string; language?: string; existing?: string }) =>
   fetch("/api/director-instructions", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -569,7 +578,6 @@ export interface DirectorSongAnalysis {
   mood: string;
   structure: string;
   narrationStyle: string;
-  visualStyle: string;
   educationalFocus: string;
   segments: DirectorSongSegment[];
   source: "llm" | "heuristic";
@@ -583,7 +591,6 @@ export interface DirectorSongAnalysis {
 export const analyzeSong = (opts: {
   title: string;
   lyrics: string;
-  genre: string;
   language: string;
   durationSeconds: number;
   file?: string;
@@ -926,16 +933,6 @@ export interface DirectorInput {
    * (the spoken language): a Hindi story can be narrated in English.
    */
   semanticsLanguage?: string;
-  genre: string;
-  genreCustom?: string;
-  visualStyle: string;
-  styleCustom?: string;
-  /**
-   * Master Prompt: auto-filled from the visual-style preset on style change,
-   * freely editable — a non-empty value becomes THE style lock appended to
-   * every image prompt (wins over the preset/custom text).
-   */
-  masterPrompt?: string;
   directorTemplate?: string;
   targetSeconds: number;
   sceneSeconds: number;
@@ -1143,7 +1140,6 @@ export interface DirectorBoard {
   };
   audioTimeline?: DirectorAudioTimeline;
   sceneCount: number;
-  styleLock?: string;
   scenarioName?: string | null;
   /** Approved storyboard -> generated project link (integer projects id). */
   project_id?: number | null;
@@ -1236,8 +1232,6 @@ export interface DirectorBoardMeta {
   updatedAt?: string | null;
   /** Card fields for the Saved Storyboards grid (null on old boards). */
   createdAt?: string | null;
-  genre?: string | null;
-  visualStyle?: string | null;
   language?: string | null;
   aspectRatio?: string | null;
   targetSeconds?: number | null;
@@ -1316,6 +1310,19 @@ export interface DirectorPromptOptimize {
 }
 export const directorOptimizePrompt = (prompt: string, title?: string) =>
   post<DirectorPromptOptimize>("/api/director/optimize-prompt", { prompt, ...(title ? { title } : {}) });
+
+// Optimize the full Director prompt (system + user) as a dry-run preview —
+// nothing is saved or sent to the planner.
+export interface DirectorPromptOptimizeFull {
+  optimized: string;
+  tokens: { original: number; optimized: number };
+  chars: { original: number; optimized: number };
+  reductionPct: number;
+  savings: number;
+  usage?: { prompt_tokens: number | null; completion_tokens: number | null } | null;
+}
+export const directorOptimizeFullPrompt = (body: { system: string; user: string; title?: string }) =>
+  post<DirectorPromptOptimizeFull>("/api/director/optimize-full-prompt", body);
 
 export const directorScenes = (id: string, count?: number, signal?: AbortSignal) =>
   fetch(`/api/director/boards/${encodeURIComponent(id)}/scenes`, {
@@ -1899,8 +1906,8 @@ export const directorUpdateBoard = (id: string, patch: Record<string, unknown>) 
 export type DirectorEntryKind = "character" | "location" | "object";
 
 // AI append: the server re-reads the board's master input (title +
-// story/lyrics + genre/style + instructions + song) plus the already
-// generated bible and appends exactly one new entry of `kind`.
+// story/lyrics + instructions + song) plus the already generated bible and
+// appends exactly one new entry of `kind`.
 export const directorAddEntry = (id: string, kind: DirectorEntryKind, hint?: string) =>
   fetch(`/api/director/boards/${encodeURIComponent(id)}/add-entry`, {
     method: "POST",
@@ -1961,7 +1968,6 @@ export interface DocBrief {
   aspectRatio?: string;
   audience?: string;
   tone?: string;
-  visualStyle?: string;
   narrationStyle?: string;
   narrationVoice?: string;
   musicStyle?: string;
@@ -2040,7 +2046,6 @@ export interface DocBoard {
   // Past Plan executions (newest first, capped server-side) for the tabs'
   // past-runs view. Each entry mirrors the 15-stage checklist.
   stage_history?: { at: string; source: string; stages: { key: string; done: boolean; detail: string }[] }[];
-  styleLock?: string;
   scenarioName?: string | null;
   project_id?: number | null;
   error?: string | null;

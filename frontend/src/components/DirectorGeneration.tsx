@@ -81,7 +81,7 @@ export default function DirectorGeneration({ projectName, displayName, boardScen
   const [engine, setEngine] = useState<Engine>("ltx");
   const [videoType, setVideoType] = useState<VideoType>("YOUTUBE");
   // Always use the passed prop; if not provided, default to "flux_text_image"
-  const imageMode = initialImageMode ?? "flux_text_image";
+  const imageMode = initialImageMode ?? "flux";
   const [folder, setFolder] = useState("");
   const [cfg, setCfg] = useState<Scenario | null>(null);
   const [refPrompt, setRefPrompt] = useState("");

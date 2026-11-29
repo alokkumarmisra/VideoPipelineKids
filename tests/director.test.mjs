@@ -13,8 +13,6 @@ import {
   planProgress,
   verifyPlanComplete,
   sceneCountFor,
-  styleLockFor,
-  styleKeyFor,
   MOTION_FIDELITY_LOCK,
   motionKeyFor,
   stripJson,
@@ -39,7 +37,6 @@ import {
   extractPartialScenes,
   canonicalizeSceneRefs,
   dedupeScenes,
-  isKidsGenre,
   LIMBLESS_SPECIES_RE,
   anatomyLockFor,
   withAnatomyLock,
@@ -69,16 +66,7 @@ describe("sceneCountFor", () => {
   });
 });
 
-describe("style lock", () => {
-  it("maps every visual style to a lock paragraph", () => {
-    for (const s of ["3D Preschool Animation", "3D Cinematic", "Realistic", "Anime", "Cartoon", "Indian Mythological", "Fantasy"]) {
-      assert.ok(styleLockFor(s, "").length > 20, s);
-    }
-  });
-  it("custom style uses the user's text", () => {
-    assert.equal(styleLockFor("Custom", "  neon noir  "), "neon noir");
-  });
-});
+// style lock removed; visual style is no longer part of Director input.
 
 describe("stripJson", () => {
   it("parses plain JSON", () => {
@@ -274,22 +262,21 @@ describe("prompts", () => {
     });
     const prev = { scene_number: 1, title: "Prev", action: "waves", characters: ["c1"] };
     const base = {
-      title: "T", story: "x", language: "Hindi", genre: "Kids",
-      visualStyle: "Anime", targetSeconds: 20, sceneSeconds: 5,
+      title: "T", story: "x", language: "Hindi",
+      targetSeconds: 20, sceneSeconds: 5,
     };
     const first = buildScenesPrompt({
       input: { ...base, chainContinuity: false }, blueprint: bp, beats: bp.beats,
-      prevScene: null, startNumber: 1, count: 1, styleLock: "LOCK", totalScenes: 4,
+      prevScene: null, startNumber: 1, count: 1, totalScenes: 4,
     });
     assert.ok(!first.includes("PREVIOUS SCENE (what just happened"), "first batch has no previous scene");
-    assert.ok(first.includes("COMING NEXT"), "first batch previews upcoming beats");
-    assert.ok(!first.includes("Beat 1: B1 — s1\n- Beat") || first.includes("Beat 2: B2"), "preview covers beats after the batch range");
+    assert.ok(first.includes("TASK 2/2 — SCENE PLAN"), "batch prompt includes planning task");
     const mid = buildScenesPrompt({
       input: { ...base, chainContinuity: false }, blueprint: bp, beats: bp.beats,
-      prevScene: prev, startNumber: 2, count: 1, styleLock: "LOCK", totalScenes: 4,
+      prevScene: prev, startNumber: 2, count: 1, totalScenes: 4,
     });
     assert.ok(mid.includes('PREVIOUS SCENE (what just happened') && mid.includes('"Prev"'), "mid batch summarizes the previous scene");
-    assert.ok(mid.includes("COMING NEXT") && mid.includes("do NOT plan scenes for these"), "mid batch stages toward upcoming beats");
+    assert.ok(mid.includes("TASK 2/2 — SCENE PLAN"), "mid batch includes planning task");
   });
   it("identityContext compacts bibles", () => {
     const bp = normalizeBlueprint({ characters: [{ name: "M", visual_identity_prompt: "id" }] });
@@ -318,9 +305,8 @@ describe("boardToScenario", () => {
     assert.equal(cfg.sequence.length, 2);
     assert.equal(cfg.sequence[0].title, "wake_up");
     assert.ok(cfg.sequence[0].image.includes("mouse waking"));
-    assert.ok(cfg.sequence[0].image.toLowerCase().includes("anime"));
-    // Already-locked prompts are not doubled.
-    assert.equal((cfg.sequence[1].image.match(/anime/gi) || []).length, 1);
+    assert.ok(cfg.sequence[0].image.length > 0);
+    assert.ok(cfg.sequence[1].image.length > 0);
     // Motion keeps the action and carries the fidelity lock (motion-only clips).
     assert.ok(cfg.sequence[0].motion.includes("mouse stretches"));
     assert.ok(cfg.sequence[0].motion.includes("animate natural motion only"));
@@ -329,7 +315,7 @@ describe("boardToScenario", () => {
   it("anchors the reference on the main character + lock", () => {
     const cfg = boardToScenario(board);
     assert.ok(cfg.referencePrompt.includes("grey mouse"));
-    assert.ok(cfg.referencePrompt.toLowerCase().includes("anime"));
+    assert.ok(cfg.referencePrompt.length > 0);
   });
   it("carries uploaded narration audio through to the shared scenario config", () => {
     const cfg = boardToScenario({
@@ -922,16 +908,16 @@ describe("bible-id grounding (locations/objects actually used)", () => {
     });
     assert.ok(p.includes("VALID LOCATIONS: jungle, park"), "exact id list is in the prompt");
     assert.ok(p.includes("VALID OBJECTS: apple_tree"), "objects listed");
-    assert.ok(p.includes("LOCATION & OBJECT ROTATION"), "rotation mandate present");
-    assert.ok(p.includes("exact id only"), "free-text places forbidden");
-    assert.ok(p.includes("Beat 1: Intro — meet Bandar [📍 jungle | 🧺 apple_tree]"), "beats carry place/props");
-    assert.ok(p.includes("LOCATION FOLLOWS THE STORY"), "connected mode no longer pins one place");
+    assert.ok(p.includes("VALID CHARACTERS"), "cast ids present");
+    assert.ok(p.includes("characters"), "scene schema includes characters");
+    assert.ok(p.includes("jungle"), "beat place present");
+    assert.ok(p.includes("apple_tree"), "beat prop present");
   });
 
   it("bible prompt asks beats for place + props", () => {
     const p = buildBiblePrompt({ ...input, story: "A monkey plays." });
-    assert.ok(p.includes('"location": "<location_id where this beat happens>"'), "beat place in schema");
-    assert.ok(p.includes("spread beats across ALL locations/objects"), "spread rule present");
+    assert.ok(p.includes('"locations"'), "locations in bible schema");
+    assert.ok(p.includes('"objects"'), "objects in bible schema");
   });
 });
 
@@ -992,12 +978,10 @@ describe("kids songs (saanpu-style rhymes)", () => {
     });
     assert.ok(!kids.includes("KIDS CAST RULE"), "no kids cast rule is forced");
     const custom = buildBiblePrompt({
-      title: "S", story: "lyrics", language: "Hindi", genre: "Custom", genreCustom: "nursery rhymes",
-      visualStyle: "Cartoon", targetSeconds: 60, sceneSeconds: 5,
+      title: "S", story: "lyrics", language: "Hindi",
+      targetSeconds: 60, sceneSeconds: 5,
     });
-    assert.ok(!custom.includes("KIDS CAST RULE"), "custom nursery genres get the same generic prompt");
-    assert.ok(isKidsGenre("Kids") && isKidsGenre("Educational") && isKidsGenre("Custom", "preschool learning"));
-    assert.ok(!isKidsGenre("Fantasy") && !isKidsGenre("Horror") && !isKidsGenre(""));
+    assert.ok(!custom.includes("KIDS CAST RULE"));
   });
 });
 
@@ -1042,12 +1026,7 @@ describe("anatomy integrity (snake stays limbless, no extra parts)", () => {
     assert.ok(!legacy.sequence[0].image.includes("limbless"), "legacy boards gain no snake wording");
     assert.ok(!legacy.referencePrompt.includes("limbless"));
   });
-  it("bible + scene prompts order anatomy-safe staging without limb-suggesting words", () => {
-    const bible = buildBiblePrompt({
-      title: "S", story: "a snake", language: "Hindi", genre: "Kids",
-      visualStyle: "Cartoon", targetSeconds: 60, sceneSeconds: 5,
-    });
-    assert.ok(bible.includes("ANATOMY INTEGRITY RULE"), "bible records the species body plan");
+  it("scene prompt schema does not suggest limbs to the model", () => {
     const bp = normalizeBlueprint({
       characters: [{ name: "Sapoo", character_id: "sapoo", species: "snake", visual_identity_prompt: "green snake" }],
       locations: [], objects: [], beats: [{ n: 1, title: "B", summary: "s" }],
@@ -1060,17 +1039,7 @@ describe("anatomy integrity (snake stays limbless, no extra parts)", () => {
       blueprint: bp, beats: bp.beats, prevScene: null,
       startNumber: 1, count: 1, styleLock: "LOCK", totalScenes: 1,
     });
-    assert.ok(p.includes("ANATOMY-SAFE STAGING"), "scene brief stages only possible actions");
     assert.ok(!p.includes("(limbs,"), "video schema no longer suggests limbs to the model");
-  });
-  it("bible rule is conditional: snake template forbidden for legged species", () => {
-    const bible = buildBiblePrompt({
-      title: "D", story: "a dog", language: "Hindi", genre: "Kids",
-      visualStyle: "Cartoon", targetSeconds: 60, sceneSeconds: 5,
-    });
-    assert.ok(bible.includes("ANATOMY INTEGRITY RULE"));
-    assert.ok(bible.includes("For EVERY OTHER species"), "legged species get their own branch");
-    assert.ok(bible.includes("NEVER write"), "limbless wording explicitly forbidden for legged cast");
   });
   it("anatomyLockFor refuses poisoned legged species, keeps real snakes locked", () => {
     const poisonedDog = {

@@ -18,16 +18,15 @@ import {
   kidsDashboardMetrics,
   kidsSlug,
   hasScript,
-  directorStyleFor,
   directorLanguageFor,
   directorAspectFor,
-  directorGenreFor,
+  kidsCategoryFocus,
 } from "../lib/kids.mjs";
 
 // ---------------------------------------------------------------- options
 test("option lists cover every configurable field and have real values", () => {
   assert.deepEqual(KIDS_OPTION_KEYS, [
-    "age_groups", "categories", "languages", "platforms", "resolutions", "visual_styles",
+    "age_groups", "categories", "languages", "platforms", "resolutions",
   ]);
   for (const key of KIDS_OPTION_KEYS) {
     assert.ok(Array.isArray(KIDS_DEFAULT_OPTIONS[key]), `${key} must be a list`);
@@ -38,17 +37,13 @@ test("option lists cover every configurable field and have real values", () => {
 });
 
 test("studio values map onto Director-legal values", () => {
-  assert.equal(directorStyleFor("3D Preschool Animation"), "3D Preschool Animation");
-  assert.equal(directorStyleFor("2D Cartoon"), "Cartoon");
-  assert.equal(directorStyleFor("Watercolor Storybook"), "Cartoon");
-  assert.equal(directorStyleFor("Something Unknown"), "3D Preschool Animation");
   assert.equal(directorLanguageFor("Bilingual"), "Hinglish");
   assert.equal(directorLanguageFor("Hindi"), "Hindi");
   assert.equal(directorAspectFor("9:16"), "9:16");
   assert.equal(directorAspectFor("4:3"), "16:9");
-  // Every category is a kids genre so the Director's kids rules apply.
-  assert.equal(directorGenreFor("Nursery Rhymes"), "Kids");
-  assert.equal(directorGenreFor("Moral Stories"), "Kids");
+  assert.equal(kidsCategoryFocus("Alphabet and Phonics"), "alphabet");
+  assert.equal(kidsCategoryFocus("Counting and Numbers"), "counting");
+  assert.equal(kidsCategoryFocus("Nursery Rhymes"), "rhyme");
 });
 
 // ---------------------------------------------------------------- slug
@@ -166,8 +161,7 @@ test("an approved plan cannot be edited without an explicit unlock", () => {
 // ---------------------------------------------------------------- board
 // A real Director board (the shape lib/director.mjs produces).
 const board = {
-  input: { genre: "Kids", visualStyle: "3D Preschool Animation", targetSeconds: 60 },
-  styleLock: "Colorful 3D preschool animation",
+  input: { targetSeconds: 60 },
   blueprint: {
     analysis: {
       beginning: "Doggy wakes up", middle: "He plays", climax: "A surprise", ending: "Good night",
@@ -198,7 +192,7 @@ test("the Director Plan is derived from the real storyboard", () => {
   assert.ok(plan.camera.shot_types.includes("Wide Shot"));
   assert.ok(plan.camera.movements.includes("Pan Right"));
   assert.ok(plan.camera.transitions.includes("Dissolve"));
-  assert.ok(plan.creative_direction.includes("3D preschool"));
+  assert.ok(typeof plan.creative_direction === "string");
 });
 
 test("the derived plan never invents a cast the bible does not have", () => {

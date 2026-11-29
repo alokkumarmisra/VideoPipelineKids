@@ -49,9 +49,10 @@ const scenario = args.find((a) => !a.startsWith("--")) || "anime_sequence";
 // under the display name (prompts/<displayName>.json). The server passes
 // both when they differ; CLI use omits the flag (config == storage arg).
 const cfgNameIdx = args.indexOf("--config-name");
-// --image-mode <value>: image mode ("flux" = pure t2i, "flux_text_image" = reference-based)
+// --image-mode <value>: image mode ("flux" = fast Flux 2 Klein t2i/img2img,
+// "flux_text_image" / "flux_reference_image" = slower Flux.1-dev t2i).
 const imageModeIdx = args.indexOf("--image-mode");
-const imageMode = imageModeIdx >= 0 && args[imageModeIdx + 1] ? args[imageModeIdx + 1] : "flux_text_image";
+const imageMode = imageModeIdx >= 0 && args[imageModeIdx + 1] ? args[imageModeIdx + 1] : "flux";
 const cfgName = cfgNameIdx >= 0 && args[cfgNameIdx + 1] ? args[cfgNameIdx + 1] : scenario;
 // --vertical: regenerate every asset at 9:16 into outputs/<scenario>_vertical/
 // (Instagram Reel cut). Never touches the landscape outputs.
@@ -73,6 +74,10 @@ if (!fs.existsSync(cfgPath)) {
   process.exit(1);
 }
 const cfg = JSON.parse(fs.readFileSync(cfgPath, "utf8"));
+// Music beds are an extra ComfyUI job per project. Opt in explicitly with
+// --music-bed (or cfg.musicBed=true); --no-music-bed / cfg.skipMusicBed win.
+if (args.includes("--music-bed")) { cfg.musicBed = true; cfg.skipMusicBed = false; }
+if (args.includes("--no-music-bed")) { cfg.musicBed = false; cfg.skipMusicBed = true; }
 const outDir = path.resolve(here, `../outputs/${outDirName(storageName, "ltx", format)}`);
 const prefix = prefixForDir(outDirName(storageName, "ltx", format));
 fs.mkdirSync(outDir, { recursive: true });
@@ -81,7 +86,7 @@ const fluxSize = vertical ? { width: VERTICAL_FLUX_WIDTH, height: VERTICAL_FLUX_
 const frame = (prompt) => (vertical ? verticalImagePrompt(prompt) : prompt);
 const move = (motion) => (vertical ? verticalMotionPrompt(motion) : motion);
 // Flux quality: scenario may request higher steps for photoreal detail
-// (documentary devotional boards set fluxSteps=14; default 4 stays fast for
+// (documentary devotional boards set fluxSteps=8; default 4 stays fast for
 // cartoon/kids). CLI override: --flux-steps N.
 const fluxStepsIdx = args.indexOf("--flux-steps");
 const fluxSteps = fluxStepsIdx >= 0 && Number(args[fluxStepsIdx + 1])
@@ -126,8 +131,13 @@ const opts = {
     prompt: move(motion),
     image,
     duration: cfg.sequence[i].duration ?? cfg.duration ?? 3,
+    fps: Number.isFinite(Number(cfg.fps)) ? Math.min(24, Math.max(8, Math.round(Number(cfg.fps)))) : 16,
     ratio: vertical ? VERTICAL_LTX_RATIO : "16:9 (Widescreen)",
-    megapixels: vertical ? VERTICAL_LTX_MEGAPIXELS : 0.5,
+    megapixels: vertical ? VERTICAL_LTX_MEGAPIXELS
+      : (Number.isFinite(Number(cfg.megapixels)) ? Math.min(1, Math.max(0.1, Number(cfg.megapixels))) : 0.25),
+    // Opt-in speed: cfg.fastVideo / --fast-video drops the second LTX sampler.
+    fast: cfg.fastVideo === true || args.includes("--fast-video"),
+    sigmas: cfg.ltxSigmas,
     negative: cfg.negative, // explicit override; undefined -> cartoon-aware auto default in buildLtxGraph
     prefix: `${storageName}/clip${i + 1}_${fileSlug(cfg.sequence[i].title)}`,
   }),

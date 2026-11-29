@@ -242,9 +242,9 @@ describe("Storyboard Planner 2.0 — batch context and resume", () => {
 
   test("the optional prompt block is inert when the caller does not pass it", () => {
     const args = {
-      input: { title: "T", genre: "Devotional", visualStyle: "3D Cinematic", language: "hi", sceneSeconds: 3 },
+      input: { title: "T", language: "hi", sceneSeconds: 3 },
       blueprint: { characters: [], locations: [], objects: [], beats: [], lyric_lines: [] },
-      beats: [], prevScene: null, startNumber: 1, count: 1, styleLock: "style",
+      beats: [], prevScene: null, startNumber: 1, count: 1,
     };
     const before = buildScenesPrompt(args);
     const after = buildScenesPrompt({ ...args, cinematicContext: null });

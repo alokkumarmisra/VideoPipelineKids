@@ -88,10 +88,10 @@ test("context renders compact lines, empty when nothing analyzed", () => {
 });
 
 test("bible + shots prompts byte-identical without context", () => {
-  const brief = { title: "t", topic: "x", language: "Hindi", targetSeconds: 300, targetMinutes: 5, aspectRatio: "16:9", audience: "a", tone: "t", visualStyle: "v", narrationStyle: "n", musicStyle: "m", sourceType: "mixed" };
+  const brief = { title: "t", topic: "x", language: "Hindi", targetSeconds: 300, targetMinutes: 5, aspectRatio: "16:9", audience: "a", tone: "t", narrationStyle: "n", musicStyle: "m", sourceType: "mixed" };
   assert.equal(buildDocBiblePrompt(brief), buildDocBiblePrompt(brief, ""));
   const chapter = { chapter_number: 1, title: "c", target_duration_seconds: 60, sequences: [] };
-  const base = { brief: { visualStyle: "v", tone: "t", narrationVoice: "x" }, board: { characters: [], locations: [] }, chapter };
+  const base = { brief: { tone: "t", narrationVoice: "x" }, board: { characters: [], locations: [] }, chapter };
   assert.equal(buildDocShotsPrompt(base), buildDocShotsPrompt({ ...base, analysisCtx: "" }));
   // …and carry the analysis when present.
   const ctx = docAnalysisContext(heuristicAnalyze({ title: "Shiva", topic: "Tandava", sourceMaterial: "Shiva dances.", characters: "Shiva" }));

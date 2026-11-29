@@ -71,9 +71,9 @@ describe("meaning variation for abstract lines", () => {
 
   it("keeps buildScenesPrompt byte-identical without the optional context", () => {
     const args = {
-      input: { title: "T", genre: "Devotional", visualStyle: "3D Cinematic", language: "hi", sceneSeconds: 3 },
+      input: { title: "T", language: "hi", sceneSeconds: 3 },
       blueprint: { characters: [], locations: [], objects: [], beats: [], lyric_lines: [] },
-      beats: [], prevScene: null, startNumber: 1, count: 1, styleLock: "style",
+      beats: [], prevScene: null, startNumber: 1, count: 1,
     };
     const before = buildScenesPrompt(args);
     assert.equal(before, buildScenesPrompt({ ...args, semanticVariationContext: null }));
@@ -84,15 +84,24 @@ describe("meaning variation for abstract lines", () => {
     assert.ok(after.includes(block.trim()));
   });
 
-  it("an ungrounded action is no longer reported as 'specified'", () => {
+  it("rejects a generic placeholder but accepts the concrete symbolic action", () => {
     const row = abstractRow("cosmic stillness", 1);
-    const scene = attachSemantics({
-      scene_number: 1, action: "the action described in the line", image_prompt: IDENTITY,
+    const base = {
+      scene_number: 1, action: row.action_plan[0].action, image_prompt: IDENTITY,
       video_prompt: "camera holds", duration_seconds: 6, characters: ["shiva"],
       camera: { shot_type: "Medium Shot", angle: "Eye Level", movement: "Static" },
       continuity_from_previous_scene: "start of film",
-    }, row);
-    const check = validateSceneSemantics(scene, row);
+    };
+    const concrete = attachSemantics({ ...base }, row);
+    assert.equal(validateSceneSemantics(concrete, row).mainActionSpecified, true);
+
+    const placeholder = {
+      ...concrete,
+      action_plan: concrete.action_plan.map((a) => ({
+        ...a, action: "cosmic stillness performs the action described in the line", symbolic: false,
+      })),
+    };
+    const check = validateSceneSemantics(placeholder, row);
     assert.equal(check.mainActionSpecified, false);
     assert.match(check.errors.join(" | "), /no grounded visible action/);
     assert.ok(!check.errors.join(" | ").includes("the visible action is specified"));
@@ -160,7 +169,7 @@ describe("meaning-variation server wiring", () => {
   });
 
   it("the meaning rule no longer tells the model to copy ungrounded actions", () => {
-    assert.ok(semantics.includes("Use the GROUNDED \"visible action\" verbatim"));
-    assert.ok(semantics.includes("An ungrounded placeholder is NOT a visible action"));
+    assert.ok(semantics.includes("Use the concrete \"visible action\" verbatim"));
+    assert.ok(semantics.includes("NEVER copy a placeholder such as \"performs the action described in the line\""));
   });
 });

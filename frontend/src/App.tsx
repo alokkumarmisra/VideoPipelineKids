@@ -376,16 +376,17 @@ function Studio({ user, onLogout, theme, onToggleTheme, draftBg, draftBtn, onDra
   // content stays mounted (dimmed) until it lands — no blank flash.
   const [draft, setDraft] = useState<{ name: string; config: Scenario; project_id?: number | null } | null>(null);
   const [engine, setEngine] = useState<Engine>("ltx");
-  // The image workflow for EVERY image the app renders (project keyframes and
-  // the Kids library's reference stills). Picked in the header dropdown
-  // and remembered across reloads — the choice travels to the server with
-  // every run (--image-mode).
+  // Image workflow for project keyframes (and the server-side Kids library
+  // stills). Picked in the header dropdown and remembered across reloads —
+  // the choice travels to every run (--image-mode). Default is the FAST
+  // Flux 2 Klein graph; the slower Flux.1-dev reference workflow is still one
+  // dropdown click away for library work.
   const [imageMode, setImageMode] = useState<ImageMode>(() => {
     try {
       const saved = window.localStorage.getItem("cvp.imageMode");
       if (saved === "flux" || saved === "flux_text_image" || saved === "flux_reference_image") return saved;
     } catch { /* private mode / no storage */ }
-    return "flux_reference_image";
+    return "flux";
   });
   useEffect(() => {
     try { window.localStorage.setItem("cvp.imageMode", imageMode); } catch { /* no storage */ }
@@ -1925,7 +1926,7 @@ function Studio({ user, onLogout, theme, onToggleTheme, draftBg, draftBtn, onDra
               >
                 <span className="director-hover-item-title"><strong><span className="director-hover-id">{directorDisplayId(board.id)}</span> {board.title}</strong><span className={`director-hover-status ${board.status === "approved" ? "approved" : ""}`}>{board.status}</span></span>
                 <span className="director-hover-project">{board.scenarioName ? `${directorDisplayId(board.id)} → ${scenarios.find((project) => project.name === board.scenarioName)?.display_name || board.scenarioName}` : "Project not linked"}</span>
-                <span className="director-hover-detail">{board.scenes}/{board.sceneCount} scenes <i /> {board.genre || "Genre not set"}</span>
+                <span className="director-hover-detail">{board.scenes}/{board.sceneCount} scenes</span>
                 {board.updatedAt && <time className="director-hover-time">Updated {fmtDateTime(Date.parse(board.updatedAt))}</time>}
               </button>
             ))}
