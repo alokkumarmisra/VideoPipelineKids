@@ -15,6 +15,7 @@ import {
 } from "../lib/asset_service.mjs";
 import {
   approveAssets,
+  assetStateForBoard,
   getBoardAssetState,
   isValidAssetId,
   skipAssets,
@@ -140,6 +141,36 @@ test("a legacy board has empty asset state", () => {
   assert.deepEqual(s.jobs, []);
 });
 
+test("blueprint rows are visible before Generate assets is ever clicked", () => {
+  const board = { id: "fresh", blueprint: blueprint() };
+  assert.equal(board.assetProduction, undefined);
+  const s = assetStateForBoard(board);
+  assert.deepEqual(s.assets.map((a) => a.id), ["CHAR_001", "LOC_001", "OBJ_001"]);
+  assert.deepEqual(s.assets.map((a) => a.type), ["character", "location", "object"]);
+  assert.ok(s.assets.every((a) => a.reference === null && ["pending", "no-prompt"].includes(a.status)));
+  assert.equal(s.updatedAt, null);
+  // The derived view is read-only: merely opening the panel must not persist it.
+  assert.equal(board.assetProduction, undefined);
+  assert.equal(assetStateForBoard(board).updatedAt, s.updatedAt);
+});
+
+test("a derived state keeps uploaded references and picks up newly analysed rows", () => {
+  const saved = buildBoardAssetState(blueprint());
+  saved.assets[0] = { ...saved.assets[0], reference: "b/characters/CHAR_001/reference.png", status: "review", version: 1 };
+  const board = { id: "b", blueprint: blueprint(), assetProduction: saved };
+  const same = assetStateForBoard(board);
+  assert.equal(same.assets[0].reference, saved.assets[0].reference);
+  assert.equal(same.assets[0].status, "review");
+  assert.equal(same.sourceSignature, saved.sourceSignature);
+
+  const bp = blueprint();
+  bp.objects.push({ object_id: "lantern", name: "Lantern", visual_identity_prompt: "a brass lantern" });
+  const changed = assetStateForBoard({ ...board, blueprint: bp });
+  assert.equal(changed.assets.length, 4);
+  assert.equal(changed.assets[3].id, "OBJ_002");
+  assert.equal(changed.assets[0].reference, saved.assets[0].reference);
+});
+
 const sceneArgs = {
   input: { title: "Minku", language: "English", sceneSeconds: 3 },
   blueprint: blueprint(), beats: [], prevScene: null, startNumber: 1, count: 1,
@@ -182,6 +213,22 @@ test("the server exposes real asset routes, a serial pump and gated file serving
   assert.ok(srv.includes("getBoardAssetState(board)"));
 });
 
+test("asset GET and upload accept blueprint-derived rows before generation", () => {
+  const srv = read("frontend/server.mjs");
+  const upload = srv.slice(
+    srv.indexOf("POST /api/director/boards/:id/assets/:assetId/upload"),
+    srv.indexOf("assets\\/(generate|approve|skip|regenerate)$"),
+  );
+  assert.ok(upload.includes("const state = assetStateForBoard(board)"));
+  assert.ok(upload.includes("findAsset(state, upAssetId)"));
+  const list = srv.slice(
+    srv.indexOf("// Canonical asset map used by the Characters & World panel."),
+    srv.indexOf("// ---- WhisperX lyric timeline"),
+  );
+  assert.ok(list.includes("production: directorAssetWithVersions(id, assetStateForBoard(board))"));
+  assert.ok(srv.includes("getBoardAssetState, assetStateForBoard, findAsset"));
+});
+
 test("the Director plan shows the whole pipeline and a real asset stage", () => {
   const page = read("frontend/src/components/DirectorPage.tsx");
   for (const label of [
@@ -189,6 +236,14 @@ test("the Director plan shows the whole pipeline and a real asset stage", () => 
     "Generate scenes", "Visual references",
   ]) assert.ok(page.includes(label), `missing UI label: ${label}`);
   assert.match(page, /disabled=\{busy != null \|\| \(assetProduction != null && assetProduction\.status !== "approved"\)\}/);
+  const details = page.slice(page.indexOf("const renderMasterAssetDetails"), page.indexOf("// ---- Planning Time Remaining"));
+  assert.match(details, /<IconUpload size=\{13\} \/> Upload image/);
+  assert.ok(!details.includes("asset.reference && <button"), "upload must not be gated on a generated image");
+  assert.ok(page.includes("Upload a reference image on any card at any time"));
+  // All three bible cards render the same asset details (hence the same upload control).
+  for (const kind of ["character", "location", "object"]) {
+    assert.ok(page.includes(`renderMasterAssetDetails(masterAssetFor("${kind}",`), `missing ${kind} upload host`);
+  }
 });
 
 test("the client can drive every stage action", () => {

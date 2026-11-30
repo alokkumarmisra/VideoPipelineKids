@@ -126,7 +126,7 @@ import {
   findDuplicateAssets, buildAssetReferenceMap, buildVisualStyleGuide, validateAssetContinuity,
 } from "../lib/asset_service.mjs";
 import {
-  getBoardAssetState, findAsset, isValidAssetId, approveAssets, skipAssets, compactIndex, resolveSceneAssetRefs,
+  getBoardAssetState, assetStateForBoard, findAsset, isValidAssetId, approveAssets, skipAssets, compactIndex, resolveSceneAssetRefs,
 } from "../lib/asset_endpoints.mjs";
 import { buildAudioTimeline, audioTimelineDuration, validateAudioTimeline, syncAudioTimelineToScenes } from "../lib/audio_timeline.mjs";
 import {
@@ -9106,7 +9106,7 @@ const server = http.createServer(async (req, res) => {
       return json(res, 200, {
         board_id: id, map: buildAssetReferenceMap(board), duplicates: dupes,
         styleGuide: buildVisualStyleGuide(board), issues: validateAssetContinuity(board),
-        production: directorAssetWithVersions(id, getBoardAssetState(board)),
+        production: directorAssetWithVersions(id, assetStateForBoard(board)),
       });
     }    // ---- WhisperX lyric timeline (Story / Song) -------------------------
     // The transcript is ANNOTATIVE: it supplies MEASURED timing for the audio,
@@ -13475,7 +13475,10 @@ if (p === "/api/database/rows" && (req.method === "POST" || req.method === "PUT"
 
       const board = readDirectorBoard(upId);
       if (!board) return json(res, 404, { error: "director board not found" });
-      const state = getBoardAssetState(board);
+      // A freshly analysed board has no persisted asset production yet. The
+      // blueprint still defines its cast/world/objects, so derive rows from it
+      // and let the user upload a reference BEFORE Generate assets is clicked.
+      const state = assetStateForBoard(board);
       const asset = findAsset(state, upAssetId);
       if (!asset) return json(res, 404, { error: "no such asset on this board" });
 

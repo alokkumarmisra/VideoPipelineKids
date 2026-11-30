@@ -406,7 +406,7 @@ test("validate blocks gaps and overlaps (complete audio coverage is a hard gate)
   assert.ok(v.errors.some((e) => /overlaps/.test(e)));
 });
 
-test("approval re-validates instead of trusting a stale ok report", () => {
+test("approval re-validates and repairs a stale gap instead of trusting validation.ok", () => {
   const stale = {
     duration_seconds: 10,
     segments: [
@@ -416,8 +416,69 @@ test("approval re-validates instead of trusting a stale ok report", () => {
     validation: { ok: true, errors: [], warnings: [], stats: {} },
   };
   const ap = approveMasterTimeline(stale);
+  // The stale report was NOT trusted — the gap was rebuilt from evidence and
+  // the repaired clock was re-validated before approval.
+  assert.equal(ap.approved, true);
+  assert.equal(ap.timeline.validation.ok, true);
+  assert.ok(ap.timeline.warnings.some((w) => /coverage repair/.test(w)));
+  assert.ok(ap.timeline.segments.some((s) => s.start_seconds === 4 && s.end_seconds === 6 && s.type === "unknown"));
+  let cursor = 0;
+  for (const s of ap.timeline.segments) {
+    assert.ok(Math.abs(s.start_seconds - cursor) <= 0.001, `${s.segment_id} starts at ${s.start_seconds}, expected ${cursor}`);
+    cursor = s.end_seconds;
+  }
+  assert.equal(cursor, 10);
+});
+
+test("approval still blocks a hard error that coverage repair cannot fix", () => {
+  const bad = {
+    duration_seconds: 10,
+    segments: [
+      { segment_id: "a", type: "instrumental", start_seconds: 0, end_seconds: 5, lyric_text: "sung words" },
+      { segment_id: "b", type: "unknown", start_seconds: 5, end_seconds: 10 },
+    ],
+  };
+  const ap = approveMasterTimeline(bad);
   assert.equal(ap.approved, false);
-  assert.ok(ap.errors.some((e) => /leaves a gap/.test(e)));
+  assert.ok(ap.errors.some((e) => /instrumental/.test(e) && /lyrics/.test(e)));
+});
+
+test("out-of-script-order lyric alignment never swallows the following lines", () => {
+  const t = buildMasterTimeline({
+    lyricTimeline: {
+      language: "hi",
+      duration_seconds: 20,
+      lines: [
+        { line_id: 1, lyric_text: "late hook", occurrence: 1, start_seconds: 14, end_seconds: 18, timing: "measured", match: "whisperx", heard_text: "late hook", words: [W("late", 14, 15), W("hook", 15, 18)] },
+        { line_id: 2, lyric_text: "early line", occurrence: 1, start_seconds: 2, end_seconds: 5, timing: "estimated", match: "estimated", words: [] },
+        { line_id: 3, lyric_text: "next line", occurrence: 1, start_seconds: 5, end_seconds: 9, timing: "estimated", match: "estimated", words: [] },
+      ],
+      whisper: {
+        segments: [{ segment_index: 0, start_seconds: 2, end_seconds: 9, text: "early line next line", words: [] }],
+      },
+    },
+    vocalActivity: {
+      method: "whisperx-vad",
+      segments: [{ start: 2, end: 9, activity: "vocal" }, { start: 14, end: 18, activity: "vocal" }],
+    },
+    duration: 20,
+    characters: [],
+    style: [],
+    semantics: [],
+  });
+  assert.equal(t.validation.ok, true, t.validation.errors.join("; "));
+  const early = t.segments.find((s) => s.lyric_line_id === 2);
+  assert.ok(early);
+  assert.equal(early.start_seconds, 2);
+  assert.equal(early.end_seconds, 5);
+  // A transcript row must never stretch a labelled line over the next one.
+  assert.ok(!t.segments.some((s) => s.lyric_text === "early line" && s.end_seconds > 5.001));
+  let cursor = 0;
+  for (const s of t.segments) {
+    assert.ok(Math.abs(s.start_seconds - cursor) <= 0.001, `${s.segment_id} starts at ${s.start_seconds}, expected ${cursor}`);
+    cursor = s.end_seconds;
+  }
+  assert.equal(cursor, 20);
 });
 
 test("validate blocks a timeline that does not start at 0 or stop at the measured duration", () => {

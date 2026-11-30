@@ -59,6 +59,14 @@ function processedDirectorImports(source: DirectorBoard | null): DirectorImportT
   return done;
 }
 
+/** Clock label for a duration in seconds: 447 -> "7m 45s", 45 -> "45s". */
+const formatMinutesSeconds = (seconds: unknown): string => {
+  const total = Math.max(0, Math.round(Number(seconds) || 0));
+  const minutes = Math.floor(total / 60);
+  const rest = total % 60;
+  return minutes > 0 ? `${minutes}m ${rest}s` : `${rest}s`;
+};
+
 function DirectorAssetPreview({ name, reference, versions = [] }: { name: string; reference: string; versions?: PreviewItem[] }) {
   const src = directorAssetFileUrl(reference);
   const [failed, setFailed] = useState(false);
@@ -1610,6 +1618,10 @@ export default function DirectorPage({ onOpenProject, onProjectsChanged, onPlann
       setDirectorBusy("consumed");
       setDirectorConsumption("consumed");
       setError("Timeline sent to AI Director successfully — cinematic planning ready.");
+      // Audio Analysis is optional. Once its approved timeline is handed to
+      // the Director, the next actionable stage is the AI-extracted cast/world
+      // rows waiting for reference images.
+      setActiveDirectorTab("assets");
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e);
       setError(msg);
@@ -1647,7 +1659,10 @@ export default function DirectorPage({ onOpenProject, onProjectsChanged, onPlann
       const b = await directorAnalyze(input, promptOverride?.trim() ? promptOverride : undefined, liveId);
       setCurrentBoard(b); // fresh board — claim it before the audit runs
       void refreshApprovalCheck(b.id);
-      setActiveDirectorTab("scenes");
+      // Audio Analysis is skippable: after the Director finishes extracting
+      // the bible, open Characters & World (the next actionable tab) so the
+      // user can review/upload references before planning scenes.
+      setActiveDirectorTab("assets");
       setSelectedScene(0);
       setSelectedSceneNumbers(new Set());
       setAssetProduction(null);
@@ -3382,6 +3397,9 @@ export default function DirectorPage({ onOpenProject, onProjectsChanged, onPlann
                       {TARGETS.map((t) => <option key={t.seconds} value={t.seconds}>{t.label}</option>)}
                     </select>
                   )}
+                  {targetOpt === -1 && (
+                    <span className="hint" title="The custom value in seconds, shown as minutes and seconds">= {formatMinutesSeconds(targetSeconds)}</span>
+                  )}
                 </div>
               </div>
               <div style={{ flex: "1 1 95px" }}>
@@ -3755,7 +3773,7 @@ export default function DirectorPage({ onOpenProject, onProjectsChanged, onPlann
                 </>
               )}
               {" "}· {board.input.language} · {board.input.aspectRatio} ·
-              {" "}{board.scenes.length}/{sceneCap} scenes · 🎞 {boardBeats(board.scenes)}/{boardBeatsTotal(board.scenes, sceneCap)} shots · ~{boardPlannedSeconds(board.scenes)}s/~{Math.round(Number(board.input.song?.durationSeconds ?? board.input.targetSeconds) || 0)}s
+              {" "}{board.scenes.length}/{sceneCap} scenes · 🎞 {boardBeats(board.scenes)}/{boardBeatsTotal(board.scenes, sceneCap)} shots · ~{formatMinutesSeconds(boardPlannedSeconds(board.scenes))}/~{formatMinutesSeconds(board.input.song?.durationSeconds ?? board.input.targetSeconds)}
               {board.scenarioName ? <> · approved → <b>{board.scenarioName}</b></> : null}
               {" "}· {board.input.includeDialogue === false ? "🔇 silent" : `🎙 ${board.scenes.filter((s) => (s.dialogue ?? []).length).length} dialogue`}
               {" "}· {board.input.chainContinuity === true ? "🔗 connected" : "▫️ independent"}
@@ -3798,7 +3816,7 @@ export default function DirectorPage({ onOpenProject, onProjectsChanged, onPlann
                 <div className="dir-saved-brief-field"><span>Language</span><b>{board.input.language || "—"}</b></div>
                 <div className="dir-saved-brief-field"><span>Source language</span><b>{{ auto: "Auto detect", hi: "Hindi", en: "English", hinglish: "Hinglish" }[str(board.input.semanticsLanguage)] || "Auto detect"}</b></div>
 
-                <div className="dir-saved-brief-field"><span>Target duration</span><b>~{Math.round(Number(board.input.song?.durationSeconds ?? board.input.targetSeconds) || 0)} seconds{board.input.song?.durationSeconds ? " · locked to song" : ""}</b></div>
+                <div className="dir-saved-brief-field"><span>Target duration</span><b>~{formatMinutesSeconds(board.input.song?.durationSeconds ?? board.input.targetSeconds)}{board.input.song?.durationSeconds ? " · locked to song" : ""}</b></div>
                 <div className="dir-saved-brief-field"><span>Scene duration</span><b>~{Math.round(Number(board.input.sceneSeconds) || 3)} seconds</b></div>
                 <div className="dir-saved-brief-field"><span>Aspect ratio</span><b>{board.input.aspectRatio || "—"}</b></div>
                 <div className="dir-saved-brief-field"><span>Dialogues</span><b>{board.input.includeDialogue === false ? "Off" : "On"}</b></div>
@@ -4039,7 +4057,7 @@ export default function DirectorPage({ onOpenProject, onProjectsChanged, onPlann
                   <div>
                     <div className="section-label">Characters &amp; World · Master Assets</div>
                     <p className="hint" style={{ margin: "3px 0 0" }}>
-                      Descriptions, consistency rules, image prompts, previews, and approvals stay together on each asset card.
+                      Descriptions, consistency rules, image prompts, previews, and approvals stay together on each asset card. Upload a reference image on any card at any time — you do not need to generate assets first.
                     </p>
                   </div>
                   <span className="spacer" />
@@ -5221,7 +5239,7 @@ export default function DirectorPage({ onOpenProject, onProjectsChanged, onPlann
                 <span><span className="shotlist-detail-label">Aspect ratio</span><p style={{ margin: "2px 0 0" }}>{str(inputBoard.input.aspectRatio) || "—"}</p></span>
               </div>
               <div className="dir-scene-row-head" style={{ display: "flex", gap: 16, flexWrap: "wrap", marginTop: 8 }}>
-                <span><span className="shotlist-detail-label">Target duration</span><p style={{ margin: "2px 0 0" }}>~{Math.round(Number(inputBoard.input.song?.durationSeconds ?? inputBoard.input.targetSeconds) || 0)}s{inputBoard.input.song?.durationSeconds ? " (🔒 song length)" : ""}</p></span>
+                <span><span className="shotlist-detail-label">Target duration</span><p style={{ margin: "2px 0 0" }}>~{formatMinutesSeconds(inputBoard.input.song?.durationSeconds ?? inputBoard.input.targetSeconds)}{inputBoard.input.song?.durationSeconds ? " (🔒 song length)" : ""}</p></span>
                 <span><span className="shotlist-detail-label">Scene duration (AI pace hint)</span><p style={{ margin: "2px 0 0" }}>~{inputBoard.input.sceneSeconds}s</p></span>
                 <span><span className="shotlist-detail-label">Dialogues</span><p style={{ margin: "2px 0 0" }}>{inputBoard.input.includeDialogue === false ? "🔇 off (silent)" : "🎙 on"}</p></span>
                 <span><span className="shotlist-detail-label">Connected scenes</span><p style={{ margin: "2px 0 0" }}>{inputBoard.input.chainContinuity === true ? "🔗 on" : "▫️ off"}</p></span>
@@ -5278,6 +5296,9 @@ export default function DirectorPage({ onOpenProject, onProjectsChanged, onPlann
                     onChange={(e) => setInputDraft((d) => ({ ...d, targetSeconds: Number(e.target.value) }))}
                     title={inputBoard.input.song?.durationSeconds ? "Locked to the uploaded song length" : "Story timeline target — future batches pace to this"}
                   />
+                  <p className="hint" style={{ margin: "2px 0 0" }}>
+                    = {formatMinutesSeconds(inputBoard.input.song?.durationSeconds ?? inputDraft.targetSeconds)}
+                  </p>
                 </div>
                 <div>
                   <label>Scene duration (sec)</label>
