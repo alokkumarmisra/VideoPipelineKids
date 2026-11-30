@@ -191,6 +191,8 @@ import {
   normalizeBlueprint,
   normalizeDialogue,
   normalizeScene,
+  linkSceneTimelineRefs,
+  fillSceneHandoffs,
   isAbstractOpeningSource,
   compactSceneGenerationDirections,
   canonicalizeSceneRefs,
@@ -228,6 +230,7 @@ import {
   buildStoryboardPromptBlock,
   auditStoryboardCoverage,
   validateStoryboardForApproval,
+  repairStoryboardCoverage,
   buildStoryboardView,
   buildDirectorHandoff,
 } from "../lib/storyboard_planner.mjs";
@@ -8998,6 +9001,28 @@ const server = http.createServer(async (req, res) => {
       return json(res, 200, { board_id: id, handoff: buildDirectorHandoff({ board, timeline }), readOnly: true });
     }
     // Prompt preview (dry run) — read-only storyboard block ends here.
+    // Coverage repair is a deliberate WRITE route: it is never part of the
+    // read-only block above and is only called from the explicit repair button
+    // (or an explicit autoRepair on approve).
+    if (p.match(/^\/api\/director\/boards\/[^/]+\/storyboard\/repair$/) && req.method === "POST") {
+      const id = decodeURIComponent(p.split("/")[4] || "");
+      const board = await storyboardBoard(id);
+      const timeline = normalizeStoryboardTimeline({ board });
+      const result = repairStoryboardCoverage({ board, timeline });
+      if (!result || !result.board || !Array.isArray(result.remaining)) {
+        return json(res, 500, { error: "coverage repair returned an invalid result" });
+      }
+      const saved = writeDirectorBoard(result.board);
+      const checkTimeline = normalizeStoryboardTimeline({ board: saved });
+      const audit = auditStoryboardCoverage({ board: saved, timeline: checkTimeline });
+      const validation = validateStoryboardForApproval({ board: saved, timeline: checkTimeline, audit });
+      console.warn(`[director:${id}] coverage repair: ${result.repairs.length} change(s), ${result.remaining.length} remaining issue(s)`);
+      return json(res, 200, {
+        board_id: id, board: saved, repairs: result.repairs,
+        repaired: result.repaired === true && validation.canApprove,
+        remaining: result.remaining, validation, coverage: audit,
+      });
+    }
     // Canonical asset map used by the Characters & World panel.
     if (p.match(/^\/api\/director\/boards\/[^/]+\/assets$/) && req.method === "GET") {
       const id = decodeURIComponent(p.split("/")[4] || "");
@@ -10198,6 +10223,18 @@ except Exception as e:
           return true;
         });
         board.scenes.forEach((s, i) => { s.scene_number = i + 1; });
+        // Durable scene→audio mapping (spec §11/F): stable ids, neighbour links
+        // and approved segment/lyric timing ride on every planned scene. Pure
+        // and additive — legacy boards keep their existing fields unchanged.
+        board.scenes = linkSceneTimelineRefs(board.scenes, {
+          master: board.lyric_timeline && board.lyric_timeline.master,
+        });
+        // Connected boards carry a deterministic previous/next handoff on
+        // every scene. Independent boards keep empty handoffs (their prompts
+        // are scrubbed anyway), so legacy behaviour is unchanged.
+        if (board.input && board.input.chainContinuity === true) {
+          board.scenes = fillSceneHandoffs(board.scenes);
+        }
         // Lyric-plan self-check (§21): warnings only, never blocks the batch.
         try {
           const lines = Array.isArray(board.blueprint.lyric_lines) && board.blueprint.lyric_lines.length
@@ -10605,7 +10642,7 @@ except Exception as e:
     }
     if (p.match(/^\/api\/director\/boards\/[^/]+\/approve$/) && req.method === "POST") {
       const id = decodeURIComponent(p.split("/")[4] || "");
-      const board = readDirectorBoard(id);
+      let board = readDirectorBoard(id);
       if (!Array.isArray(board.scenes) || !board.scenes.length) throw new Error("nothing to approve — generate scenes first");
       // Anatomical bible failures are generation-blocking (unlike ordinary
       // quality/safety warnings): scene prompts paste character identity
@@ -10649,6 +10686,45 @@ except Exception as e:
         }
       } catch (e) {
         console.warn(`[director:${id}] approve timing snap failed: ${e && e.message ? e.message : e}`);
+      }
+      // Complete audio coverage gate (spec §11) — run AFTER the approved-window
+      // snap so the audit sees the windows generation will actually use. With
+      // an approved timeline the audio clock is authoritative: no uncovered
+      // interval, overlap, short ending or first scene after 0 may reach
+      // generation. An explicit autoRepair runs the SAME pure repair helper as
+      // the UI button and is persisted; otherwise the board is returned.
+      let coverageAudit = null;
+      let coverageValidation = null;
+      let coverageRepairs = [];
+      {
+        const timeline = normalizeStoryboardTimeline({ board });
+        coverageAudit = auditStoryboardCoverage({ board, timeline });
+        coverageValidation = validateStoryboardForApproval({ board, timeline, audit: coverageAudit });
+        if (timeline.available && !coverageValidation.canApprove) {
+          const body = await readJson(req).catch(() => ({}));
+          if (body && (body.autoRepair === true || body.auto_repair === true)) {
+            const fixed = repairStoryboardCoverage({ board, timeline, audit: coverageAudit });
+            coverageRepairs = Array.isArray(fixed && fixed.repairs) ? fixed.repairs : [];
+            if (fixed && fixed.repaired && fixed.board) {
+              board = fixed.board;
+              writeDirectorBoard(board);
+              const repairedTimeline = normalizeStoryboardTimeline({ board });
+              coverageAudit = auditStoryboardCoverage({ board, timeline: repairedTimeline });
+              coverageValidation = validateStoryboardForApproval({ board, timeline: repairedTimeline, audit: coverageAudit });
+              console.warn(`[director:${id}] approve auto-repaired ${coverageRepairs.length} coverage issue(s)`);
+            }
+          }
+          if (!coverageValidation.canApprove) {
+            return json(res, 409, {
+              error: "storyboard does not cover the approved audio timeline — repair coverage before approving",
+              errors: coverageValidation.errors.slice(0, 20),
+              warnings: coverageValidation.warnings.slice(0, 20),
+              coverage: coverageAudit,
+              validation: coverageValidation,
+              repairs: coverageRepairs,
+            });
+          }
+        }
       }
       const generationBoard = {
         ...board,
@@ -10742,7 +10818,12 @@ except Exception as e:
       // The CLIENT persists via the existing saveScenario (PUT
       // /api/scenario/:name) — identical semantics to the Scenario Editor
       // Save — then opens the workspace for standard generation.
-      return json(res, 200, { name: target, config, partial, migrated: board.scenes.length, sceneCount: board.sceneCount, timing_corrections: timingCorrections });
+      return json(res, 200, {
+        name: target, config, partial, migrated: board.scenes.length, sceneCount: board.sceneCount,
+        timing_corrections: timingCorrections,
+        coverage_validated: !!(coverageAudit && coverageValidation && coverageValidation.canApprove),
+        coverage_complete: !!(coverageAudit && coverageAudit.complete),
+      });
     }
     // ------------------------------------------------- Sanskriti Kids Studio
     // A PROJECT LAYER on top of the EXISTING pipeline (never a parallel

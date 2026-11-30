@@ -4,7 +4,8 @@ import {
   directorDuplicateBoard, directorLive, directorPromptPreview, directorRegenEntry, directorRegenScene, directorScenes, directorSongUrl, directorUpdateBoard, fmtRelative, directorDisplayId, getScenario, listOutputs, outScenario, folderOf, saveScenario, suggestDirectorInstructions,
   uploadLyricAudio, startWhisperXAnalysis, getWhisperXJobStatus, directorMasterTimeline, approveMasterTimeline, listScenarios,
   directorGenerateAssets, directorApproveAssets, directorSkipAssets, directorRegenerateAsset, directorUploadAsset, directorAssetFileUrl,
-  type DirectorAssetProduction, type DirectorMasterAsset, type DirectorBoard, type DirectorBoardMeta, type DirectorEntryKind, type DirectorInput, type DirectorLive, type DirectorPromptOptimizeFull, type DirectorPromptPreview, type DirectorScene, type DirectorShot, type ImageMode, type MasterTimelineResponse,
+  directorStoryboardCoverage, directorStoryboardValidate, directorStoryboardRepair,
+  type DirectorAssetProduction, type DirectorApprovalIssue, type DirectorBoard, type DirectorBoardMeta, type DirectorMasterAsset, type DirectorEntryKind, type DirectorInput, type DirectorLive, type DirectorPromptOptimizeFull, type DirectorPromptPreview, type DirectorScene, type DirectorShot, type DirectorStoryboardCoverage, type DirectorStoryboardRepairResponse, type DirectorStoryboardValidation, type ImageMode, type MasterTimelineResponse,
 } from "../api";
 import type { ScenarioInfo } from "../types";
 import type { Scenario } from "../types";
@@ -568,6 +569,80 @@ const sceneCoverage = (s: DirectorScene, lines: string[]): string | null => {
   return null;
 };
 
+// --- Pre-approval coverage/approval check (read-only until explicit repair) ---
+// All figures come from the server's coverage/validation response (or the
+// board's own real scene windows as a fallback for first/last time). Nothing
+// here certifies that content is safe or educationally accurate.
+interface StoryboardCheck {
+  boardId: string;
+  coverage: DirectorStoryboardCoverage | null;
+  validation: DirectorStoryboardValidation | null;
+  note: string | null;
+  checking: boolean;
+  repairing: boolean;
+  /** A failed repair locks Approve until a fresh audit succeeds. */
+  repairFailed: boolean;
+  report: string | null;
+}
+const emptyStoryboardCheck = (boardId: string): StoryboardCheck => ({
+  boardId, coverage: null, validation: null, note: null,
+  checking: true, repairing: false, repairFailed: false, report: null,
+});
+const approvalErrText = (e: unknown): string =>
+  e instanceof Error ? e.message : String(e ?? "unknown error");
+const approvalPct = (v: unknown): string => {
+  const n = Number(v);
+  return Number.isFinite(n) ? `${Math.round(n)}%` : "—";
+};
+type SceneWindowLike = DirectorScene & {
+  start_seconds?: number; end_seconds?: number; start?: number; end?: number;
+};
+const sceneWindowOf = (s: DirectorScene): { start: number; end: number } | null => {
+  const rec = s as SceneWindowLike;
+  const a = Number(rec.song_start_time ?? rec.start_seconds ?? rec.start);
+  const b = Number(rec.song_end_time ?? rec.end_seconds ?? rec.end);
+  return Number.isFinite(a) && Number.isFinite(b) && b > a ? { start: a, end: b } : null;
+};
+const coverageBounds = (coverage: DirectorStoryboardCoverage | null, scenes: DirectorScene[]) => {
+  const firstFromServer = Number(coverage?.firstScene?.start);
+  const lastFromServer = Number(coverage?.lastScene?.end);
+  const serverWindows = Array.isArray(coverage?.sceneWindows) ? coverage.sceneWindows : [];
+  const windows = scenes.map(sceneWindowOf).filter((w): w is { start: number; end: number } => w != null);
+  const starts = [...windows.map((w) => w.start), ...serverWindows.map((w) => Number(w.start)).filter((n) => Number.isFinite(n))];
+  const ends = [...windows.map((w) => w.end), ...serverWindows.map((w) => Number(w.end)).filter((n) => Number.isFinite(n))];
+  if (Number.isFinite(firstFromServer)) starts.push(firstFromServer);
+  if (Number.isFinite(lastFromServer)) ends.push(lastFromServer);
+  return {
+    first: starts.length ? Math.min(...starts) : null,
+    last: ends.length ? Math.max(...ends) : null,
+  };
+};
+const coverageGapSeconds = (coverage: DirectorStoryboardCoverage | null): number => {
+  const gaps = Array.isArray(coverage?.gaps) ? coverage.gaps : [];
+  return Math.round(gaps.reduce((sum, g) => {
+    const explicit = Number(g.seconds);
+    const derived = Number(g.to) - Number(g.from);
+    return sum + (Number.isFinite(explicit) ? Math.max(0, explicit)
+      : Number.isFinite(derived) ? Math.max(0, derived) : 0);
+  }, 0) * 10) / 10;
+};
+const approvalRemainingCount = (r: DirectorStoryboardRepairResponse): number => {
+  const errors = Array.isArray(r.validation?.errors) ? r.validation.errors.length : null;
+  if (errors != null) return errors;
+  if (Array.isArray(r.remaining)) return r.remaining.length;
+  const n = Number(r.remaining);
+  return Number.isFinite(n) ? n : 0;
+};
+const approvalRepairReport = (r: DirectorStoryboardRepairResponse): string => {
+  const entries = Array.isArray(r.repairs) ? r.repairs.length : 0;
+  const left = approvalRemainingCount(r);
+  const word = (n: number) => (n === 1 ? "" : "s");
+  const head = r.repaired === true
+    ? `Auto-fix applied ${entries} repair${word(entries)}`
+    : `Auto-fix made ${entries} repair${word(entries)} but approval is still blocked`;
+  return `${head} · ${left} blocking error${word(left)} remaining. Review the scenes before approving.`;
+};
+
 // --- Line-by-line live typing for newly planned storyboard scenes ---
 // Newly landed scenes reveal their row text progressively (title → shot
 // segments/action → source coverage), one line after another with a typing
@@ -806,6 +881,10 @@ export default function DirectorPage({ onOpenProject, onProjectsChanged, onPlann
   const [boards, setBoards] = useState<DirectorBoardMeta[]>([]);
   const [boardMediaProgress, setBoardMediaProgress] = useState<Record<string, { scenesGenerated: number; scenesTotal: number; shotsGenerated: number; shotsTotal: number; imagesGenerated: number; videosGenerated: number }>>({});
   const [board, setBoard] = useState<DirectorBoard | null>(null);
+  // Pre-approval audit (coverage + validation). Never a source of approval —
+  // the server re-audits the live board on every request.
+  const [storyboardCheck, setStoryboardCheck] = useState<StoryboardCheck | null>(null);
+  const approvalSeqRef = useRef(0);
   const [addNewOpen, setAddNewOpen] = useState(false);
   const [addNewProjects, setAddNewProjects] = useState<{ name: string; label: string; boardId: string }[]>([]);
   const [addNewSourceBoard, setAddNewSourceBoard] = useState<DirectorBoard | null>(null);
@@ -1230,6 +1309,39 @@ export default function DirectorPage({ onOpenProject, onProjectsChanged, onPlann
     alertIfLlm(msg);
   };
 
+  // Both GET views are derived from the live board on the server. They are
+  // best-effort: an unavailable check is reported inline and never becomes a
+  // green "ready" state. A stale response (board switched mid-flight) is
+  // dropped by the sequence guard.
+  const refreshApprovalCheck = useCallback(async (id: string, preserveReport = false) => {
+    const seq = ++approvalSeqRef.current;
+    setStoryboardCheck((cur) => ({
+      ...emptyStoryboardCheck(id),
+      coverage: cur?.boardId === id ? cur.coverage : null,
+      validation: cur?.boardId === id ? cur.validation : null,
+      report: preserveReport && cur?.boardId === id ? cur.report : null,
+    }));
+    const [coverageResult, validationResult] = await Promise.allSettled([
+      directorStoryboardCoverage(id),
+      directorStoryboardValidate(id),
+    ]);
+    if (seq !== approvalSeqRef.current) return;
+    const notes: string[] = [];
+    if (coverageResult.status === "rejected") notes.push(`Coverage check unavailable: ${approvalErrText(coverageResult.reason)}`);
+    if (validationResult.status === "rejected") notes.push(`Approval check unavailable: ${approvalErrText(validationResult.reason)}`);
+    setStoryboardCheck((cur) => {
+      if (cur?.boardId !== id) return cur;
+      return {
+        ...cur,
+        coverage: coverageResult.status === "fulfilled" ? coverageResult.value.coverage : null,
+        validation: validationResult.status === "fulfilled" ? validationResult.value.validation : null,
+        note: notes.join(" · ") || null,
+        checking: false,
+        repairFailed: notes.length > 0,
+      };
+    });
+  }, []);
+
   const openBoard = async (id: string) => {
     onSelectedBoardChange?.(id);
     setActiveDirectorTab("scenes");
@@ -1248,6 +1360,7 @@ export default function DirectorPage({ onOpenProject, onProjectsChanged, onPlann
     try {
       const b = await directorBoard(id);
       setBoard(b);
+      void refreshApprovalCheck(id);
       void loadAssetProduction(id);
       // Surface a server-side batch note (e.g. salvaged partial batch).
       if (b.error && b.scenes.length < b.sceneCount) setStoppedNote(b.error);
@@ -1458,6 +1571,7 @@ export default function DirectorPage({ onOpenProject, onProjectsChanged, onPlann
       analyzeLiveIdRef.current = liveId;
       const b = await directorAnalyze(input, promptOverride?.trim() ? promptOverride : undefined, liveId);
       setBoard(b);
+      void refreshApprovalCheck(b.id);
       setActiveDirectorTab("scenes");
       setSelectedScene(0);
       setSelectedSceneNumbers(new Set());
@@ -1798,6 +1912,9 @@ export default function DirectorPage({ onOpenProject, onProjectsChanged, onPlann
       batchStartRef.current = null;
       setPlanPhase(null);
       abortRef.current = null;
+      // Scene generation refreshed the board — re-audit the NEW scenes before
+      // Approve can be considered. Covers success, Stop and failed batches.
+      if (board) void refreshApprovalCheck(board.id);
     }
   };
 
@@ -1808,6 +1925,7 @@ export default function DirectorPage({ onOpenProject, onProjectsChanged, onPlann
     try {
       const b = await directorRegenScene(board.id, index);
       setBoard(b);
+      void refreshApprovalCheck(b.id);
       // Replay the rewritten scene with live typing, like a fresh batch.
       const num = b.scenes[index]?.scene_number ?? board.scenes[index]?.scene_number;
       if (num != null && !reduceMotion) {
@@ -2233,9 +2351,51 @@ export default function DirectorPage({ onOpenProject, onProjectsChanged, onPlann
     }
   };
 
+  // Pre-approval gate: only a server validation that says canApprove=false (or
+  // reports blocking errors) closes the Approve button. A failed/unavailable
+  // check shows its own inline note and never turns into a fake green light.
+  const checkForBoard = storyboardCheck?.boardId === board?.id ? storyboardCheck : null;
+  const approvalErrors: DirectorApprovalIssue[] = checkForBoard?.validation?.errors ?? [];
+  const approveBlocked = Boolean(checkForBoard?.validation &&
+    (checkForBoard.validation.canApprove === false || approvalErrors.length > 0)) ||
+    checkForBoard?.repairFailed === true;
+
+  // Explicit coverage repair ONLY. The POST persists a repaired board, so the
+  // board is reloaded and BOTH read-only audits re-run before Approve reopens.
+  const doStoryboardRepair = async () => {
+    if (!board || busy || checkForBoard?.repairing) return;
+    const id = board.id;
+    setStoryboardCheck((cur) => cur && cur.boardId === id
+      ? { ...cur, repairing: true, report: null }
+      : { ...emptyStoryboardCheck(id), repairing: true, checking: false });
+    try {
+      const result = await directorStoryboardRepair(id);
+      setBoard(result.board);
+      await refreshApprovalCheck(id, true);
+      setStoryboardCheck((cur) => cur && cur.boardId === id ? {
+        ...cur,
+        repairing: false,
+        validation: result.validation ?? cur.validation,
+        report: approvalRepairReport(result),
+      } : cur);
+    } catch (e) {
+      const msg = approvalErrText(e);
+      setStoryboardCheck((cur) => cur && cur.boardId === id ? {
+        ...cur,
+        repairing: false,
+        repairFailed: true,
+        note: `Auto-fix failed: ${msg} — approve stays blocked until the errors are resolved.`,
+      } : cur);
+      setError(`Auto-fix coverage failed: ${msg}`);
+    }
+  };
 
   const doApprove = async () => {
     if (!board || busy || !board.scenes.length) return;
+    if (approveBlocked) {
+      setError("Resolve the coverage/validation errors above before approving. You can edit the scenes manually or run Auto-fix coverage.");
+      return;
+    }
     const songNote = board.input.song
       ? ` The uploaded song ("${board.input.song.fileName}", ~${board.input.song.durationSeconds}s) travels with the project — after the final cut is stitched, mix it over the video from the project workspace.`
       : "";
@@ -2275,6 +2435,10 @@ export default function DirectorPage({ onOpenProject, onProjectsChanged, onPlann
   // already exist, so nothing is rebuilt).
   const doMigratePartial = async () => {
     if (!board || busy || !board.scenes.length || board.scenes.length >= board.sceneCount) return;
+    if (approveBlocked) {
+      setError("Resolve the coverage/validation errors above before migrating to a project.");
+      return;
+    }
     const migrated = board.migratedScenes ?? (board.scenarioName ? board.scenes.length : 0);
     const fresh = Math.max(0, board.scenes.length - (board.scenarioName ? migrated : 0));
     const songNote = board.input.song
@@ -2875,6 +3039,14 @@ export default function DirectorPage({ onOpenProject, onProjectsChanged, onPlann
   const boardTol = board ? Math.max(1, (Number(board.input.sceneSeconds) || 3) / 2) : 0;
   const timelineOpen = !!board && Number.isFinite(boardTarget) && boardTarget > 0
     && (boardTarget - boardPlanned) > boardTol;
+  // Live pre-approval figures for the compact panel (server coverage is the
+  // audit authority; board scene windows only fill first/last when absent).
+  const approvalCoverage = checkForBoard?.coverage ?? null;
+  const approvalValidation = checkForBoard?.validation ?? null;
+  const approvalBounds = coverageBounds(approvalCoverage, board?.scenes ?? []);
+  const approvalGaps = Array.isArray(approvalCoverage?.gaps) ? approvalCoverage.gaps : [];
+  const approvalOverlaps = Array.isArray(approvalCoverage?.overlaps) ? approvalCoverage.overlaps : [];
+  const approvalGapSeconds = coverageGapSeconds(approvalCoverage);
 
   const directorTabStatuses: Record<DirectorTabId, DirectorTabStatus> = {
     brief: planPhase?.kind === "analyze" ? "running" : board?.processedTabs?.includes("brief") || board?.blueprint ? "approved" : "pending",
@@ -3599,6 +3771,49 @@ export default function DirectorPage({ onOpenProject, onProjectsChanged, onPlann
                 <div><b>Meaning & coverage</b><span>Each batch analyzes its source lines, uses the character/location/object bible, and checks meaningful phrases against visible actions.</span></div>
               </div>
             </div>
+            <section className="beat-meta-box dir-approval-check" aria-label="Audio coverage / approval check" style={{ marginBottom: 8 }}>
+              <div className="section-label" style={{ marginBottom: 6 }}>
+                Audio coverage / approval check
+                <span className="pill" style={{ marginLeft: 8 }}>pre-approval · read-only checks</span>
+              </div>
+              {checkForBoard?.checking ? <p className="hint" style={{ margin: "2px 0 6px" }}>Checking coverage and validation…</p> : null}
+              {checkForBoard?.note ? <p className="hint warn-text" style={{ margin: "2px 0 6px" }}>{checkForBoard.note}</p> : null}
+              <div className="dir-saved-brief-grid">
+                <div className="dir-saved-brief-field"><span>Duration</span><b>{approvalCoverage ? fmtT(approvalCoverage.totalAudioDuration) : "—"}</b></div>
+                <div className="dir-saved-brief-field"><span>Planned seconds</span><b>{approvalCoverage ? fmtT(approvalCoverage.plannedDuration) : "—"}</b></div>
+                <div className="dir-saved-brief-field"><span>Coverage</span><b>{approvalCoverage ? `${approvalPct(approvalCoverage.coveragePercent)} source · ${approvalPct(approvalCoverage.durationCoveragePercent)} duration` : "—"}</b></div>
+                <div className="dir-saved-brief-field"><span>First / last scene</span><b>{fmtRange(approvalBounds.first, approvalBounds.last)}</b></div>
+                <div className="dir-saved-brief-field"><span>Gaps</span><b>{approvalCoverage ? `${approvalGaps.length} · ${fmtT(approvalGapSeconds)} total` : "—"}</b></div>
+                <div className="dir-saved-brief-field"><span>Overlaps</span><b>{approvalCoverage ? approvalOverlaps.length : "—"}</b></div>
+              </div>
+              {approvalErrors.length ? (
+                <ul className="dir-approval-errors" style={{ margin: "6px 0", paddingLeft: 18 }}>
+                  {approvalErrors.map((issue, i) => (
+                    <li key={`${issue.code}-${i}`} className="warn-text"><b>{issue.code}</b> — {issue.message}</li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="hint" style={{ margin: "6px 0" }}>
+                  {approvalValidation ? "No blocking validation errors reported by the server." : "Validation not available — nothing is approved automatically."}
+                </p>
+              )}
+              {approveBlocked ? <p className="hint warn-text" style={{ margin: "4px 0" }}>Approve is disabled until these errors are resolved. Manual scene editing stays available.</p> : null}
+              <div className="row" style={{ margin: "6px 0 0" }}>
+                <button
+                  className="ghost"
+                  type="button"
+                  disabled={busy != null || checkForBoard?.repairing === true || checkForBoard?.checking === true || !approvalValidation}
+                  onClick={() => void doStoryboardRepair()}
+                  title="Apply the server's coverage repair to this board, reload it, then re-run coverage and validation — never auto-approves"
+                >
+                  {checkForBoard?.repairing ? "Auto-fixing…" : "Auto-fix coverage"}
+                </button>
+              </div>
+              {checkForBoard?.report ? <p className="hint" style={{ margin: "6px 0 0" }}>{checkForBoard.report}</p> : null}
+              <p className="hint" style={{ margin: "6px 0 0" }}>
+                These checks report timing and planning coverage only — they do not certify safety or educational accuracy.
+              </p>
+            </section>
             <BatchSizeSelect value={sceneBatch} onChange={setSceneBatch} disabled={busy != null} />
             <div className="row" style={{ marginBottom: 8 }}>
               {board.scenes.length < sceneCap || timelineOpen ? (
@@ -3622,7 +3837,9 @@ export default function DirectorPage({ onOpenProject, onProjectsChanged, onPlann
                       : "Generate scenes"}
                 </button>
               ) : (
-                <button className="btn-green" onClick={() => void doApprove()} disabled={busy != null} title="Create a standard project from these scenes and open it in the workspace for generation">
+                <button className="btn-green" onClick={() => void doApprove()} disabled={busy != null || approveBlocked} title={approveBlocked
+                  ? "Resolve the coverage/validation errors above (manual edits or Auto-fix coverage) before approving"
+                  : "Create a standard project from these scenes and open it in the workspace for generation"}>
                   {busy ? <Spinner size={13} /> : <IconCheck size={13} />}
                   {busy ? "Approving…" : "Approve Storyboard"}
                 </button>
@@ -3631,7 +3848,10 @@ export default function DirectorPage({ onOpenProject, onProjectsChanged, onPlann
                 <button
                   className="ghost"
                   onClick={() => void doApprove()}
-                  title={`Approve anyway with only ~${boardPlanned}s of ~${Math.round(boardTarget)}s planned — the rest of the story stays unplanned`}
+                  disabled={approveBlocked}
+                  title={approveBlocked
+                    ? "Resolve the coverage/validation errors above before approving"
+                    : `Approve anyway with only ~${boardPlanned}s of ~${Math.round(boardTarget)}s planned — the rest of the story stays unplanned`}
                 >
                   Approve short plan
                 </button>

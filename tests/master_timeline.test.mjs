@@ -392,7 +392,7 @@ test("validate flags instrumental-with-lyrics as an error and unknown as a warni
   assert.ok(v.warnings.some((e) => /uncertain/.test(e)));
 });
 
-test("validate flags gaps and overlaps", () => {
+test("validate blocks gaps and overlaps (complete audio coverage is a hard gate)", () => {
   const v = validateMasterTimeline({
     duration_seconds: 20,
     segments: [
@@ -401,8 +401,35 @@ test("validate flags gaps and overlaps", () => {
       { segment_id: "c", type: "singing", start_seconds: 3, end_seconds: 8, lyric_text: "z" },
     ],
   }, { duration: 20 });
-  assert.ok(v.warnings.some((e) => /leaves a gap/.test(e)));
-  assert.ok(v.warnings.some((e) => /overlaps/.test(e)));
+  assert.equal(v.ok, false);
+  assert.ok(v.errors.some((e) => /leaves a gap/.test(e)));
+  assert.ok(v.errors.some((e) => /overlaps/.test(e)));
+});
+
+test("approval re-validates instead of trusting a stale ok report", () => {
+  const stale = {
+    duration_seconds: 10,
+    segments: [
+      { segment_id: "a", type: "instrumental", start_seconds: 0, end_seconds: 4 },
+      { segment_id: "b", type: "singing", start_seconds: 6, end_seconds: 10, lyric_text: "x" },
+    ],
+    validation: { ok: true, errors: [], warnings: [], stats: {} },
+  };
+  const ap = approveMasterTimeline(stale);
+  assert.equal(ap.approved, false);
+  assert.ok(ap.errors.some((e) => /leaves a gap/.test(e)));
+});
+
+test("validate blocks a timeline that does not start at 0 or stop at the measured duration", () => {
+  const v = validateMasterTimeline({
+    duration_seconds: 12,
+    segments: [
+      { segment_id: "a", type: "instrumental", start_seconds: 1, end_seconds: 9 },
+    ],
+  }, { duration: 12 });
+  assert.equal(v.ok, false);
+  assert.ok(v.errors.some((e) => /not 0\.000s/.test(e)));
+  assert.ok(v.errors.some((e) => /tail is uncovered/.test(e)));
 });
 
 // ---------------------------------------------------------------------------

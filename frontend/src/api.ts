@@ -1263,6 +1263,93 @@ export const directorBoards = () =>
 export const directorBoard = (id: string) =>
   get<DirectorBoard>(`/api/director/boards/${encodeURIComponent(id)}`);
 
+// ---------------------------------------------------------------------------
+// Pre-approval storyboard coverage / validation (Storyboard Planner 2.0).
+// The two GET views are read-only audits derived from the LIVE board on the
+// server; nothing here may mutate the board or approve it. The POST is an
+// EXPLICIT repair: it persists a repaired board, so the UI must reload the
+// board AND re-run both audits before Approve becomes available again.
+// ---------------------------------------------------------------------------
+export interface DirectorCoverageWindow {
+  id?: string;
+  lineId?: number | null;
+  start?: number;
+  end?: number;
+  from?: number;
+  to?: number;
+  seconds?: number;
+  scene?: number;
+  label?: string;
+  intentional?: boolean;
+}
+export interface DirectorStoryboardCoverage {
+  timingAuthority?: string;
+  approved?: boolean;
+  available?: boolean;
+  /** Full audio/story duration the board is audited against (seconds). */
+  totalAudioDuration?: number;
+  /** Seconds actually covered by merged scene windows. */
+  plannedDuration?: number;
+  unplannedDuration?: number;
+  durationCoveragePercent?: number;
+  /** Source-unit (lyric/narrative/instrumental/ending) coverage percentage. */
+  coveragePercent?: number;
+  complete?: boolean;
+  sceneCount?: number;
+  shotCount?: number;
+  gaps?: DirectorCoverageWindow[];
+  overlaps?: DirectorCoverageWindow[];
+  intentionalGaps?: DirectorCoverageWindow[];
+  uncoveredLyricEvents?: DirectorCoverageWindow[];
+  uncoveredNarrativeEvents?: DirectorCoverageWindow[];
+  continuityWarnings?: string[];
+  endingCovered?: boolean;
+  note?: string;
+  /** Optional first/last scene windows; the UI falls back to board scenes. */
+  firstScene?: DirectorCoverageWindow | null;
+  lastScene?: DirectorCoverageWindow | null;
+  sceneWindows?: DirectorCoverageWindow[];
+}
+export interface DirectorApprovalIssue {
+  code: string;
+  message: string;
+}
+export interface DirectorStoryboardValidation {
+  canApprove: boolean;
+  errors: DirectorApprovalIssue[];
+  warnings?: DirectorApprovalIssue[];
+  checks?: Record<string, boolean>;
+  coverage?: DirectorStoryboardCoverage | null;
+}
+export interface DirectorStoryboardCoverageResponse {
+  board_id: string;
+  coverage: DirectorStoryboardCoverage;
+  readOnly: true;
+}
+export interface DirectorStoryboardValidationResponse {
+  board_id: string;
+  validation: DirectorStoryboardValidation;
+  readOnly: true;
+}
+export interface DirectorStoryboardRepairResponse {
+  board: DirectorBoard;
+  repairs: { code?: string; message?: string }[] | string[];
+  /** True only when the repair succeeded AND the fresh validation can approve. */
+  repaired: boolean;
+  /** Remaining unresolved issue rows reported after the repair. */
+  remaining: string[];
+  validation: DirectorStoryboardValidation;
+}
+export const directorStoryboardCoverage = (id: string) =>
+  get<DirectorStoryboardCoverageResponse>(
+    `/api/director/boards/${encodeURIComponent(id)}/storyboard/coverage`);
+export const directorStoryboardValidate = (id: string) =>
+  get<DirectorStoryboardValidationResponse>(
+    `/api/director/boards/${encodeURIComponent(id)}/storyboard/validate`);
+export const directorStoryboardRepair = (id: string) =>
+  post<DirectorStoryboardRepairResponse>(
+    `/api/director/boards/${encodeURIComponent(id)}/storyboard/repair`, {});
+
 export const directorAudioTimeline = (id: string) =>
   get<DirectorAudioTimeline>(`/api/director/boards/${encodeURIComponent(id)}/timeline`);
 
