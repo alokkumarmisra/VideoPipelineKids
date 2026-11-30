@@ -1099,19 +1099,38 @@ function Studio({ user, onLogout, theme, onToggleTheme, draftBg, draftBtn, onDra
   const byProjectIdDesc = (a: ScenarioInfo, b: ScenarioInfo) =>
     (b.createdAt ?? -1) - (a.createdAt ?? -1)
     || (b.project_id ?? -1) - (a.project_id ?? -1) || b.mtimeMs - a.mtimeMs;
+  // Only positive witnesses link a board to a project: the durable saved-config
+  // id (both DB modes) or a matching integer project id. A stale board
+  // `scenarioName` is never enough — an independent project that happens to
+  // reuse the name must not show up as a Director project.
+  const boardLinkedToProject = (board: DirectorBoardMeta, project: ScenarioInfo) =>
+    (project.project_id != null && board.project_id === project.project_id)
+    || (project.director_board_id != null && String(project.director_board_id) === String(board.id));
+  const directorBoardProjectLabel = (board: DirectorBoardMeta) => {
+    const linked = scenarios.find((project) => boardLinkedToProject(board, project));
+    const name = board.scenarioName || linked?.name || null;
+    return name
+      ? `${directorDisplayId(board.id)} → ${linked?.display_name || name}`
+      : "Project not linked";
+  };
   const refreshDirectorProjectProgress = useCallback(async () => {
     try {
-      const [projects, boards] = await Promise.all([listScenarios(), directorBoards()]);
+      const [projects, boards, dashboard] = await Promise.all([
+        listScenarios(), directorBoards(), getDashboard().catch(() => null),
+      ]);
+      // Dashboard coverage unions every output-folder generation of a project,
+      // so it still sees media left in an older folder by a partial migration.
+      const dashByName = new Map((dashboard?.projects ?? []).map((p) => [p.name, p]));
       setDirectorHoverBoards(boards);
       const linked = new Map<string, DirectorBoardMeta>();
       for (const project of projects) {
-        const matches = boards.filter((board) =>
-          (project.project_id != null && board.project_id === project.project_id) || board.scenarioName === project.name)
+        const matches = boards.filter((board) => boardLinkedToProject(board, project))
           .sort((a, b) => Date.parse(String(b.updatedAt || "")) - Date.parse(String(a.updatedAt || "")));
         if (matches[0]) linked.set(project.name, matches[0]);
       }
       const progressRows = await Promise.all([...linked].map(async ([projectName, board]) => {
         const project = projects.find((candidate) => candidate.name === projectName)!;
+        const d = dashByName.get(projectName);
         try {
           const [scenario, outputs] = await Promise.all([
             getScenario(projectName),
@@ -1135,17 +1154,31 @@ function Studio({ user, onLogout, theme, onToggleTheme, draftBg, draftBtn, onDra
             const key = Number.isFinite(n) && n > 0 ? String(n) : String(i + 1);
             sceneShots.set(key, [...(sceneShots.get(key) ?? []), i]);
           });
-          const shotsGenerated = media.filter((shot) => shot.image && shot.video).length;
-          const images = media.filter((shot) => shot.image).length;
-          const videos = media.filter((shot) => shot.video).length;
+          const mediaSeen = media.some((shot) => shot.image || shot.video);
+          let images = media.filter((shot) => shot.image).length;
+          let videos = media.filter((shot) => shot.video).length;
+          if (d && !mediaSeen) {
+            // Frozen folder points at a fresh (empty) folder after re-migrate;
+            // the real files live in a sibling generation folder. Dashboard
+            // already counted them from disk across the whole family.
+            images = d.imageCount ?? 0;
+            videos = d.videoCount ?? 0;
+            hasReference ||= !!d.refDone;
+          }
+          const shotsGenerated = mediaSeen
+            ? media.filter((shot) => shot.image && shot.video).length
+            : Math.min(images, videos);
+          const total = sequence.length || board.shots || board.scenes || 0;
           return [projectName, {
             directorId: directorDisplayId(board.id),
-            scenesGenerated: [...sceneShots.values()].filter((indices) => indices.every((i) => media[i].image && media[i].video)).length,
-            scenesTotal: sceneShots.size,
+            scenesGenerated: mediaSeen
+              ? [...sceneShots.values()].filter((indices) => indices.every((i) => media[i].image && media[i].video)).length
+              : Math.min(sceneShots.size || board.scenes || total, shotsGenerated),
+            scenesTotal: sceneShots.size || board.scenes || 0,
             shotsGenerated,
-            shotsTotal: sequence.length,
+            shotsTotal: total,
             assetsGenerated: images + videos + (hasReference ? 1 : 0),
-            assetsTotal: sequence.length * 2 + 1,
+            assetsTotal: total * 2 + 1,
             images,
             videos,
           }] as const;
@@ -1925,7 +1958,7 @@ function Studio({ user, onLogout, theme, onToggleTheme, draftBg, draftBtn, onDra
                 }}
               >
                 <span className="director-hover-item-title"><strong><span className="director-hover-id">{directorDisplayId(board.id)}</span> {board.title}</strong><span className={`director-hover-status ${board.status === "approved" ? "approved" : ""}`}>{board.status}</span></span>
-                <span className="director-hover-project">{board.scenarioName ? `${directorDisplayId(board.id)} → ${scenarios.find((project) => project.name === board.scenarioName)?.display_name || board.scenarioName}` : "Project not linked"}</span>
+                <span className="director-hover-project">{directorBoardProjectLabel(board)}</span>
                 <span className="director-hover-detail">{board.scenes}/{board.sceneCount} scenes</span>
                 {board.updatedAt && <time className="director-hover-time">Updated {fmtDateTime(Date.parse(board.updatedAt))}</time>}
               </button>
@@ -2047,8 +2080,7 @@ function Studio({ user, onLogout, theme, onToggleTheme, draftBg, draftBtn, onDra
             )}
             {sideScenarios.map((s) => {
               const d = dashMap.get(s.name);
-              const linkedDirector = directorHoverBoards.find((board) =>
-                (s.project_id != null && board.project_id === s.project_id) || board.scenarioName === s.name);
+              const linkedDirector = directorHoverBoards.find((board) => boardLinkedToProject(board, s));
               const directorId = linkedDirector ? directorDisplayId(linkedDirector.id) : null;
               const linkedProgress = directorProjectProgress[s.name];
               const isAudioRow = s.project_type === "AUDIO";

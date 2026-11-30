@@ -4418,6 +4418,7 @@ button.rm-chip:disabled:hover { background: transparent; border-color: var(--lin
 .song-file { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .song-player { width: 100%; }
 /* ---- AUDIO project badge on Home cards ---- */
+.proj-director-id { margin-right: 6px; color: var(--accent, var(--text-1)); }
 .proj-type-row { display: flex; align-items: center; gap: 8px; margin-top: 6px; }
 .pill.proj-type.audio { background: rgba(168, 85, 247, 0.14); color: #c084fc; border-color: rgba(168, 85, 247, 0.4); }
 

@@ -12,6 +12,7 @@ import { fileURLToPath } from "node:url";
 import {
   diffScenarios,
   planDelta,
+  timingDelta,
   beatAssetTypes,
   nextVersionNumber,
   latestVersionOf,
@@ -294,6 +295,26 @@ describe("delta versioning", () => {
     assert.deepEqual(
       shotColumns({ scene_number: 0, shot_id: "  ", shot_number: -1, start_time: -2, end_time: 0 }),
       [null, null, null, null, null]);
+  });
+
+  it("timingDelta detects timing-only edits that planDelta intentionally ignores", () => {
+    const prev = {
+      sequence: [{
+        title: "scene_a", image: "same", motion: "same", duration: 3,
+        scene_number: 1, shot_id: "1-A", shot_number: 1,
+        start_time: 0, end_time: 3, song_start_time: 0, song_end_time: 3,
+      }],
+    };
+    const next = {
+      sequence: [{
+        ...prev.sequence[0], start_time: 0.5, end_time: 3.5,
+        song_start_time: 0.5, song_end_time: 3.5,
+      }],
+    };
+    // Content delta stays empty: no image/clip regeneration is requested.
+    assert.deepEqual(planDelta(prev, next), { ref: false, beats: {} });
+    assert.deepEqual(timingDelta(prev, next), [1]);
+    assert.deepEqual(timingDelta(prev, prev), []);
   });
 
   it("project_assets stores shot linkage on every write path", () => {

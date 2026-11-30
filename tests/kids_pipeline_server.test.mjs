@@ -51,7 +51,12 @@ describe("kids studio routes (static)", () => {
   it("the library files are served from the kids folder only", () => {
     assert.ok(serverSrc.includes("function serveKids("), "the kids file route is missing");
     assert.ok(serverSrc.includes('p.startsWith("/kids/")'), "the kids file route is missing");
-    assert.ok(serverSrc.includes('p.startsWith("/kids/")) && !authedUser(req)'), "the kids files must be behind the auth gate");
+    // The gate also covers /api, /outputs and /director-assets, so assert the
+    // semantics (kids prefix inside the authedUser guard) instead of a brittle
+    // exact substring that changes whenever another prefix is added.
+    const kidsGate = serverSrc.split("\n").find((line) =>
+      line.includes('p.startsWith("/kids/")') && line.includes("!authedUser(req)"));
+    assert.ok(kidsGate, "the kids files must be behind the auth gate");
   });
   it("the api routes stay behind the auth gate", () => {
     assert.ok(serverSrc.includes('p.startsWith("/api/")'), "the api auth gate is missing");

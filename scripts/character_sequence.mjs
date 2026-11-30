@@ -37,6 +37,7 @@ import {
   normalizeFormat, outDirName, prefixForDir, fileSlug, verticalImagePrompt, verticalMotionPrompt,
 } from "../lib/variant.mjs";
 import { runSequence, stitchSequence } from "../lib/sequence.mjs";
+import { beatTargetDuration } from "../lib/tts.mjs";
 import { resolvePromptsJson } from "../lib/config_load.mjs";
 import { configSlug } from "../lib/variant.mjs";
 
@@ -130,7 +131,14 @@ const opts = {
   buildClip: (motion, image, i) => buildLtxGraph({
     prompt: move(motion),
     image,
-    duration: cfg.sequence[i].duration ?? cfg.duration ?? 3,
+    // LTX native audio must be sized from the storyboard dialogue exactly
+    // like the Wan/dialogue runner. The legacy static duration made long
+    // lines cut off and short lines leave native audio running past the clip.
+    // buildLtxGraph feeds a PrimitiveInt, so round the dialogue estimate UP
+    // to whole seconds (the final cutter trims to the approved window).
+    duration: Math.max(1, Math.ceil(beatTargetDuration({
+      outDir, prefix, n: i + 1, beat: cfg.sequence[i], fallback: cfg.duration ?? 3,
+    }))),
     fps: Number.isFinite(Number(cfg.fps)) ? Math.min(24, Math.max(8, Math.round(Number(cfg.fps)))) : 16,
     ratio: vertical ? VERTICAL_LTX_RATIO : "16:9 (Widescreen)",
     megapixels: vertical ? VERTICAL_LTX_MEGAPIXELS

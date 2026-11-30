@@ -55,7 +55,10 @@ describe("lyric timeline routes (static)", () => {
       serverSrc.includes("currentLineIds.every((id) => storedTiming.some((l) => l.lyric_line_id === id))"),
       "coverage must check every current line id",
     );
-    assert.ok(serverSrc.includes("if (storedCoversCurrent && storedTiming.length)"), "the planner does not honour the coverage gate");
+    // The gate now also requires chronological order: usable timing is the
+    // single derived flag consumed by the planner, not a raw length check.
+    assert.ok(serverSrc.includes("storedTimingUsable = storedCoversCurrent && chronological"),
+      "the planner does not honour the coverage + chronology gate");
   });
 
   it("staleness is computed once and reported by every lyric route", () => {

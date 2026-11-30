@@ -137,6 +137,8 @@ export interface ScenarioInfo {
   folder_name?: string | null;
   /** Project kind from the projects table: VIDEO (default) or AUDIO (Create Song). */
   project_type?: string | null;
+  /** Durable link to an AI Story Director board (saved scenario config). */
+  director_board_id?: string | null;
 }
 
 export interface Run {
@@ -286,6 +288,8 @@ export interface DashboardProject {
   name: string;
   /** Integer id from the projects table (null when unavailable). */
   project_id: number | null;
+  /** Linked Director board from the saved config (null for independent projects). */
+  director_board_id?: string | null;
   /** Immutable storage folder (null when unknown — fall back to the slug). */
   folder_name: string | null;
   /** Project kind from the projects table: VIDEO (default) or AUDIO (Create Song). */

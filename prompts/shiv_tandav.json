@@ -1113,6 +1113,1752 @@
       "song_start_time": 0,
       "song_end_time": 7,
       "reference_image_path": "E:\\AI\\Alok\\comfyui-video-pipelines-KIDS\\director_assets\\DIRECTOR_001\\characters\\CHAR_001\\reference_v2.png"
+    },
+    {
+      "title": "scene27_a",
+      "image": "Action: शिव का शरीर धीरे-धीरे क्षयित होता है, जिससे उनके अंदर से धूल की तहें उड़ती हैं।; Emotion: Detached, Serene; Expression: Calm acceptance of impermanence.; Body language: Body dissolving into particles of dust.; Setting: Abstract cosmic space filled with swirling ash and dust particles.; Lighting: Soft, ethereal light filtering through dust motes.; Medium Shot, Eye Level, Static",
+      "image_reference": "Action: शिव का शरीर धीरे-धीरे क्षयित होता है, जिससे उनके अंदर से धूल की तहें उड़ती हैं।; Emotion: Detached, Serene; Expression: Calm acceptance of impermanence.; Body language: Body dissolving into particles of dust.; Setting: Abstract cosmic space filled with swirling ash and dust particles.; Lighting: Soft, ethereal light filtering through dust motes.; Medium Shot, Eye Level, Static",
+      "motion": "Animate: शिव के कपड़े धूल में बदलते हैं और हवा में बिखरते हैं; उनके चेहरे पर एक शांत स्वीकारता है।; Action: शिव का शरीर धीरे-धीरे क्षयित होता है, जिससे उनके अंदर से धूल की तहें उड़ती हैं।; Body dissolving into particles of dust.; Calm acceptance of impermanence.",
+      "duration": 4,
+      "emotion": "Detached, Serene",
+      "expression": "Calm acceptance of impermanence.",
+      "body_language": "Body dissolving into particles of dust.",
+      "dialogue": [],
+      "location": "",
+      "identity_free": false,
+      "asset_refs": {
+        "characters": [
+          "SHIV_02"
+        ],
+        "locations": [],
+        "objects": []
+      },
+      "reference_images": [
+        {
+          "asset_id": "CHAR_001",
+          "reference_id": "SHIV_02",
+          "version": 2,
+          "type": "character",
+          "path": "E:\\AI\\Alok\\comfyui-video-pipelines-KIDS\\director_assets\\DIRECTOR_001\\characters\\CHAR_001\\reference_v2.png"
+        }
+      ],
+      "scene_number": 27,
+      "shot_id": "27-A",
+      "shot_number": 1,
+      "start_time": 0,
+      "end_time": 4,
+      "semantic_meaning": "Everything ends in dust and ash; the ultimate truth of impermanence.",
+      "continuity_required": false,
+      "reference_source": "NONE",
+      "lyric_segment": "क्योंकि अंत में सब कुछ मिट्टी और भस्म ही है।",
+      "song_start_time": 0,
+      "song_end_time": 4,
+      "reference_image_path": "E:\\AI\\Alok\\comfyui-video-pipelines-KIDS\\director_assets\\DIRECTOR_001\\characters\\CHAR_001\\reference_v2.png"
+    },
+    {
+      "title": "scene28_a",
+      "image": "Action: शिव का शरीर धूल के बावजूद एक कठोर, चमकदार और स्थिर अवतार में रहता है।; Emotion: Steadfast, Transcendent; Expression: Serene and unwavering.; Body language: Perfectly still posture despite the surrounding chaos.; Setting: Abstract cosmic space with swirling ash and dust particles.; Lighting: Intense golden light highlighting the texture of skin and muscle, contrasting with dust.; Close-Up, Eye Level, Slow Dolly In",
+      "image_reference": "Action: शिव का शरीर धूल के बावजूद एक कठोर, चमकदार और स्थिर अवतार में रहता है।; Emotion: Steadfast, Transcendent; Expression: Serene and unwavering.; Body language: Perfectly still posture despite the surrounding chaos.; Setting: Abstract cosmic space with swirling ash and dust particles.; Lighting: Intense golden light highlighting the texture of skin and muscle, contrasting with dust.; Close-Up, Eye Level, Slow Dolly In",
+      "motion": "Animate: हवा चलती है लेकिन शिव की हड्डियां और मांस नहीं हिलते; वे एक अचल पत्थर जैसे दिखते हैं।; Action: शिव का शरीर धूल के बावजूद एक कठोर, चमकदार और स्थिर अवतार में रहता है।; Perfectly still posture despite the surrounding chaos.; Serene and unwavering.; Slow Dolly In camera move",
+      "duration": 4,
+      "emotion": "Steadfast, Transcendent",
+      "expression": "Serene and unwavering.",
+      "body_language": "Perfectly still posture despite the surrounding chaos.",
+      "dialogue": [],
+      "location": "",
+      "identity_free": false,
+      "asset_refs": {
+        "characters": [
+          "SHIV_02"
+        ],
+        "locations": [],
+        "objects": []
+      },
+      "reference_images": [
+        {
+          "asset_id": "CHAR_001",
+          "reference_id": "SHIV_02",
+          "version": 2,
+          "type": "character",
+          "path": "E:\\AI\\Alok\\comfyui-video-pipelines-KIDS\\director_assets\\DIRECTOR_001\\characters\\CHAR_001\\reference_v2.png"
+        }
+      ],
+      "scene_number": 28,
+      "shot_id": "28-A",
+      "shot_number": 1,
+      "start_time": 0,
+      "end_time": 4,
+      "semantic_meaning": "His body is stabilized by tapas (austerity), not mere physical power; it is born of yoga.",
+      "continuity_required": false,
+      "reference_source": "NONE",
+      "lyric_segment": "उनका शरीर तपस्या से स्थिर है। मांसल शक्ति का प्रदर्शन नहीं... बल्कि योग से जन्मी ऐसी शक्ति,",
+      "song_start_time": 0,
+      "song_end_time": 4,
+      "reference_image_path": "E:\\AI\\Alok\\comfyui-video-pipelines-KIDS\\director_assets\\DIRECTOR_001\\characters\\CHAR_001\\reference_v2.png"
+    },
+    {
+      "title": "scene29_a",
+      "image": "Action: शिव की छाती और भुजाएं विशाल होती जाती हैं, जिससे पीछे के पर्वत झुकते हैं।; Emotion: Majestic, Powerful; Expression: Serene and dominant.; Body language: Chest and arms expanding, mountains bowing in the background.; Setting: Abstract cosmic space with faint swirling particles.; Lighting: Bright, focused light on Shiva's chest and arms to highlight their size and strength.; Wide Shot, Low Angle, Static",
+      "image_reference": "Action: शिव की छाती और भुजाएं विशाल होती जाती हैं, जिससे पीछे के पर्वत झुकते हैं।; Emotion: Majestic, Powerful; Expression: Serene and dominant.; Body language: Chest and arms expanding, mountains bowing in the background.; Setting: Abstract cosmic space with faint swirling particles.; Lighting: Bright, focused light on Shiva's chest and arms to highlight their size and strength.; Wide Shot, Low Angle, Static",
+      "motion": "Animate: शिव की छाती चौड़ी होती जाती है; पृष्ठभूमि में पर्वत धीरे-धीरे झुककर नमन करते हैं।; Action: शिव की छाती और भुजाएं विशाल होती जाती हैं, जिससे पीछे के पर्वत झुकते हैं।; Chest and arms expanding, mountains bowing in the background.; Serene and dominant.",
+      "duration": 5,
+      "emotion": "Majestic, Powerful",
+      "expression": "Serene and dominant.",
+      "body_language": "Chest and arms expanding, mountains bowing in the background.",
+      "dialogue": [],
+      "location": "",
+      "identity_free": false,
+      "asset_refs": {
+        "characters": [
+          "SHIV_02"
+        ],
+        "locations": [],
+        "objects": []
+      },
+      "reference_images": [
+        {
+          "asset_id": "CHAR_001",
+          "reference_id": "SHIV_02",
+          "version": 2,
+          "type": "character",
+          "path": "E:\\AI\\Alok\\comfyui-video-pipelines-KIDS\\director_assets\\DIRECTOR_001\\characters\\CHAR_001\\reference_v2.png"
+        }
+      ],
+      "scene_number": 29,
+      "shot_id": "29-A",
+      "shot_number": 1,
+      "start_time": 0,
+      "end_time": 5,
+      "semantic_meaning": "Nature bows before him; his chest and arms are vast and strong, symbolizing a yogi.",
+      "continuity_required": false,
+      "reference_source": "NONE",
+      "lyric_segment": "जिसके सामने स्वयं प्रकृति भी नतमस्तक हो जाए। उनकी छाती विशाल है... भुजाएं शक्तिशाली हैं... और उनका शरीर एक ऐसे योगी का प्रतीक है,",
+      "song_start_time": 0,
+      "song_end_time": 5,
+      "reference_image_path": "E:\\AI\\Alok\\comfyui-video-pipelines-KIDS\\director_assets\\DIRECTOR_001\\characters\\CHAR_001\\reference_v2.png"
+    },
+    {
+      "title": "scene30_a",
+      "image": "Action: शिव की आंखें चमकती हैं और तीसरी आंख (त्रिनेत्र) बीच में खुलती है।; Emotion: Divine, Powerful; Expression: Eyes glowing with inner light.; Body language: Head slightly tilted to reveal the third eye.; Setting: Abstract cosmic space with faint swirling particles.; Lighting: Bright, focused light on Shiva's eyes to highlight their glow and the third eye opening.; Extreme Close-Up, Eye Level, Static",
+      "image_reference": "Action: शिव की आंखें चमकती हैं और तीसरी आंख (त्रिनेत्र) बीच में खुलती है।; Emotion: Divine, Powerful; Expression: Eyes glowing with inner light.; Body language: Head slightly tilted to reveal the third eye.; Setting: Abstract cosmic space with faint swirling particles.; Lighting: Bright, focused light on Shiva's eyes to highlight their glow and the third eye opening.; Extreme Close-Up, Eye Level, Static",
+      "motion": "Animate: दोनों आंखें संसार को देखती हैं; फिर तीसरी आंख मध्य में जगती है और सत्य की ओर देखती है।; Action: शिव की आंखें चमकती हैं और तीसरी आंख (त्रिनेत्र) बीच में खुलती है।; Head slightly tilted to reveal the third eye.; Eyes glowing with inner light.",
+      "duration": 6,
+      "emotion": "Divine, Powerful",
+      "expression": "Eyes glowing with inner light.",
+      "body_language": "Head slightly tilted to reveal the third eye.",
+      "dialogue": [],
+      "location": "",
+      "identity_free": false,
+      "asset_refs": {
+        "characters": [
+          "SHIV_02"
+        ],
+        "locations": [],
+        "objects": []
+      },
+      "reference_images": [
+        {
+          "asset_id": "CHAR_001",
+          "reference_id": "SHIV_02",
+          "version": 2,
+          "type": "character",
+          "path": "E:\\AI\\Alok\\comfyui-video-pipelines-KIDS\\director_assets\\DIRECTOR_001\\characters\\CHAR_001\\reference_v2.png"
+        }
+      ],
+      "scene_number": 30,
+      "shot_id": "30-A",
+      "shot_number": 1,
+      "start_time": 0,
+      "end_time": 6,
+      "semantic_meaning": "Victory over senses and mind; focus on the unique three eyes.",
+      "continuity_required": false,
+      "reference_source": "NONE",
+      "lyric_segment": "जिसने अपनी इंद्रियों और मन पर विजय प्राप्त कर ली है। उनकी आंखें... विशेष रूप से उनकी तीन आंखें...",
+      "song_start_time": 0,
+      "song_end_time": 6,
+      "reference_image_path": "E:\\AI\\Alok\\comfyui-video-pipelines-KIDS\\director_assets\\DIRECTOR_001\\characters\\CHAR_001\\reference_v2.png"
+    },
+    {
+      "title": "scene31_a",
+      "image": "Action: शिव की दो आंखें संसार को देखती हैं, फिर तीसरी आंख सत्य को देखती है।; Emotion: Divine, Powerful; Expression: Eyes glowing with inner light.; Body language: Head slightly tilted to reveal the third eye.; Setting: Abstract cosmic space with faint swirling particles.; Lighting: Bright, focused light on Shiva's eyes to highlight their glow and the third eye opening.; Extreme Close-Up, Eye Level, Static",
+      "image_reference": "Action: शिव की दो आंखें संसार को देखती हैं, फिर तीसरी आंख सत्य को देखती है।; Emotion: Divine, Powerful; Expression: Eyes glowing with inner light.; Body language: Head slightly tilted to reveal the third eye.; Setting: Abstract cosmic space with faint swirling particles.; Lighting: Bright, focused light on Shiva's eyes to highlight their glow and the third eye opening.; Extreme Close-Up, Eye Level, Static",
+      "motion": "Animate: दोनों आंखें चमकती हैं और संसार को देखती हैं; फिर तीसरी आंख जगती है और सत्य की ओर देखती है।; Action: शिव की दो आंखें संसार को देखती हैं, फिर तीसरी आंख सत्य को देखती है।; Head slightly tilted to reveal the third eye.; Eyes glowing with inner light.",
+      "duration": 5,
+      "emotion": "Divine, Powerful",
+      "expression": "Eyes glowing with inner light.",
+      "body_language": "Head slightly tilted to reveal the third eye.",
+      "dialogue": [],
+      "location": "",
+      "identity_free": false,
+      "asset_refs": {
+        "characters": [
+          "SHIV_02"
+        ],
+        "locations": [],
+        "objects": []
+      },
+      "reference_images": [
+        {
+          "asset_id": "CHAR_001",
+          "reference_id": "SHIV_02",
+          "version": 2,
+          "type": "character",
+          "path": "E:\\AI\\Alok\\comfyui-video-pipelines-KIDS\\director_assets\\DIRECTOR_001\\characters\\CHAR_001\\reference_v2.png"
+        }
+      ],
+      "scene_number": 31,
+      "shot_id": "31-A",
+      "shot_number": 1,
+      "start_time": 0,
+      "end_time": 5,
+      "semantic_meaning": "The third eye sees the truth, not just the world; it is a symbol of divine consciousness and destructive power.",
+      "continuity_required": false,
+      "reference_source": "NONE",
+      "lyric_segment": "दो आंखें संसार को देखती हैं। लेकिन तीसरी आंख— सत्य को देखती है। उनके मस्तक के मध्य स्थित तीसरा नेत्र केवल एक आंख नहीं है। यह दिव्य चेतना और प्रलयंकारी शक्ति का प्रतीक है।",
+      "song_start_time": 0,
+      "song_end_time": 5,
+      "reference_image_path": "E:\\AI\\Alok\\comfyui-video-pipelines-KIDS\\director_assets\\DIRECTOR_001\\characters\\CHAR_001\\reference_v2.png"
+    },
+    {
+      "title": "scene32_a",
+      "image": "Action: शिव की विशाल, मांसपेशियों से भरी और चमकती हुई भुजाएं प्रदर्शित होती हैं।; Emotion: Powerful, Serene; Expression: Serious, focused.; Body language: Arms raised in a display of strength and stability.; Setting: Abstract cosmic space with soft swirling particles.; Lighting: Glowing light highlighting the muscles and skin texture of the arms.; Medium Shot, Eye Level, Static",
+      "image_reference": "Action: शिव की विशाल, मांसपेशियों से भरी और चमकती हुई भुजाएं प्रदर्शित होती हैं।; Emotion: Powerful, Serene; Expression: Serious, focused.; Body language: Arms raised in a display of strength and stability.; Setting: Abstract cosmic space with soft swirling particles.; Lighting: Glowing light highlighting the muscles and skin texture of the arms.; Medium Shot, Eye Level, Static",
+      "motion": "Animate: भुजाएं हवा में धीरे-धीरे उठती हैं और फिर शक्तिशाली स्थिति में स्थिर हो जाती हैं; शरीर का प्रकाश तेज होता है।; Action: शिव की विशाल, मांसपेशियों से भरी और चमकती हुई भुजाएं प्रदर्शित होती हैं।; Arms raised in a display of strength and stability.; Serious, focused.",
+      "duration": 4,
+      "emotion": "Powerful, Serene",
+      "expression": "Serious, focused.",
+      "body_language": "Arms raised in a display of strength and stability.",
+      "dialogue": [],
+      "location": "",
+      "identity_free": false,
+      "asset_refs": {
+        "characters": [
+          "SHIV_02"
+        ],
+        "locations": [],
+        "objects": []
+      },
+      "reference_images": [
+        {
+          "asset_id": "CHAR_001",
+          "reference_id": "SHIV_02",
+          "version": 2,
+          "type": "character",
+          "path": "E:\\AI\\Alok\\comfyui-video-pipelines-KIDS\\director_assets\\DIRECTOR_001\\characters\\CHAR_001\\reference_v2.png"
+        }
+      ],
+      "scene_number": 32,
+      "shot_id": "32-A",
+      "shot_number": 1,
+      "start_time": 0,
+      "end_time": 4,
+      "semantic_meaning": "The arms are physically powerful; the body represents a yogi.",
+      "continuity_required": false,
+      "reference_source": "NONE",
+      "lyric_segment": "भुजाएं शक्तिशाली हैं...\nऔर उनका शरीर एक ऐसे योगी का प्रतीक है,",
+      "song_start_time": 0,
+      "song_end_time": 4,
+      "reference_image_path": "E:\\AI\\Alok\\comfyui-video-pipelines-KIDS\\director_assets\\DIRECTOR_001\\characters\\CHAR_001\\reference_v2.png"
+    },
+    {
+      "title": "scene33_a",
+      "image": "Action: शिव शांत बैठे हैं, उनकी आंखें गहरी और चमकती हुई हैं।; Emotion: Calm, Controlled; Expression: Peaceful, intense.; Body language: Sitting in a meditative posture with closed eyes initially, then opening them slightly.; Setting: Abstract cosmic space with faint swirling particles.; Lighting: Soft, focused light on the face and eyes.; Close-Up, Eye Level, Slow Push-In",
+      "image_reference": "Action: शिव शांत बैठे हैं, उनकी आंखें गहरी और चमकती हुई हैं।; Emotion: Calm, Controlled; Expression: Peaceful, intense.; Body language: Sitting in a meditative posture with closed eyes initially, then opening them slightly.; Setting: Abstract cosmic space with faint swirling particles.; Lighting: Soft, focused light on the face and eyes.; Close-Up, Eye Level, Slow Push-In",
+      "motion": "Animate: शिव की सांस धीमी और नियंत्रित है; आंखों में हल्की चमक तेज होती है।; Action: शिव शांत बैठे हैं, उनकी आंखें गहरी और चमकती हुई हैं।; Sitting in a meditative posture with closed eyes initially, then opening them slightly.; Peaceful, intense.; Slow Push-In camera move",
+      "duration": 3,
+      "emotion": "Calm, Controlled",
+      "expression": "Peaceful, intense.",
+      "body_language": "Sitting in a meditative posture with closed eyes initially, then opening them slightly.",
+      "dialogue": [],
+      "location": "",
+      "identity_free": false,
+      "asset_refs": {
+        "characters": [
+          "SHIV_02"
+        ],
+        "locations": [],
+        "objects": []
+      },
+      "reference_images": [
+        {
+          "asset_id": "CHAR_001",
+          "reference_id": "SHIV_02",
+          "version": 2,
+          "type": "character",
+          "path": "E:\\AI\\Alok\\comfyui-video-pipelines-KIDS\\director_assets\\DIRECTOR_001\\characters\\CHAR_001\\reference_v2.png"
+        }
+      ],
+      "scene_number": 33,
+      "shot_id": "33-A",
+      "shot_number": 1,
+      "start_time": 0,
+      "end_time": 3,
+      "semantic_meaning": "Victory over senses and mind; the eyes are powerful.",
+      "continuity_required": false,
+      "reference_source": "NONE",
+      "lyric_segment": "जिसने अपनी इंद्रियों और मन पर विजय प्राप्त कर ली है।\nउनकी आंखें...",
+      "song_start_time": 0,
+      "song_end_time": 3,
+      "reference_image_path": "E:\\AI\\Alok\\comfyui-video-pipelines-KIDS\\director_assets\\DIRECTOR_001\\characters\\CHAR_001\\reference_v2.png"
+    },
+    {
+      "title": "scene34_a",
+      "image": "Action: शिव की दो आंखें खुलती हैं और संसार को देखती हैं।; Emotion: Divine, Observant; Expression: Gazing outward with clarity.; Body language: Head turns slightly to show the gaze direction.; Setting: Abstract cosmic space with faint swirling particles representing the world.; Lighting: Bright light reflecting off the eyes, highlighting their clarity.; Close-Up, Over-the-Shoulder, Static",
+      "image_reference": "Action: शिव की दो आंखें खुलती हैं और संसार को देखती हैं।; Emotion: Divine, Observant; Expression: Gazing outward with clarity.; Body language: Head turns slightly to show the gaze direction.; Setting: Abstract cosmic space with faint swirling particles representing the world.; Lighting: Bright light reflecting off the eyes, highlighting their clarity.; Close-Up, Over-the-Shoulder, Static",
+      "motion": "Animate: दो आंखें धीरे से खुलती हैं और बाहर की ओर देखती हैं; शरीर थोड़ा घूमता है।; Action: शिव की दो आंखें खुलती हैं और संसार को देखती हैं।; Head turns slightly to show the gaze direction.; Gazing outward with clarity.",
+      "duration": 4,
+      "emotion": "Divine, Observant",
+      "expression": "Gazing outward with clarity.",
+      "body_language": "Head turns slightly to show the gaze direction.",
+      "dialogue": [],
+      "location": "",
+      "identity_free": false,
+      "asset_refs": {
+        "characters": [
+          "SHIV_02"
+        ],
+        "locations": [],
+        "objects": []
+      },
+      "reference_images": [
+        {
+          "asset_id": "CHAR_001",
+          "reference_id": "SHIV_02",
+          "version": 2,
+          "type": "character",
+          "path": "E:\\AI\\Alok\\comfyui-video-pipelines-KIDS\\director_assets\\DIRECTOR_001\\characters\\CHAR_001\\reference_v2.png"
+        }
+      ],
+      "scene_number": 34,
+      "shot_id": "34-A",
+      "shot_number": 1,
+      "start_time": 0,
+      "end_time": 4,
+      "semantic_meaning": "Three eyes are special; two see the world.",
+      "continuity_required": false,
+      "reference_source": "NONE",
+      "lyric_segment": "विशेष रूप से उनकी तीन आंखें...\nदो आंखें संसार को देखती हैं।",
+      "song_start_time": 0,
+      "song_end_time": 4,
+      "reference_image_path": "E:\\AI\\Alok\\comfyui-video-pipelines-KIDS\\director_assets\\DIRECTOR_001\\characters\\CHAR_001\\reference_v2.png"
+    },
+    {
+      "title": "scene35_a",
+      "image": "Action: तीसरी आंख जगती है और सत्य को देखती है।; Emotion: Divine, Intense; Expression: Intense focus on truth.; Body language: Head slightly tilted to reveal the third eye.; Setting: Abstract cosmic space with faint swirling particles.; Lighting: Intense, focused light on the third eye.; Extreme Close-Up, Eye Level, Static",
+      "image_reference": "Action: तीसरी आंख जगती है और सत्य को देखती है।; Emotion: Divine, Intense; Expression: Intense focus on truth.; Body language: Head slightly tilted to reveal the third eye.; Setting: Abstract cosmic space with faint swirling particles.; Lighting: Intense, focused light on the third eye.; Extreme Close-Up, Eye Level, Static",
+      "motion": "Animate: तीसरी आंख धीरे से खुलती है और तीव्र प्रकाश छोड़ती है; शरीर स्थिर रहता है।; Action: तीसरी आंख जगती है और सत्य को देखती है।; Head slightly tilted to reveal the third eye.; Intense focus on truth.",
+      "duration": 4,
+      "emotion": "Divine, Intense",
+      "expression": "Intense focus on truth.",
+      "body_language": "Head slightly tilted to reveal the third eye.",
+      "dialogue": [],
+      "location": "",
+      "identity_free": false,
+      "asset_refs": {
+        "characters": [
+          "SHIV_02"
+        ],
+        "locations": [],
+        "objects": []
+      },
+      "reference_images": [
+        {
+          "asset_id": "CHAR_001",
+          "reference_id": "SHIV_02",
+          "version": 2,
+          "type": "character",
+          "path": "E:\\AI\\Alok\\comfyui-video-pipelines-KIDS\\director_assets\\DIRECTOR_001\\characters\\CHAR_001\\reference_v2.png"
+        }
+      ],
+      "scene_number": 35,
+      "shot_id": "35-A",
+      "shot_number": 1,
+      "start_time": 0,
+      "end_time": 4,
+      "semantic_meaning": "The third eye sees truth; it is not just an eye.",
+      "continuity_required": false,
+      "reference_source": "NONE",
+      "lyric_segment": "लेकिन तीसरी आंख—\nसत्य को देखती है।\nउनके मस्तक के मध्य स्थित तीसरा नेत्र\nकेवल एक आंख नहीं है।",
+      "song_start_time": 0,
+      "song_end_time": 4,
+      "reference_image_path": "E:\\AI\\Alok\\comfyui-video-pipelines-KIDS\\director_assets\\DIRECTOR_001\\characters\\CHAR_001\\reference_v2.png"
+    },
+    {
+      "title": "scene36_a",
+      "image": "Action: तीसरी आंख से निकलने वाला प्रकाश धीरे-धीरे विस्तार होता है।; Emotion: Powerful, Destructive; Expression: Intense, focused.; Body language: Head slightly tilted to reveal the third eye.; Setting: Abstract cosmic space with faint swirling particles.; Lighting: Intense, focused light on the third eye spreading outward.; Medium Shot, Eye Level, Slow Push-In",
+      "image_reference": "Action: तीसरी आंख से निकलने वाला प्रकाश धीरे-धीरे विस्तार होता है।; Emotion: Powerful, Destructive; Expression: Intense, focused.; Body language: Head slightly tilted to reveal the third eye.; Setting: Abstract cosmic space with faint swirling particles.; Lighting: Intense, focused light on the third eye spreading outward.; Medium Shot, Eye Level, Slow Push-In",
+      "motion": "Animate: प्रकाश की लहरें बाहर फैलती हैं और अंधेरे को खत्म करती हैं; शरीर स्थिर रहता है।; Action: तीसरी आंख से निकलने वाला प्रकाश धीरे-धीरे विस्तार होता है।; Head slightly tilted to reveal the third eye.; Intense, focused.; Slow Push-In camera move",
+      "duration": 5,
+      "emotion": "Powerful, Destructive",
+      "expression": "Intense, focused.",
+      "body_language": "Head slightly tilted to reveal the third eye.",
+      "dialogue": [],
+      "location": "",
+      "identity_free": false,
+      "asset_refs": {
+        "characters": [
+          "SHIV_02"
+        ],
+        "locations": [],
+        "objects": []
+      },
+      "reference_images": [
+        {
+          "asset_id": "CHAR_001",
+          "reference_id": "SHIV_02",
+          "version": 2,
+          "type": "character",
+          "path": "E:\\AI\\Alok\\comfyui-video-pipelines-KIDS\\director_assets\\DIRECTOR_001\\characters\\CHAR_001\\reference_v2.png"
+        }
+      ],
+      "scene_number": 36,
+      "shot_id": "36-A",
+      "shot_number": 1,
+      "start_time": 0,
+      "end_time": 5,
+      "semantic_meaning": "The third eye is a symbol of divine consciousness and destructive power; it destroys evil when opened.",
+      "continuity_required": false,
+      "reference_source": "NONE",
+      "lyric_segment": "यह दिव्य चेतना और प्रलयंकारी शक्ति का प्रतीक है।\nजब यह नेत्र खुलता है...\nतो अधर्म, अहंकार और अज्ञान का विनाश होता है।\nइसीलिए शिव की तीसरी आंख को",
+      "song_start_time": 0,
+      "song_end_time": 5,
+      "reference_image_path": "E:\\AI\\Alok\\comfyui-video-pipelines-KIDS\\director_assets\\DIRECTOR_001\\characters\\CHAR_001\\reference_v2.png"
+    },
+    {
+      "title": "scene37_a",
+      "image": "Action: शिव के माथे पर चंद्रमा की उपस्थिति दिखाई देती है।; Emotion: Majestic, Powerful; Expression: Serene, majestic.; Body language: Head slightly tilted to reveal the third eye and crescent moon.; Setting: Abstract cosmic space with faint swirling particles.; Lighting: Soft, glowing light on the forehead and crescent moon.; Medium Shot, Eye Level, Static",
+      "image_reference": "Action: शिव के माथे पर चंद्रमा की उपस्थिति दिखाई देती है।; Emotion: Majestic, Powerful; Expression: Serene, majestic.; Body language: Head slightly tilted to reveal the third eye and crescent moon.; Setting: Abstract cosmic space with faint swirling particles.; Lighting: Soft, glowing light on the forehead and crescent moon.; Medium Shot, Eye Level, Static",
+      "motion": "Animate: चंद्रमा धीरे-धीरे चमकता है और शिव के माथे पर स्थिर हो जाता है; शरीर स्थिर रहता है।; Action: शिव के माथे पर चंद्रमा की उपस्थिति दिखाई देती है।; Head slightly tilted to reveal the third eye and crescent moon.; Serene, majestic.",
+      "duration": 4,
+      "emotion": "Majestic, Powerful",
+      "expression": "Serene, majestic.",
+      "body_language": "Head slightly tilted to reveal the third eye and crescent moon.",
+      "dialogue": [],
+      "location": "",
+      "identity_free": false,
+      "asset_refs": {
+        "characters": [
+          "SHIV_02"
+        ],
+        "locations": [],
+        "objects": []
+      },
+      "reference_images": [
+        {
+          "asset_id": "CHAR_001",
+          "reference_id": "SHIV_02",
+          "version": 2,
+          "type": "character",
+          "path": "E:\\AI\\Alok\\comfyui-video-pipelines-KIDS\\director_assets\\DIRECTOR_001\\characters\\CHAR_001\\reference_v2.png"
+        }
+      ],
+      "scene_number": 37,
+      "shot_id": "37-A",
+      "shot_number": 1,
+      "start_time": 0,
+      "end_time": 4,
+      "semantic_meaning": "The third eye is one of the most powerful forces in creation; the crescent moon adorns the forehead.",
+      "continuity_required": false,
+      "reference_source": "NONE",
+      "lyric_segment": "सृष्टि की सबसे भयंकर शक्तियों में से एक माना जाता है।\nउनके माथे पर चंद्रमा सुशोभित है।",
+      "song_start_time": 0,
+      "song_end_time": 4,
+      "reference_image_path": "E:\\AI\\Alok\\comfyui-video-pipelines-KIDS\\director_assets\\DIRECTOR_001\\characters\\CHAR_001\\reference_v2.png"
+    },
+    {
+      "title": "scene38_a",
+      "image": "Action: तीसरी आंख का प्रतीकात्मक उद्घोष।; Emotion: Mysterious, Intense; Expression: Serene yet piercing.; Body language: Head slightly tilted to reveal the third eye and crescent moon.; Setting: Abstract cosmic space with faint swirling particles.; Lighting: Soft, glowing light on the forehead and crescent moon.; Medium Shot, Eye Level, Static",
+      "image_reference": "Action: तीसरी आंख का प्रतीकात्मक उद्घोष।; Emotion: Mysterious, Intense; Expression: Serene yet piercing.; Body language: Head slightly tilted to reveal the third eye and crescent moon.; Setting: Abstract cosmic space with faint swirling particles.; Lighting: Soft, glowing light on the forehead and crescent moon.; Medium Shot, Eye Level, Static",
+      "motion": "Animate: तीसरी आंख की चमक तेज होती है, फिर अंधेरे में धुंधली हो जाती है; शिव स्थिर रहते हैं।; Action: तीसरी आंख का प्रतीकात्मक उद्घोष।; Head slightly tilted to reveal the third eye and crescent moon.; Serene yet piercing.",
+      "duration": 6,
+      "emotion": "Mysterious, Intense",
+      "expression": "Serene yet piercing.",
+      "body_language": "Head slightly tilted to reveal the third eye and crescent moon.",
+      "dialogue": [],
+      "location": "",
+      "identity_free": false,
+      "asset_refs": {
+        "characters": [
+          "SHIV_02"
+        ],
+        "locations": [],
+        "objects": []
+      },
+      "reference_images": [
+        {
+          "asset_id": "CHAR_001",
+          "reference_id": "SHIV_02",
+          "version": 2,
+          "type": "character",
+          "path": "E:\\AI\\Alok\\comfyui-video-pipelines-KIDS\\director_assets\\DIRECTOR_001\\characters\\CHAR_001\\reference_v2.png"
+        }
+      ],
+      "scene_number": 38,
+      "shot_id": "38-A",
+      "shot_number": 1,
+      "start_time": 0,
+      "end_time": 6,
+      "semantic_meaning": "The third eye is a symbol of divine consciousness and destructive power.",
+      "continuity_required": false,
+      "reference_source": "NONE",
+      "lyric_segment": "लेकिन तीसरी आंख—\nसत्य को देखती है।\nउनके मस्तक के मध्य स्थित तीसरा नेत्र\nकेवल एक आंख नहीं है。\nयह दिव्य चेतना और प्रलयंकारी शक्ति का प्रतीक है।",
+      "song_start_time": 0,
+      "song_end_time": 6,
+      "reference_image_path": "E:\\AI\\Alok\\comfyui-video-pipelines-KIDS\\director_assets\\DIRECTOR_001\\characters\\CHAR_001\\reference_v2.png"
+    },
+    {
+      "title": "scene38_b",
+      "image": "Action: तीसरी आंख का खुलना और अंधेरे का विनाश।; Emotion: Majestic, Powerful; Expression: Serene, majestic.; Body language: Head slightly tilted to reveal the third eye and crescent moon.; Setting: Abstract cosmic space with faint swirling particles.; Lighting: Soft, glowing light on the forehead and crescent moon.; Medium Shot, Eye Level, Static",
+      "image_reference": "Action: तीसरी आंख का खुलना और अंधेरे का विनाश।; Emotion: Majestic, Powerful; Expression: Serene, majestic.; Body language: Head slightly tilted to reveal the third eye and crescent moon.; Setting: Abstract cosmic space with faint swirling particles.; Lighting: Soft, glowing light on the forehead and crescent moon.; Medium Shot, Eye Level, Static",
+      "motion": "Animate: तीसरी आंख पूरी तरह खुलती है, फिर एक तेज रोशनी फैलती है; शिव स्थिर रहते हैं।; Action: तीसरी आंख का खुलना और अंधेरे का विनाश।; Head slightly tilted to reveal the third eye and crescent moon.; Serene, majestic.",
+      "duration": 6,
+      "emotion": "Majestic, Powerful",
+      "expression": "Serene, majestic.",
+      "body_language": "Head slightly tilted to reveal the third eye and crescent moon.",
+      "dialogue": [],
+      "location": "",
+      "identity_free": false,
+      "asset_refs": {
+        "characters": [
+          "SHIV_02"
+        ],
+        "locations": [],
+        "objects": []
+      },
+      "reference_images": [
+        {
+          "asset_id": "CHAR_001",
+          "reference_id": "SHIV_02",
+          "version": 2,
+          "type": "character",
+          "path": "E:\\AI\\Alok\\comfyui-video-pipelines-KIDS\\director_assets\\DIRECTOR_001\\characters\\CHAR_001\\reference_v2.png"
+        }
+      ],
+      "scene_number": 38,
+      "shot_id": "38-B",
+      "shot_number": 2,
+      "start_time": 6,
+      "end_time": 12,
+      "semantic_meaning": "The third eye opens and destroys evil, ego, and ignorance.",
+      "continuity_required": false,
+      "reference_source": "NONE",
+      "lyric_segment": "जब यह नेत्र खुलता है...\nतो अधर्म, अहंकार और अज्ञान का विनाश होता है।\nइसीलिए शिव की तीसरी आंख को\nसृष्टि की सबसे भयंकर शक्तियों में से एक माना जाता है।",
+      "song_start_time": 6,
+      "song_end_time": 12,
+      "reference_image_path": "E:\\AI\\Alok\\comfyui-video-pipelines-KIDS\\director_assets\\DIRECTOR_001\\characters\\CHAR_001\\reference_v2.png"
+    },
+    {
+      "title": "scene39_a",
+      "image": "Action: चंद्रमा की उपस्थिति और समय के चक्र का प्रतीक।; Emotion: Majestic, Powerful; Expression: Serene, majestic.; Body language: Head slightly tilted to reveal the third eye and crescent moon.; Setting: Abstract cosmic space with faint swirling particles.; Lighting: Soft, glowing light on the forehead and crescent moon.; Medium Shot, Eye Level, Static",
+      "image_reference": "Action: चंद्रमा की उपस्थिति और समय के चक्र का प्रतीक।; Emotion: Majestic, Powerful; Expression: Serene, majestic.; Body language: Head slightly tilted to reveal the third eye and crescent moon.; Setting: Abstract cosmic space with faint swirling particles.; Lighting: Soft, glowing light on the forehead and crescent moon.; Medium Shot, Eye Level, Static",
+      "motion": "Animate: चंद्रमा धीरे-धीरे चमकता है और शिव के माथे पर स्थिर हो जाता है; शरीर स्थिर रहता है।; Action: चंद्रमा की उपस्थिति और समय के चक्र का प्रतीक।; Head slightly tilted to reveal the third eye and crescent moon.; Serene, majestic.",
+      "duration": 4,
+      "emotion": "Majestic, Powerful",
+      "expression": "Serene, majestic.",
+      "body_language": "Head slightly tilted to reveal the third eye and crescent moon.",
+      "dialogue": [],
+      "location": "",
+      "identity_free": false,
+      "asset_refs": {
+        "characters": [
+          "SHIV_02"
+        ],
+        "locations": [],
+        "objects": []
+      },
+      "reference_images": [
+        {
+          "asset_id": "CHAR_001",
+          "reference_id": "SHIV_02",
+          "version": 2,
+          "type": "character",
+          "path": "E:\\AI\\Alok\\comfyui-video-pipelines-KIDS\\director_assets\\DIRECTOR_001\\characters\\CHAR_001\\reference_v2.png"
+        }
+      ],
+      "scene_number": 39,
+      "shot_id": "39-A",
+      "shot_number": 1,
+      "start_time": 0,
+      "end_time": 4,
+      "semantic_meaning": "The crescent moon adorns the forehead, cool, calm, and radiant.",
+      "continuity_required": false,
+      "reference_source": "NONE",
+      "lyric_segment": "उनके माथे पर चंद्रमा सुशोभित है।\nशीतल...\nशांत...\nऔर प्रकाशमान।\nजिसके भीतर स्वयं समय के चक्र का प्रतीक छिपा है।",
+      "song_start_time": 0,
+      "song_end_time": 4,
+      "reference_image_path": "E:\\AI\\Alok\\comfyui-video-pipelines-KIDS\\director_assets\\DIRECTOR_001\\characters\\CHAR_001\\reference_v2.png"
+    },
+    {
+      "title": "scene39_b",
+      "image": "Action: जटाओं की घनता और विशालता का प्रतीक।; Emotion: Majestic, Powerful; Expression: Serene, majestic.; Body language: Head slightly tilted to reveal the third eye and crescent moon.; Setting: Abstract cosmic space with faint swirling particles.; Lighting: Soft, glowing light on the forehead and crescent moon.; Medium Shot, Eye Level, Static",
+      "image_reference": "Action: जटाओं की घनता और विशालता का प्रतीक।; Emotion: Majestic, Powerful; Expression: Serene, majestic.; Body language: Head slightly tilted to reveal the third eye and crescent moon.; Setting: Abstract cosmic space with faint swirling particles.; Lighting: Soft, glowing light on the forehead and crescent moon.; Medium Shot, Eye Level, Static",
+      "motion": "Animate: जटाएं हवा में थोड़ी हिलती हैं और फिर स्थिर हो जाती हैं; शिव स्थिर रहते हैं।; Action: जटाओं की घनता और विशालता का प्रतीक।; Head slightly tilted to reveal the third eye and crescent moon.; Serene, majestic.",
+      "duration": 4,
+      "emotion": "Majestic, Powerful",
+      "expression": "Serene, majestic.",
+      "body_language": "Head slightly tilted to reveal the third eye and crescent moon.",
+      "dialogue": [],
+      "location": "",
+      "identity_free": false,
+      "asset_refs": {
+        "characters": [
+          "SHIV_02"
+        ],
+        "locations": [],
+        "objects": []
+      },
+      "reference_images": [
+        {
+          "asset_id": "CHAR_001",
+          "reference_id": "SHIV_02",
+          "version": 2,
+          "type": "character",
+          "path": "E:\\AI\\Alok\\comfyui-video-pipelines-KIDS\\director_assets\\DIRECTOR_001\\characters\\CHAR_001\\reference_v2.png"
+        }
+      ],
+      "scene_number": 39,
+      "shot_id": "39-B",
+      "shot_number": 2,
+      "start_time": 4,
+      "end_time": 8,
+      "semantic_meaning": "The matted locks are dense, vast, and free like the sky.",
+      "continuity_required": false,
+      "reference_source": "NONE",
+      "lyric_segment": "और उनकी जटाएं...\nघनी...\nविशाल...\nऔर आकाश की तरह स्वतंत्र।",
+      "song_start_time": 4,
+      "song_end_time": 8,
+      "reference_image_path": "E:\\AI\\Alok\\comfyui-video-pipelines-KIDS\\director_assets\\DIRECTOR_001\\characters\\CHAR_001\\reference_v2.png"
+    },
+    {
+      "title": "scene40_a",
+      "image": "Action: गंगा का जटाओं में विराजमान होना और पृथ्वी की ओर उतरना।; Emotion: Majestic, Powerful; Expression: Serene, majestic.; Body language: Head slightly tilted to reveal the third eye and crescent moon.; Setting: Abstract cosmic space with faint swirling particles.; Lighting: Soft, glowing light on the forehead and crescent moon.; Medium Shot, Eye Level, Static",
+      "image_reference": "Action: गंगा का जटाओं में विराजमान होना और पृथ्वी की ओर उतरना।; Emotion: Majestic, Powerful; Expression: Serene, majestic.; Body language: Head slightly tilted to reveal the third eye and crescent moon.; Setting: Abstract cosmic space with faint swirling particles.; Lighting: Soft, glowing light on the forehead and crescent moon.; Medium Shot, Eye Level, Static",
+      "motion": "Animate: गंगा धीरे-धीरे शिव के जटाओं से बाहर निकलती है और नीचे की ओर गिरती है; शिव स्थिर रहते हैं।; Action: गंगा का जटाओं में विराजमान होना और पृथ्वी की ओर उतरना।; Head slightly tilted to reveal the third eye and crescent moon.; Serene, majestic.",
+      "duration": 4,
+      "emotion": "Majestic, Powerful",
+      "expression": "Serene, majestic.",
+      "body_language": "Head slightly tilted to reveal the third eye and crescent moon.",
+      "dialogue": [],
+      "location": "",
+      "identity_free": false,
+      "asset_refs": {
+        "characters": [
+          "SHIV_02",
+          "GANG_02"
+        ],
+        "locations": [],
+        "objects": []
+      },
+      "reference_images": [
+        {
+          "asset_id": "CHAR_001",
+          "reference_id": "SHIV_02",
+          "version": 2,
+          "type": "character",
+          "path": "E:\\AI\\Alok\\comfyui-video-pipelines-KIDS\\director_assets\\DIRECTOR_001\\characters\\CHAR_001\\reference_v2.png"
+        },
+        {
+          "asset_id": "CHAR_002",
+          "reference_id": "GANG_02",
+          "version": 2,
+          "type": "character",
+          "path": "E:\\AI\\Alok\\comfyui-video-pipelines-KIDS\\director_assets\\DIRECTOR_001\\characters\\CHAR_002\\reference_v2.png"
+        }
+      ],
+      "scene_number": 40,
+      "shot_id": "40-A",
+      "shot_number": 1,
+      "start_time": 0,
+      "end_time": 4,
+      "semantic_meaning": "Mother Ganga resides in the matted locks and descends from heaven to earth.",
+      "continuity_required": false,
+      "reference_source": "NONE",
+      "lyric_segment": "उन जटाओं में विराजमान हैं—\nमां गंगा।\nजब गंगा स्वर्ग से पृथ्वी की ओर उतरने लगीं,",
+      "song_start_time": 0,
+      "song_end_time": 4,
+      "reference_image_path": "E:\\AI\\Alok\\comfyui-video-pipelines-KIDS\\director_assets\\DIRECTOR_001\\characters\\CHAR_001\\reference_v2.png"
+    },
+    {
+      "title": "scene41_a",
+      "image": "Action: A soft pool of light shapes itself into 'तो अधर्म, अहंकार और अज्ञान का विनाश होता है' at the centre of the frame.; Emotion: Divine, Cleansing; Setting: Abstract cosmic void with faint swirling particles forming text.; Lighting: Soft, ethereal pool of light in the center.; Medium Shot, Eye Level, Static",
+      "image_reference": "Action: A soft pool of light shapes itself into 'तो अधर्म, अहंकार और अज्ञान का विनाश होता है' at the centre of the frame.; Emotion: Divine, Cleansing; Setting: Abstract cosmic void with faint swirling particles forming text.; Lighting: Soft, ethereal pool of light in the center.; Medium Shot, Eye Level, Static",
+      "motion": "Animate: Light particles coalesce from darkness to form glowing Hindi text in the center; static camera.; Action: A soft pool of light shapes itself into 'तो अधर्म, अहंकार और अज्ञान का विनाश होता है' at the centre of the frame.",
+      "duration": 2,
+      "emotion": "Divine, Cleansing",
+      "expression": "",
+      "body_language": "",
+      "dialogue": [],
+      "location": "",
+      "identity_free": false,
+      "asset_refs": {
+        "characters": [],
+        "locations": [],
+        "objects": []
+      },
+      "reference_images": [],
+      "scene_number": 41,
+      "shot_id": "41-A",
+      "shot_number": 1,
+      "start_time": 0,
+      "end_time": 2,
+      "semantic_meaning": "A soft pool of light shapes itself into the phrase 'तो अधर्म, अहंकार और अज्ञान का विनाश होता है' at the centre of the frame.",
+      "continuity_required": false,
+      "reference_source": "NONE",
+      "lyric_segment": "तो अधर्म, अहंकार और अज्ञान का विनाश होता है।",
+      "song_start_time": 0,
+      "song_end_time": 2
+    },
+    {
+      "title": "scene42_a",
+      "image": "Action: The words 'इसीलिए शिव की तीसरी आंख को' form a clear glowing trace in the air and settle into focus.; Emotion: Majestic, Intense; Setting: Abstract cosmic space with a clear glowing path forming text.; Lighting: Bright, glowing trace of light in the air.; Medium Shot, Eye Level, Static",
+      "image_reference": "Action: The words 'इसीलिए शिव की तीसरी आंख को' form a clear glowing trace in the air and settle into focus.; Emotion: Majestic, Intense; Setting: Abstract cosmic space with a clear glowing path forming text.; Lighting: Bright, glowing trace of light in the air.; Medium Shot, Eye Level, Static",
+      "motion": "Animate: A bright, glowing line floats through the air, becoming sharp and focused; static camera.; Action: The words 'इसीलिए शिव की तीसरी आंख को' form a clear glowing trace in the air and settle into focus.",
+      "duration": 3,
+      "emotion": "Majestic, Intense",
+      "expression": "",
+      "body_language": "",
+      "dialogue": [],
+      "location": "",
+      "identity_free": false,
+      "asset_refs": {
+        "characters": [],
+        "locations": [],
+        "objects": []
+      },
+      "reference_images": [],
+      "scene_number": 42,
+      "shot_id": "42-A",
+      "shot_number": 1,
+      "start_time": 0,
+      "end_time": 3,
+      "semantic_meaning": "The words form a clear glowing trace in the air and settle into focus, representing the Third Eye's power.",
+      "continuity_required": false,
+      "reference_source": "NONE",
+      "lyric_segment": "इसीलिए शिव की तीसरी आंख को\nसृष्टि की सबसे भयंकर शक्तियों में से एक माना जाता है।",
+      "song_start_time": 0,
+      "song_end_time": 3
+    },
+    {
+      "title": "scene43_a",
+      "image": "Action: \"उनके माथे पर चंद्रमा सुशोभित है\" becomes a slowly brightening visual motif in the frame.; Emotion: Calm, Serene; Setting: Abstract cosmic space with faint swirling particles.; Lighting: Soft, glowing light on the crescent moon.; Medium Shot, Eye Level, Static",
+      "image_reference": "Action: \"उनके माथे पर चंद्रमा सुशोभित है\" becomes a slowly brightening visual motif in the frame.; Emotion: Calm, Serene; Setting: Abstract cosmic space with faint swirling particles.; Lighting: Soft, glowing light on the crescent moon.; Medium Shot, Eye Level, Static",
+      "motion": "Animate: A crescent shape rises into view, glowing softly; static camera.; Action: \"उनके माथे पर चंद्रमा सुशोभित है\" becomes a slowly brightening visual motif in the frame.",
+      "duration": 4,
+      "emotion": "Calm, Serene",
+      "expression": "",
+      "body_language": "",
+      "dialogue": [],
+      "location": "",
+      "identity_free": false,
+      "asset_refs": {
+        "characters": [],
+        "locations": [],
+        "objects": [
+          "CRES_01"
+        ]
+      },
+      "reference_images": [
+        {
+          "asset_id": "OBJ_003",
+          "reference_id": "CRES_01",
+          "version": 1,
+          "type": "object",
+          "path": "E:\\AI\\Alok\\comfyui-video-pipelines-KIDS\\director_assets\\DIRECTOR_001\\objects\\OBJ_003\\अर_धच_द_र_v1.png"
+        }
+      ],
+      "scene_number": 43,
+      "shot_id": "43-A",
+      "shot_number": 1,
+      "start_time": 0,
+      "end_time": 4,
+      "semantic_meaning": "The crescent moon becomes a slowly brightening visual motif, representing coolness, calm, light, and the cycle of time.",
+      "continuity_required": false,
+      "reference_source": "NONE",
+      "lyric_segment": "उनके माथे पर चंद्रमा सुशोभित है。\nशीतल...\nशांत...\nऔर प्रकाशमान।\nजिसके भीतर स्वयं समय के चक्र का प्रतीक छिपा है।",
+      "song_start_time": 0,
+      "song_end_time": 4,
+      "reference_image_path": "E:\\AI\\Alok\\comfyui-video-pipelines-KIDS\\director_assets\\DIRECTOR_001\\objects\\OBJ_003\\अर_धच_द_र_v1.png"
+    },
+    {
+      "title": "scene44_a",
+      "image": "Action: The words 'और उनकी जटाएं' form a clear glowing trace in the air and settle into focus.; Emotion: Majestic, Free; Setting: Abstract cosmic space with faint swirling particles.; Lighting: Soft, glowing light on the matted locks.; Medium Shot, Eye Level, Static",
+      "image_reference": "Action: The words 'और उनकी जटाएं' form a clear glowing trace in the air and settle into focus.; Emotion: Majestic, Free; Setting: Abstract cosmic space with faint swirling particles.; Lighting: Soft, glowing light on the matted locks.; Medium Shot, Eye Level, Static",
+      "motion": "Animate: A soft pool of light shapes itself into 'और उनकी जटाएं' at the centre of the frame; static camera.; Action: The words 'और उनकी जटाएं' form a clear glowing trace in the air and settle into focus.",
+      "duration": 3,
+      "emotion": "Majestic, Free",
+      "expression": "",
+      "body_language": "",
+      "dialogue": [],
+      "location": "",
+      "identity_free": false,
+      "asset_refs": {
+        "characters": [
+          "SHIV_02"
+        ],
+        "locations": [],
+        "objects": []
+      },
+      "reference_images": [
+        {
+          "asset_id": "CHAR_001",
+          "reference_id": "SHIV_02",
+          "version": 2,
+          "type": "character",
+          "path": "E:\\AI\\Alok\\comfyui-video-pipelines-KIDS\\director_assets\\DIRECTOR_001\\characters\\CHAR_001\\reference_v2.png"
+        }
+      ],
+      "scene_number": 44,
+      "shot_id": "44-A",
+      "shot_number": 1,
+      "start_time": 0,
+      "end_time": 3,
+      "semantic_meaning": "The words form a clear glowing trace in the air and settle into focus, representing the Jata's density and vastness.",
+      "continuity_required": false,
+      "reference_source": "NONE",
+      "lyric_segment": "और उनकी जटाएं...\nघनी...\nविशाल...\nऔर आकाश की तरह स्वतंत्र।",
+      "song_start_time": 0,
+      "song_end_time": 3,
+      "reference_image_path": "E:\\AI\\Alok\\comfyui-video-pipelines-KIDS\\director_assets\\DIRECTOR_001\\characters\\CHAR_001\\reference_v2.png"
+    },
+    {
+      "title": "scene45_a",
+      "image": "Action: \"उन जटाओं में विराजमान हैं—\" becomes a slowly brightening visual motif in the frame.; Emotion: Majestic, Powerful; Setting: Abstract cosmic space with faint swirling particles.; Lighting: Soft, glowing light on the emblem.; Medium Shot, Eye Level, Static",
+      "image_reference": "Action: \"उन जटाओं में विराजमान हैं—\" becomes a slowly brightening visual motif in the frame.; Emotion: Majestic, Powerful; Setting: Abstract cosmic space with faint swirling particles.; Lighting: Soft, glowing light on the emblem.; Medium Shot, Eye Level, Static",
+      "motion": "Animate: A distinct moving emblem 'मां गंगा' appears and settles; static camera.; Action: \"उन जटाओं में विराजमान हैं—\" becomes a slowly brightening visual motif in the frame.",
+      "duration": 3,
+      "emotion": "Majestic, Powerful",
+      "expression": "",
+      "body_language": "",
+      "dialogue": [],
+      "location": "",
+      "identity_free": false,
+      "asset_refs": {
+        "characters": [
+          "SHIV_02",
+          "GANG_02"
+        ],
+        "locations": [],
+        "objects": []
+      },
+      "reference_images": [
+        {
+          "asset_id": "CHAR_001",
+          "reference_id": "SHIV_02",
+          "version": 2,
+          "type": "character",
+          "path": "E:\\AI\\Alok\\comfyui-video-pipelines-KIDS\\director_assets\\DIRECTOR_001\\characters\\CHAR_001\\reference_v2.png"
+        },
+        {
+          "asset_id": "CHAR_002",
+          "reference_id": "GANG_02",
+          "version": 2,
+          "type": "character",
+          "path": "E:\\AI\\Alok\\comfyui-video-pipelines-KIDS\\director_assets\\DIRECTOR_001\\characters\\CHAR_002\\reference_v2.png"
+        }
+      ],
+      "scene_number": 45,
+      "shot_id": "45-A",
+      "shot_number": 1,
+      "start_time": 0,
+      "end_time": 3,
+      "semantic_meaning": "The phrase 'मां गंगा' appears as a distinct moving emblem and comes to rest.",
+      "continuity_required": false,
+      "reference_source": "NONE",
+      "lyric_segment": "उन जटाओं में विराजमान हैं—\nमां गंगा।",
+      "song_start_time": 0,
+      "song_end_time": 3,
+      "reference_image_path": "E:\\AI\\Alok\\comfyui-video-pipelines-KIDS\\director_assets\\DIRECTOR_001\\characters\\CHAR_001\\reference_v2.png"
+    },
+    {
+      "title": "scene46_a",
+      "image": "Action: \"उन जटाओं में विराजमान हैं—\" becomes a slowly brightening visual motif in the frame.; Emotion: Majestic, Protective; Setting: Abstract cosmic space with faint swirling particles.; Lighting: Soft, glowing light on the emblem.; Medium Shot, Eye Level, Static",
+      "image_reference": "Action: \"उन जटाओं में विराजमान हैं—\" becomes a slowly brightening visual motif in the frame.; Emotion: Majestic, Protective; Setting: Abstract cosmic space with faint swirling particles.; Lighting: Soft, glowing light on the emblem.; Medium Shot, Eye Level, Static",
+      "motion": "Animate: A soft pool of light shapes itself into 'जब गंगा स्वर्ग से पृथ्वी की ओर उतरने लगीं' at the centre of the frame; static camera.; Action: \"उन जटाओं में विराजमान हैं—\" becomes a slowly brightening visual motif in the frame.",
+      "duration": 4,
+      "emotion": "Majestic, Protective",
+      "expression": "",
+      "body_language": "",
+      "dialogue": [],
+      "location": "",
+      "identity_free": false,
+      "asset_refs": {
+        "characters": [
+          "SHIV_02",
+          "GANG_02"
+        ],
+        "locations": [],
+        "objects": []
+      },
+      "reference_images": [
+        {
+          "asset_id": "CHAR_001",
+          "reference_id": "SHIV_02",
+          "version": 2,
+          "type": "character",
+          "path": "E:\\AI\\Alok\\comfyui-video-pipelines-KIDS\\director_assets\\DIRECTOR_001\\characters\\CHAR_001\\reference_v2.png"
+        },
+        {
+          "asset_id": "CHAR_002",
+          "reference_id": "GANG_02",
+          "version": 2,
+          "type": "character",
+          "path": "E:\\AI\\Alok\\comfyui-video-pipelines-KIDS\\director_assets\\DIRECTOR_001\\characters\\CHAR_002\\reference_v2.png"
+        }
+      ],
+      "scene_number": 46,
+      "shot_id": "46-A",
+      "shot_number": 1,
+      "start_time": 0,
+      "end_time": 4,
+      "semantic_meaning": "A soft pool of light shapes itself into 'जब गंगा स्वर्ग से पृथ्वी की ओर उतरने लगीं' at the centre of the frame, followed by other phrases.",
+      "continuity_required": false,
+      "reference_source": "NONE",
+      "lyric_segment": "जब गंगा स्वर्ग से पृथ्वी की ओर उतरने लगीं,\nतो उनके प्रचंड वेग को रोकने के लिए\nमहादेव ने उन्हें अपनी जटाओं में धारण किया।\nइसीलिए शिव केवल संहार के देव नहीं हैं。\nवे जीवन के रक्षक भी हैं।",
+      "song_start_time": 0,
+      "song_end_time": 4,
+      "reference_image_path": "E:\\AI\\Alok\\comfyui-video-pipelines-KIDS\\director_assets\\DIRECTOR_001\\characters\\CHAR_001\\reference_v2.png"
+    },
+    {
+      "title": "scene47_a",
+      "image": "Action: प्रतीकात्मक रोशनी में समय के चक्र का प्रतीक और जटाओं की शुरुआत।; Emotion: Mystical, Ancient; Setting: Abstract cosmic space with faint swirling particles.; Lighting: Soft, glowing light on the emblem.; Medium Shot, Eye Level, Static",
+      "image_reference": "Action: प्रतीकात्मक रोशनी में समय के चक्र का प्रतीक और जटाओं की शुरुआत।; Emotion: Mystical, Ancient; Setting: Abstract cosmic space with faint swirling particles.; Lighting: Soft, glowing light on the emblem.; Medium Shot, Eye Level, Static",
+      "motion": "Animate: एक नरम रोशनी 'जिसके भीतर स्वयं समय के चक्र का प्रतीक छिपा है' को आकार देता है; फिर 'और उनकी जटाएं...' हवा में चमकते हुए स्पष्ट हो जाते हैं।; Action: प्रतीकात्मक रोशनी में समय के चक्र का प्रतीक और जटाओं की शुरुआत।",
+      "duration": 3,
+      "emotion": "Mystical, Ancient",
+      "expression": "",
+      "body_language": "",
+      "dialogue": [],
+      "location": "",
+      "identity_free": false,
+      "asset_refs": {
+        "characters": [
+          "SHIV_02"
+        ],
+        "locations": [],
+        "objects": []
+      },
+      "reference_images": [
+        {
+          "asset_id": "CHAR_001",
+          "reference_id": "SHIV_02",
+          "version": 2,
+          "type": "character",
+          "path": "E:\\AI\\Alok\\comfyui-video-pipelines-KIDS\\director_assets\\DIRECTOR_001\\characters\\CHAR_001\\reference_v2.png"
+        }
+      ],
+      "scene_number": 47,
+      "shot_id": "47-A",
+      "shot_number": 1,
+      "start_time": 0,
+      "end_time": 3,
+      "semantic_meaning": "A soft pool of light shapes itself into 'जिसके भीतर स्वयं समय के चक्र का प्रतीक छिपा है' at the centre of the frame, followed by 'और उनकी जटाएं...'.",
+      "continuity_required": false,
+      "reference_source": "NONE",
+      "lyric_segment": "जिसके भीतर स्वयं समय के चक्र का प्रतीक छिपा है।\nऔर उनकी जटाएं...\nघनी...\nविशाल...\nऔर आकाश की तरह स्वतंत्र।",
+      "song_start_time": 0,
+      "song_end_time": 3,
+      "reference_image_path": "E:\\AI\\Alok\\comfyui-video-pipelines-KIDS\\director_assets\\DIRECTOR_001\\characters\\CHAR_001\\reference_v2.png"
+    },
+    {
+      "title": "scene48_a",
+      "image": "Action: गंगा शिव की जटाओं में विराजमान।; Emotion: Peaceful, Divine; Setting: Abstract cosmic space with faint swirling particles.; Lighting: Soft, glowing light on the emblem.; Medium Shot, Eye Level, Static",
+      "image_reference": "Action: गंगा शिव की जटाओं में विराजमान।; Emotion: Peaceful, Divine; Setting: Abstract cosmic space with faint swirling particles.; Lighting: Soft, glowing light on the emblem.; Medium Shot, Eye Level, Static",
+      "motion": "Animate: 'उन जटाओं में विराजमान हैं—' धीरे-धीरे चमकता हुआ मोटिफ बन जाता है; फिर 'मां गंगा' एक अलग चमकते हुए प्रतीक के रूप में आता है।; Action: गंगा शिव की जटाओं में विराजमान।",
+      "duration": 3,
+      "emotion": "Peaceful, Divine",
+      "expression": "",
+      "body_language": "",
+      "dialogue": [],
+      "location": "",
+      "identity_free": false,
+      "asset_refs": {
+        "characters": [
+          "SHIV_02",
+          "GANG_02"
+        ],
+        "locations": [],
+        "objects": []
+      },
+      "reference_images": [
+        {
+          "asset_id": "CHAR_001",
+          "reference_id": "SHIV_02",
+          "version": 2,
+          "type": "character",
+          "path": "E:\\AI\\Alok\\comfyui-video-pipelines-KIDS\\director_assets\\DIRECTOR_001\\characters\\CHAR_001\\reference_v2.png"
+        },
+        {
+          "asset_id": "CHAR_002",
+          "reference_id": "GANG_02",
+          "version": 2,
+          "type": "character",
+          "path": "E:\\AI\\Alok\\comfyui-video-pipelines-KIDS\\director_assets\\DIRECTOR_001\\characters\\CHAR_002\\reference_v2.png"
+        }
+      ],
+      "scene_number": 48,
+      "shot_id": "48-A",
+      "shot_number": 1,
+      "start_time": 0,
+      "end_time": 3,
+      "semantic_meaning": "'उन जटाओं में विराजमान हैं—' becomes a slowly brightening visual motif in the frame; followed by 'मां गंगा'.",
+      "continuity_required": false,
+      "reference_source": "NONE",
+      "lyric_segment": "उन जटाओं में विराजमान हैं—\nमां गंगा।",
+      "song_start_time": 0,
+      "song_end_time": 3,
+      "reference_image_path": "E:\\AI\\Alok\\comfyui-video-pipelines-KIDS\\director_assets\\DIRECTOR_001\\characters\\CHAR_001\\reference_v2.png"
+    },
+    {
+      "title": "scene49_a",
+      "image": "Action: जटाओं में बहती गंगा।; Emotion: Compassionate, Pure; Setting: Abstract cosmic space with faint swirling particles.; Lighting: Soft, glowing light on the emblem.; Medium Shot, Eye Level, Static",
+      "image_reference": "Action: जटाओं में बहती गंगा।; Emotion: Compassionate, Pure; Setting: Abstract cosmic space with faint swirling particles.; Lighting: Soft, glowing light on the emblem.; Medium Shot, Eye Level, Static",
+      "motion": "Animate: 'उनकी जटाओं में बहती गंगा' हवा में चमकते हुए स्पष्ट हो जाते हैं; फिर 'करुणा और शुद्धि का प्रतीक है' एक नए प्रतीक के रूप में आता है।; Action: जटाओं में बहती गंगा।",
+      "duration": 3,
+      "emotion": "Compassionate, Pure",
+      "expression": "",
+      "body_language": "",
+      "dialogue": [],
+      "location": "",
+      "identity_free": false,
+      "asset_refs": {
+        "characters": [
+          "SHIV_02"
+        ],
+        "locations": [],
+        "objects": []
+      },
+      "reference_images": [
+        {
+          "asset_id": "CHAR_001",
+          "reference_id": "SHIV_02",
+          "version": 2,
+          "type": "character",
+          "path": "E:\\AI\\Alok\\comfyui-video-pipelines-KIDS\\director_assets\\DIRECTOR_001\\characters\\CHAR_001\\reference_v2.png"
+        }
+      ],
+      "scene_number": 49,
+      "shot_id": "50-A",
+      "shot_number": 1,
+      "start_time": 0,
+      "end_time": 3,
+      "semantic_meaning": "The words 'उनकी जटाओं में बहती गंगा' form a clear glowing trace in the air and settle into focus; followed by 'करुणा और शुद्धि का प्रतीक है'.",
+      "continuity_required": false,
+      "reference_source": "NONE",
+      "lyric_segment": "उनकी जटाओं में बहती गंगा\nकरुणा और शुद्धि का प्रतीक है।",
+      "song_start_time": 0,
+      "song_end_time": 3,
+      "reference_image_path": "E:\\AI\\Alok\\comfyui-video-pipelines-KIDS\\director_assets\\DIRECTOR_001\\characters\\CHAR_001\\reference_v2.png"
+    },
+    {
+      "title": "scene50_a",
+      "image": "Action: अर्धचंद्र का प्रतीक।; Emotion: Majestic, Powerful; Setting: Abstract cosmic space with faint swirling particles.; Lighting: Soft, glowing light on the emblem.; Medium Shot, Eye Level, Static",
+      "image_reference": "Action: अर्धचंद्र का प्रतीक।; Emotion: Majestic, Powerful; Setting: Abstract cosmic space with faint swirling particles.; Lighting: Soft, glowing light on the emblem.; Medium Shot, Eye Level, Static",
+      "motion": "Animate: 'और उनकी जटाओं के बीच...' हवा में चमकते हुए स्पष्ट हो जाते हैं; फिर 'एक और अद्भुत शक्ति का प्रतीक दिखाई देता है' एक नए प्रतीक के रूप में आता है; अंत में 'अर्धचंद्र' और 'उनके गले में' शब्द चमकते हुए स्पष्ट हो जाते हैं।; Action: अर्धचंद्र का प्रतीक।",
+      "duration": 4,
+      "emotion": "Majestic, Powerful",
+      "expression": "",
+      "body_language": "",
+      "dialogue": [],
+      "location": "",
+      "identity_free": false,
+      "asset_refs": {
+        "characters": [
+          "SHIV_02"
+        ],
+        "locations": [],
+        "objects": []
+      },
+      "reference_images": [
+        {
+          "asset_id": "CHAR_001",
+          "reference_id": "SHIV_02",
+          "version": 2,
+          "type": "character",
+          "path": "E:\\AI\\Alok\\comfyui-video-pipelines-KIDS\\director_assets\\DIRECTOR_001\\characters\\CHAR_001\\reference_v2.png"
+        }
+      ],
+      "scene_number": 50,
+      "shot_id": "51-A",
+      "shot_number": 1,
+      "start_time": 0,
+      "end_time": 4,
+      "semantic_meaning": "The source words 'और उनकी जटाओं के बीच' rise into view as a readable symbol, then hold steady; followed by 'एक और अद्भुत शक्ति का प्रतीक दिखाई देता है—', then 'अर्धचंद्र.', then 'उनके गले में है'.",
+      "continuity_required": false,
+      "reference_source": "NONE",
+      "lyric_segment": "और उनकी जटाओं के बीच...\nएक और अद्भुत शक्ति का प्रतीक दिखाई देता है—\nअर्धचंद्र।\nउनके गले में है",
+      "song_start_time": 0,
+      "song_end_time": 4,
+      "reference_image_path": "E:\\AI\\Alok\\comfyui-video-pipelines-KIDS\\director_assets\\DIRECTOR_001\\characters\\CHAR_001\\reference_v2.png"
+    },
+    {
+      "title": "scene51_a",
+      "image": "Action: जटाओं में गंगा का प्रतीकात्मक आवास।; Emotion: Divine, Calm; Body language: जटाओं का हल्का कंपन।; Setting: Abstract cosmic space with swirling particles and glowing water motifs.; Lighting: Soft, glowing light from within the matted locks.; Close-Up, Eye Level, Static",
+      "image_reference": "Action: जटाओं में गंगा का प्रतीकात्मक आवास।; Emotion: Divine, Calm; Body language: जटाओं का हल्का कंपन।; Setting: Abstract cosmic space with swirling particles and glowing water motifs.; Lighting: Soft, glowing light from within the matted locks.; Close-Up, Eye Level, Static",
+      "motion": "Animate: हवा में चमकते हुए जटाओं के भीतर एक नदी के प्रवाह का दृश्य; फिर 'मां गंगा' का नाम स्पष्ट रूप से दिखाई देता है।; Action: जटाओं में गंगा का प्रतीकात्मक आवास।; जटाओं का हल्का कंपन।",
+      "duration": 1.8,
+      "emotion": "Divine, Calm",
+      "expression": "",
+      "body_language": "जटाओं का हल्का कंपन।",
+      "dialogue": [],
+      "location": "",
+      "identity_free": false,
+      "asset_refs": {
+        "characters": [
+          "SHIV_02"
+        ],
+        "locations": [],
+        "objects": []
+      },
+      "reference_images": [
+        {
+          "asset_id": "CHAR_001",
+          "reference_id": "SHIV_02",
+          "version": 2,
+          "type": "character",
+          "path": "E:\\AI\\Alok\\comfyui-video-pipelines-KIDS\\director_assets\\DIRECTOR_001\\characters\\CHAR_001\\reference_v2.png"
+        }
+      ],
+      "scene_number": 51,
+      "shot_id": "51-A",
+      "shot_number": 1,
+      "start_time": 0,
+      "end_time": 1.8,
+      "semantic_meaning": "The locks of hair are shown as a dwelling place for the divine mother Ganga.",
+      "continuity_required": false,
+      "reference_source": "NONE",
+      "lyric_segment": "उन जटाओं में विराजमान हैं—\nमां गंगा।",
+      "song_start_time": 0,
+      "song_end_time": 1.8,
+      "reference_image_path": "E:\\AI\\Alok\\comfyui-video-pipelines-KIDS\\director_assets\\DIRECTOR_001\\characters\\CHAR_001\\reference_v2.png"
+    },
+    {
+      "title": "scene51_b",
+      "image": "Action: गंगा के वेग को रोकना और जटों में धारण करना।; Emotion: Powerful, Protective; Body language: जटाओं का प्रवाह और फिर स्थिर हो जाना।; Setting: Abstract cosmic space with swirling particles and glowing water motifs.; Lighting: Bright, intense light from the descending river.; Close-Up, Eye Level, Slow Push In",
+      "image_reference": "Action: गंगा के वेग को रोकना और जटों में धारण करना।; Emotion: Powerful, Protective; Body language: जटाओं का प्रवाह और फिर स्थिर हो जाना।; Setting: Abstract cosmic space with swirling particles and glowing water motifs.; Lighting: Bright, intense light from the descending river.; Close-Up, Eye Level, Slow Push In",
+      "motion": "Animate: 'जब गंगा स्वर्ग से पृथ्वी की ओर उतरने लगीं' एक तेज़ प्रवाह का दृश्य; फिर 'प्रचंड वेग को रोकने के लिए' एक अचानक रुकने का विस्तार; अंत में 'महादेव ने उन्हें अपनी जटाओं में धारण किया' स्थिरता।; Action: गंगा के वेग को रोकना और जटों में धारण करना।; जटाओं का प्रवाह और फिर स्थिर हो जाना।; Slow Push In camera move",
+      "duration": 5.2,
+      "emotion": "Powerful, Protective",
+      "expression": "",
+      "body_language": "जटाओं का प्रवाह और फिर स्थिर हो जाना।",
+      "dialogue": [],
+      "location": "",
+      "identity_free": false,
+      "asset_refs": {
+        "characters": [
+          "SHIV_02"
+        ],
+        "locations": [],
+        "objects": []
+      },
+      "reference_images": [
+        {
+          "asset_id": "CHAR_001",
+          "reference_id": "SHIV_02",
+          "version": 2,
+          "type": "character",
+          "path": "E:\\AI\\Alok\\comfyui-video-pipelines-KIDS\\director_assets\\DIRECTOR_001\\characters\\CHAR_001\\reference_v2.png"
+        }
+      ],
+      "scene_number": 51,
+      "shot_id": "51-B",
+      "shot_number": 2,
+      "start_time": 1.8,
+      "end_time": 7,
+      "semantic_meaning": "Ganga descends from heaven and Shiva stops her momentum within his locks.",
+      "continuity_required": false,
+      "reference_source": "NONE",
+      "lyric_segment": "जब गंगा स्वर्ग से पृथ्वी की ओर उतरने लगीं,\nतो उनके प्रचंड वेग को रोकने के लिए\nमहादेव ने उन्हें अपनी जटाओं में धारण किया।",
+      "song_start_time": 1.8,
+      "song_end_time": 7,
+      "reference_image_path": "E:\\AI\\Alok\\comfyui-video-pipelines-KIDS\\director_assets\\DIRECTOR_001\\characters\\CHAR_001\\reference_v2.png"
+    },
+    {
+      "title": "scene52_a",
+      "image": "Action: शिव का संहार और रक्षा दोनों रूपों को दर्ज करना।; Emotion: Balanced, Divine; Body language: शिव का चेहरा शांत लेकिन शक्तिशाली।; Setting: Abstract cosmic space with faint swirling particles.; Lighting: Soft, balanced light showing both destruction and preservation.; Medium Shot, Eye Level, Static",
+      "image_reference": "Action: शिव का संहार और रक्षा दोनों रूपों को दर्ज करना।; Emotion: Balanced, Divine; Body language: शिव का चेहरा शांत लेकिन शक्तिशाली।; Setting: Abstract cosmic space with faint swirling particles.; Lighting: Soft, balanced light showing both destruction and preservation.; Medium Shot, Eye Level, Static",
+      "motion": "Animate: 'इसीलिए शिव केवल संहार के देव नहीं हैं' एक प्रतीकात्मक विस्तार; फिर 'वे जीवन के रक्षक भी हैं' एक चमकता हुआ प्रतीक।; Action: शिव का संहार और रक्षा दोनों रूपों को दर्ज करना।; शिव का चेहरा शांत लेकिन शक्तिशाली।",
+      "duration": 3,
+      "emotion": "Balanced, Divine",
+      "expression": "",
+      "body_language": "शिव का चेहरा शांत लेकिन शक्तिशाली।",
+      "dialogue": [],
+      "location": "",
+      "identity_free": false,
+      "asset_refs": {
+        "characters": [
+          "SHIV_02"
+        ],
+        "locations": [],
+        "objects": []
+      },
+      "reference_images": [
+        {
+          "asset_id": "CHAR_001",
+          "reference_id": "SHIV_02",
+          "version": 2,
+          "type": "character",
+          "path": "E:\\AI\\Alok\\comfyui-video-pipelines-KIDS\\director_assets\\DIRECTOR_001\\characters\\CHAR_001\\reference_v2.png"
+        }
+      ],
+      "scene_number": 52,
+      "shot_id": "52-A",
+      "shot_number": 1,
+      "start_time": 0,
+      "end_time": 3,
+      "semantic_meaning": "Shiva is shown as both a destroyer and a protector of life.",
+      "continuity_required": false,
+      "reference_source": "NONE",
+      "lyric_segment": "इसीलिए शिव केवल संहार के देव नहीं हैं।\nवे जीवन के रक्षक भी हैं।",
+      "song_start_time": 0,
+      "song_end_time": 3,
+      "reference_image_path": "E:\\AI\\Alok\\comfyui-video-pipelines-KIDS\\director_assets\\DIRECTOR_001\\characters\\CHAR_001\\reference_v2.png"
+    },
+    {
+      "title": "scene53_a",
+      "image": "Action: शिव की जटाओं में बहने वाली गंगा को करुणा और शुद्धि के प्रतीक के रूप में दर्ज करना।; Emotion: Compassionate, Pure; Body language: शिव की जटाओं का हल्का कंपन।; Setting: Abstract cosmic space with faint swirling particles.; Lighting: Soft, glowing light showing compassion and purity.; Close-Up, Eye Level, Slow Push In",
+      "image_reference": "Action: शिव की जटाओं में बहने वाली गंगा को करुणा और शुद्धि के प्रतीक के रूप में दर्ज करना।; Emotion: Compassionate, Pure; Body language: शिव की जटाओं का हल्का कंपन।; Setting: Abstract cosmic space with faint swirling particles.; Lighting: Soft, glowing light showing compassion and purity.; Close-Up, Eye Level, Slow Push In",
+      "motion": "Animate: 'उनकी जटाओं में बहती गंगा' एक स्पष्ट रोशनी का निशान; फिर 'करुणा और शुद्धि का प्रतीक है' एक चमकता हुआ प्रतीक।; Action: शिव की जटाओं में बहने वाली गंगा को करुणा और शुद्धि के प्रतीक के रूप में दर्ज करना।; शिव की जटाओं का हल्का कंपन।; Slow Push In camera move",
+      "duration": 4,
+      "emotion": "Compassionate, Pure",
+      "expression": "",
+      "body_language": "शिव की जटाओं का हल्का कंपन।",
+      "dialogue": [],
+      "location": "",
+      "identity_free": false,
+      "asset_refs": {
+        "characters": [
+          "SHIV_02"
+        ],
+        "locations": [],
+        "objects": []
+      },
+      "reference_images": [
+        {
+          "asset_id": "CHAR_001",
+          "reference_id": "SHIV_02",
+          "version": 2,
+          "type": "character",
+          "path": "E:\\AI\\Alok\\comfyui-video-pipelines-KIDS\\director_assets\\DIRECTOR_001\\characters\\CHAR_001\\reference_v2.png"
+        }
+      ],
+      "scene_number": 53,
+      "shot_id": "53-A",
+      "shot_number": 1,
+      "start_time": 0,
+      "end_time": 4,
+      "semantic_meaning": "Ganga flowing in Shiva's hair is a symbol of compassion and purity.",
+      "continuity_required": false,
+      "reference_source": "NONE",
+      "lyric_segment": "उनकी जटाओं में बहती गंगा\nकरुणा और शुद्धि का प्रतीक है।",
+      "song_start_time": 0,
+      "song_end_time": 4,
+      "reference_image_path": "E:\\AI\\Alok\\comfyui-video-pipelines-KIDS\\director_assets\\DIRECTOR_001\\characters\\CHAR_001\\reference_v2.png"
+    },
+    {
+      "title": "scene54_a",
+      "image": "Action: अर्धचंद्र का प्रतीक।; Emotion: Majestic, Powerful; Body language: शिव का चेहरा शांत लेकिन शक्तिशाली।; Setting: Abstract cosmic space with faint swirling particles.; Lighting: Soft, glowing light on the emblem.; Medium Shot, Eye Level, Static",
+      "image_reference": "Action: अर्धचंद्र का प्रतीक।; Emotion: Majestic, Powerful; Body language: शिव का चेहरा शांत लेकिन शक्तिशाली।; Setting: Abstract cosmic space with faint swirling particles.; Lighting: Soft, glowing light on the emblem.; Medium Shot, Eye Level, Static",
+      "motion": "Animate: 'और उनकी जटाओं के बीच...' हवा में चमकते हुए स्पष्ट हो जाते हैं; फिर 'एक और अद्भुत शक्ति का प्रतीक दिखाई देता है' एक नए प्रतीक के रूप में आता है; अंत में 'अर्धचंद्र' शब्द चमकते हुए स्पष्ट हो जाते हैं।; Action: अर्धचंद्र का प्रतीक।; शिव का चेहरा शांत लेकिन शक्तिशाली।",
+      "duration": 3,
+      "emotion": "Majestic, Powerful",
+      "expression": "",
+      "body_language": "शिव का चेहरा शांत लेकिन शक्तिशाली।",
+      "dialogue": [],
+      "location": "",
+      "identity_free": false,
+      "asset_refs": {
+        "characters": [
+          "SHIV_02"
+        ],
+        "locations": [],
+        "objects": []
+      },
+      "reference_images": [
+        {
+          "asset_id": "CHAR_001",
+          "reference_id": "SHIV_02",
+          "version": 2,
+          "type": "character",
+          "path": "E:\\AI\\Alok\\comfyui-video-pipelines-KIDS\\director_assets\\DIRECTOR_001\\characters\\CHAR_001\\reference_v2.png"
+        }
+      ],
+      "scene_number": 54,
+      "shot_id": "54-A",
+      "shot_number": 1,
+      "start_time": 0,
+      "end_time": 3,
+      "semantic_meaning": "The crescent moon is shown as a symbol of power residing in Shiva's hair.",
+      "continuity_required": false,
+      "reference_source": "NONE",
+      "lyric_segment": "और उनकी जटाओं के बीच...\nएक और अद्भुत शक्ति का प्रतीक दिखाई देता है—\nअर्धचंद्र।",
+      "song_start_time": 0,
+      "song_end_time": 3,
+      "reference_image_path": "E:\\AI\\Alok\\comfyui-video-pipelines-KIDS\\director_assets\\DIRECTOR_001\\characters\\CHAR_001\\reference_v2.png"
+    },
+    {
+      "title": "scene54_b",
+      "image": "Action: वासुकि नाग का प्रतीक।; Emotion: Majestic, Powerful; Body language: शिव का चेहरा शांत लेकिन शक्तिशाली।; Setting: Abstract cosmic space with faint swirling particles.; Lighting: Soft, glowing light on the emblem.; Medium Shot, Eye Level, Static",
+      "image_reference": "Action: वासुकि नाग का प्रतीक।; Emotion: Majestic, Powerful; Body language: शिव का चेहरा शांत लेकिन शक्तिशाली।; Setting: Abstract cosmic space with faint swirling particles.; Lighting: Soft, glowing light on the emblem.; Medium Shot, Eye Level, Static",
+      "motion": "Animate: 'उनके गले में है' शब्द चमकते हुए स्पष्ट हो जाते हैं; फिर 'एक विशाल नाग' एक नए प्रतीक के रूप में आता है; अंत में 'वासुकि' शब्द चमकते हुए स्पष्ट हो जाते हैं।; Action: वासुकि नाग का प्रतीक।; शिव का चेहरा शांत लेकिन शक्तिशाली।",
+      "duration": 3,
+      "emotion": "Majestic, Powerful",
+      "expression": "",
+      "body_language": "शिव का चेहरा शांत लेकिन शक्तिशाली।",
+      "dialogue": [],
+      "location": "",
+      "identity_free": false,
+      "asset_refs": {
+        "characters": [
+          "SHIV_02"
+        ],
+        "locations": [],
+        "objects": []
+      },
+      "reference_images": [
+        {
+          "asset_id": "CHAR_001",
+          "reference_id": "SHIV_02",
+          "version": 2,
+          "type": "character",
+          "path": "E:\\AI\\Alok\\comfyui-video-pipelines-KIDS\\director_assets\\DIRECTOR_001\\characters\\CHAR_001\\reference_v2.png"
+        }
+      ],
+      "scene_number": 54,
+      "shot_id": "54-B",
+      "shot_number": 2,
+      "start_time": 3,
+      "end_time": 6,
+      "semantic_meaning": "The snake Vasuki is shown as a large ornament around Shiva's neck.",
+      "continuity_required": false,
+      "reference_source": "NONE",
+      "lyric_segment": "उनके गले में है—\nएक विशाल नाग।\nवासुकि।",
+      "song_start_time": 3,
+      "song_end_time": 6,
+      "reference_image_path": "E:\\AI\\Alok\\comfyui-video-pipelines-KIDS\\director_assets\\DIRECTOR_001\\characters\\CHAR_001\\reference_v2.png"
+    },
+    {
+      "title": "scene55_a",
+      "image": "Action: शिव के रूप में सर्प को एक आभूषण बनाने की शक्ति को दर्ज करना।; Emotion: Majestic, Powerful; Body language: शिव का चेहरा शांत लेकिन शक्तिशाली।; Setting: Abstract cosmic space with faint swirling particles.; Lighting: Soft, glowing light on the emblem.; Medium Shot, Eye Level, Static",
+      "image_reference": "Action: शिव के रूप में सर्प को एक आभूषण बनाने की शक्ति को दर्ज करना।; Emotion: Majestic, Powerful; Body language: शिव का चेहरा शांत लेकिन शक्तिशाली।; Setting: Abstract cosmic space with faint swirling particles.; Lighting: Soft, glowing light on the emblem.; Medium Shot, Eye Level, Static",
+      "motion": "Animate: 'जहां सामान्य मनुष्य सर्प को देखकर भयभीत हो जाता है' एक प्रतीकात्मक विस्तार; फिर 'वहीं महादेव सर्प को अपने गले का आभूषण बना लेते हैं' एक चमकता हुआ प्रतीक।; Action: शिव के रूप में सर्प को एक आभूषण बनाने की शक्ति को दर्ज करना।; शिव का चेहरा शांत लेकिन शक्तिशाली।",
+      "duration": 5,
+      "emotion": "Majestic, Powerful",
+      "expression": "",
+      "body_language": "शिव का चेहरा शांत लेकिन शक्तिशाली।",
+      "dialogue": [],
+      "location": "",
+      "identity_free": false,
+      "asset_refs": {
+        "characters": [
+          "SHIV_02"
+        ],
+        "locations": [],
+        "objects": []
+      },
+      "reference_images": [
+        {
+          "asset_id": "CHAR_001",
+          "reference_id": "SHIV_02",
+          "version": 2,
+          "type": "character",
+          "path": "E:\\AI\\Alok\\comfyui-video-pipelines-KIDS\\director_assets\\DIRECTOR_001\\characters\\CHAR_001\\reference_v2.png"
+        }
+      ],
+      "scene_number": 55,
+      "shot_id": "55-A",
+      "shot_number": 1,
+      "start_time": 0,
+      "end_time": 5,
+      "semantic_meaning": "Shiva is shown as transforming the fear of a snake into an ornament around his neck.",
+      "continuity_required": false,
+      "reference_source": "NONE",
+      "lyric_segment": "जहां सामान्य मनुष्य सर्प को देखकर भयभीत हो जाता है,\nवहीं महादेव सर्प को अपने गले का आभूषण बना लेते हैं।",
+      "song_start_time": 0,
+      "song_end_time": 5,
+      "reference_image_path": "E:\\AI\\Alok\\comfyui-video-pipelines-KIDS\\director_assets\\DIRECTOR_001\\characters\\CHAR_001\\reference_v2.png"
+    },
+    {
+      "title": "scene56_a",
+      "image": "Action: जटाओं से पानी का प्रवाह।; Emotion: Peaceful, Divine; Body language: शिव का चेहरा शांत और दिव्य।; Setting: Abstract cosmic space with faint swirling particles.; Lighting: Soft, ethereal glow highlighting the water.; Medium Shot, Eye Level, Slow Push In",
+      "image_reference": "Action: जटाओं से पानी का प्रवाह।; Emotion: Peaceful, Divine; Body language: शिव का चेहरा शांत और दिव्य।; Setting: Abstract cosmic space with faint swirling particles.; Lighting: Soft, ethereal glow highlighting the water.; Medium Shot, Eye Level, Slow Push In",
+      "motion": "Animate: पानी की धारा जटाओं के बीच से निकलती है और हवा में लटकती चमकदार धारा बन जाती है। कैमरा धीरे-धीरे जटाओं की ओर ज़ूम करता है।; Action: जटाओं से पानी का प्रवाह।; शिव का चेहरा शांत और दिव्य।; Slow Push In camera move",
+      "duration": 5,
+      "emotion": "Peaceful, Divine",
+      "expression": "",
+      "body_language": "शिव का चेहरा शांत और दिव्य।",
+      "dialogue": [],
+      "location": "",
+      "identity_free": false,
+      "asset_refs": {
+        "characters": [
+          "SHIV_02"
+        ],
+        "locations": [],
+        "objects": []
+      },
+      "reference_images": [
+        {
+          "asset_id": "CHAR_001",
+          "reference_id": "SHIV_02",
+          "version": 2,
+          "type": "character",
+          "path": "E:\\AI\\Alok\\comfyui-video-pipelines-KIDS\\director_assets\\DIRECTOR_001\\characters\\CHAR_001\\reference_v2.png"
+        }
+      ],
+      "scene_number": 56,
+      "shot_id": "56-A",
+      "shot_number": 1,
+      "start_time": 0,
+      "end_time": 5,
+      "semantic_meaning": "Shiva is visualized as a protector of life, with the Ganga flowing from his hair as a symbol of mercy and purity.",
+      "continuity_required": false,
+      "reference_source": "NONE",
+      "lyric_segment": "वे जीवन के रक्षक भी हैं।\nउनकी जटाओं में बहती गंगा\nकरुणा और शुद्धि का प्रतीक है।",
+      "song_start_time": 0,
+      "song_end_time": 5,
+      "reference_image_path": "E:\\AI\\Alok\\comfyui-video-pipelines-KIDS\\director_assets\\DIRECTOR_001\\characters\\CHAR_001\\reference_v2.png"
+    },
+    {
+      "title": "scene57_a",
+      "image": "Action: अर्धचंद्र का प्रकट होना।; Emotion: Majestic, Powerful; Body language: शिव का चेहरा शांत लेकिन शक्तिशाली।; Setting: Abstract cosmic space with faint swirling particles.; Lighting: Bright, focused light on the crescent.; Close-Up, Eye Level, Static",
+      "image_reference": "Action: अर्धचंद्र का प्रकट होना।; Emotion: Majestic, Powerful; Body language: शिव का चेहरा शांत लेकिन शक्तिशाली।; Setting: Abstract cosmic space with faint swirling particles.; Lighting: Bright, focused light on the crescent.; Close-Up, Eye Level, Static",
+      "motion": "Animate: जटाओं के बीच की गहराई में से एक चमकदार, गोलाकार आकार (अर्धचंद्र) धीरे-धीरे उभरता है और केंद्र में स्थिर हो जाता है।; Action: अर्धचंद्र का प्रकट होना।; शिव का चेहरा शांत लेकिन शक्तिशाली।",
+      "duration": 4,
+      "emotion": "Majestic, Powerful",
+      "expression": "",
+      "body_language": "शिव का चेहरा शांत लेकिन शक्तिशाली।",
+      "dialogue": [],
+      "location": "",
+      "identity_free": false,
+      "asset_refs": {
+        "characters": [
+          "SHIV_02"
+        ],
+        "locations": [],
+        "objects": []
+      },
+      "reference_images": [
+        {
+          "asset_id": "CHAR_001",
+          "reference_id": "SHIV_02",
+          "version": 2,
+          "type": "character",
+          "path": "E:\\AI\\Alok\\comfyui-video-pipelines-KIDS\\director_assets\\DIRECTOR_001\\characters\\CHAR_001\\reference_v2.png"
+        }
+      ],
+      "scene_number": 57,
+      "shot_id": "57-A",
+      "shot_number": 1,
+      "start_time": 0,
+      "end_time": 4,
+      "semantic_meaning": "A crescent moon symbolizes a hidden power within Shiva's hair.",
+      "continuity_required": false,
+      "reference_source": "NONE",
+      "lyric_segment": "और उनकी जटाओं के बीच...\nएक और अद्भुत शक्ति का प्रतीक दिखाई देता है—\nअर्धचंद्र।",
+      "song_start_time": 0,
+      "song_end_time": 4,
+      "reference_image_path": "E:\\AI\\Alok\\comfyui-video-pipelines-KIDS\\director_assets\\DIRECTOR_001\\characters\\CHAR_001\\reference_v2.png"
+    },
+    {
+      "title": "scene58_a",
+      "image": "Action: नाग का गले में लपेट होना।; Emotion: Majestic, Powerful; Body language: शिव का चेहरा शांत लेकिन शक्तिशाली।; Setting: Abstract cosmic space with faint swirling particles.; Lighting: Glowing light on the snake around the neck.; Medium Shot, Eye Level, Static",
+      "image_reference": "Action: नाग का गले में लपेट होना।; Emotion: Majestic, Powerful; Body language: शिव का चेहरा शांत लेकिन शक्तिशाली।; Setting: Abstract cosmic space with faint swirling particles.; Lighting: Glowing light on the snake around the neck.; Medium Shot, Eye Level, Static",
+      "motion": "Animate: शिव के गले के चारों ओर एक विशाल, चमकदार सांप (नाग) धीरे-धीरे उभरता है और स्थिर हो जाता है।; Action: नाग का गले में लपेट होना।; शिव का चेहरा शांत लेकिन शक्तिशाली।",
+      "duration": 4,
+      "emotion": "Majestic, Powerful",
+      "expression": "",
+      "body_language": "शिव का चेहरा शांत लेकिन शक्तिशाली।",
+      "dialogue": [],
+      "location": "",
+      "identity_free": false,
+      "asset_refs": {
+        "characters": [
+          "SHIV_02"
+        ],
+        "locations": [],
+        "objects": []
+      },
+      "reference_images": [
+        {
+          "asset_id": "CHAR_001",
+          "reference_id": "SHIV_02",
+          "version": 2,
+          "type": "character",
+          "path": "E:\\AI\\Alok\\comfyui-video-pipelines-KIDS\\director_assets\\DIRECTOR_001\\characters\\CHAR_001\\reference_v2.png"
+        }
+      ],
+      "scene_number": 58,
+      "shot_id": "58-A",
+      "shot_number": 1,
+      "start_time": 0,
+      "end_time": 4,
+      "semantic_meaning": "Vasuki, a huge snake, is seen as an ornament around Shiva's neck.",
+      "continuity_required": false,
+      "reference_source": "NONE",
+      "lyric_segment": "उनके गले में है—\nएक विशाल नाग।\nवासुकि।",
+      "song_start_time": 0,
+      "song_end_time": 4,
+      "reference_image_path": "E:\\AI\\Alok\\comfyui-video-pipelines-KIDS\\director_assets\\DIRECTOR_001\\characters\\CHAR_001\\reference_v2.png"
+    },
+    {
+      "title": "scene59_a",
+      "image": "Action: शिव के गले में नाग का स्थिर होना।; Emotion: Majestic, Powerful, Calm; Body language: शिव का चेहरा शांत लेकिन शक्तिशाली।; Setting: Abstract cosmic space with faint swirling particles.; Lighting: Soft, glowing light on the emblem.; Medium Shot, Eye Level, Static",
+      "image_reference": "Action: शिव के गले में नाग का स्थिर होना।; Emotion: Majestic, Powerful, Calm; Body language: शिव का चेहरा शांत लेकिन शक्तिशाली।; Setting: Abstract cosmic space with faint swirling particles.; Lighting: Soft, glowing light on the emblem.; Medium Shot, Eye Level, Static",
+      "motion": "Animate: शिव के गले में लपेटे हुए नाग स्थिर है, लेकिन उसके आस-पास हवा में एक अदृश्य कंपन (vibration) दिखाई देता है जो भय को दर्शाता है। फिर यह कंपन शिव की शांत दृष्टि से शांत हो जाता है।; Action: शिव के गले में नाग का स्थिर होना।; शिव का चेहरा शांत लेकिन शक्तिशाली।",
+      "duration": 5,
+      "emotion": "Majestic, Powerful, Calm",
+      "expression": "",
+      "body_language": "शिव का चेहरा शांत लेकिन शक्तिशाली।",
+      "dialogue": [],
+      "location": "",
+      "identity_free": false,
+      "asset_refs": {
+        "characters": [
+          "SHIV_02"
+        ],
+        "locations": [],
+        "objects": []
+      },
+      "reference_images": [
+        {
+          "asset_id": "CHAR_001",
+          "reference_id": "SHIV_02",
+          "version": 2,
+          "type": "character",
+          "path": "E:\\AI\\Alok\\comfyui-video-pipelines-KIDS\\director_assets\\DIRECTOR_001\\characters\\CHAR_001\\reference_v2.png"
+        }
+      ],
+      "scene_number": 59,
+      "shot_id": "59-A",
+      "shot_number": 1,
+      "start_time": 0,
+      "end_time": 5,
+      "semantic_meaning": "Shiva transforms the fear of a snake into an ornament around his neck, symbolizing control over fear.",
+      "continuity_required": false,
+      "reference_source": "NONE",
+      "lyric_segment": "जहां सामान्य मनुष्य सर्प को देखकर भयभीत हो जाता है,\nवहीं महादेव सर्प को अपने गले का आभूषण बना लेते हैं।\nयह संदेश है—\nजिस भय से संसार डरता है,\nमहादेव उस भय को भी अपने नियंत्रण में रखते हैं।",
+      "song_start_time": 0,
+      "song_end_time": 5,
+      "reference_image_path": "E:\\AI\\Alok\\comfyui-video-pipelines-KIDS\\director_assets\\DIRECTOR_001\\characters\\CHAR_001\\reference_v2.png"
+    },
+    {
+      "title": "scene60_a",
+      "image": "Action: नंदी का शिव की ओर देखना।; Emotion: Calm, Powerful; Body language: नंदी का चेहरा शांत लेकिन शक्तिशाली।; Setting: Abstract cosmic space with faint swirling particles.; Lighting: Soft, glowing light on Nandi.; Medium Shot, Eye Level, Static",
+      "image_reference": "Action: नंदी का शिव की ओर देखना।; Emotion: Calm, Powerful; Body language: नंदी का चेहरा शांत लेकिन शक्तिशाली।; Setting: Abstract cosmic space with faint swirling particles.; Lighting: Soft, glowing light on Nandi.; Medium Shot, Eye Level, Static",
+      "motion": "Animate: नंदी (शिव के पास खड़ा) शांत रूप से शिव की ओर देखता है और उसके ऊपर स्थिर होता है।; Action: नंदी का शिव की ओर देखना।; नंदी का चेहरा शांत लेकिन शक्तिशाली।",
+      "duration": 5,
+      "emotion": "Calm, Powerful",
+      "expression": "",
+      "body_language": "नंदी का चेहरा शांत लेकिन शक्तिशाली।",
+      "dialogue": [],
+      "location": "",
+      "identity_free": false,
+      "asset_refs": {
+        "characters": [
+          "SHIV_02",
+          "NAND_02"
+        ],
+        "locations": [],
+        "objects": []
+      },
+      "reference_images": [
+        {
+          "asset_id": "CHAR_001",
+          "reference_id": "SHIV_02",
+          "version": 2,
+          "type": "character",
+          "path": "E:\\AI\\Alok\\comfyui-video-pipelines-KIDS\\director_assets\\DIRECTOR_001\\characters\\CHAR_001\\reference_v2.png"
+        },
+        {
+          "asset_id": "CHAR_004",
+          "reference_id": "NAND_02",
+          "version": 2,
+          "type": "character",
+          "path": "E:\\AI\\Alok\\comfyui-video-pipelines-KIDS\\director_assets\\DIRECTOR_001\\characters\\CHAR_004\\reference_v2.png"
+        }
+      ],
+      "scene_number": 60,
+      "shot_id": "60-A",
+      "shot_number": 1,
+      "start_time": 0,
+      "end_time": 5,
+      "semantic_meaning": "Nandi is visualized as a calm, powerful vehicle who always looks towards his master.",
+      "continuity_required": false,
+      "reference_source": "NONE",
+      "lyric_segment": "उनका वाहन है—\nनंदी।\nशांत...\nशक्तिशाली...\nऔर सदैव अपने स्वामी की ओर देखने वाला。\nनंदी केवल वाहन नहीं,",
+      "song_start_time": 0,
+      "song_end_time": 5,
+      "reference_image_path": "E:\\AI\\Alok\\comfyui-video-pipelines-KIDS\\director_assets\\DIRECTOR_001\\characters\\CHAR_001\\reference_v2.png"
+    },
+    {
+      "title": "scene61_a",
+      "image": "Action: एक विशाल नाग का प्रतीकात्मक रूप।; Emotion: Majestic, Ethereal; Setting: Abstract cosmic space with faint swirling particles forming a serpent shape.; Lighting: Soft, cool blue glow surrounding the form.; Medium Shot, Eye Level, Slow Zoom In",
+      "image_reference": "Action: एक विशाल नाग का प्रतीकात्मक रूप।; Emotion: Majestic, Ethereal; Setting: Abstract cosmic space with faint swirling particles forming a serpent shape.; Lighting: Soft, cool blue glow surrounding the form.; Medium Shot, Eye Level, Slow Zoom In",
+      "motion": "Animate: हवा में धुंधले, चमकदार कण एक विशाल सर्प के आकार में धीरे-धीरे उभरते हैं और मध्य में स्थिर हो जाते हैं।; Action: एक विशाल नाग का प्रतीकात्मक रूप।; Slow Zoom In camera move",
+      "duration": 3,
+      "emotion": "Majestic, Ethereal",
+      "expression": "",
+      "body_language": "",
+      "dialogue": [],
+      "location": "",
+      "identity_free": false,
+      "asset_refs": {
+        "characters": [],
+        "locations": [],
+        "objects": []
+      },
+      "reference_images": [],
+      "scene_number": 61,
+      "shot_id": "61-A",
+      "shot_number": 1,
+      "start_time": 0,
+      "end_time": 3,
+      "semantic_meaning": "Vasuki is visualized as a majestic serpent symbol in the cosmic void.",
+      "continuity_required": false,
+      "reference_source": "NONE",
+      "lyric_segment": "एक विशाल नाग।\nवासुकि।",
+      "song_start_time": 0,
+      "song_end_time": 3
+    },
+    {
+      "title": "scene62_a",
+      "image": "Action: शिव सर्प को गले में रखते हैं।; Emotion: Calm, Fearless; Expression: Peaceful smile; Body language: Relaxed posture, hands gently holding the serpent.; Setting: Abstract cosmic space with faint swirling particles forming a serpent shape.; Lighting: Soft, warm light highlighting Shiva's face and the glowing serpent.; Medium Shot, Eye Level, Static",
+      "image_reference": "Action: शिव सर्प को गले में रखते हैं।; Emotion: Calm, Fearless; Expression: Peaceful smile; Body language: Relaxed posture, hands gently holding the serpent.; Setting: Abstract cosmic space with faint swirling particles forming a serpent shape.; Lighting: Soft, warm light highlighting Shiva's face and the glowing serpent.; Medium Shot, Eye Level, Static",
+      "motion": "Animate: शिव के हाथ धीरे से उठते हैं, एक चमकदार नाग को अपने गले में लपेटते हैं और उसे स्थिर करते हैं। शिव की मुद्रा शांत रहती है।; Action: शिव सर्प को गले में रखते हैं।; Relaxed posture, hands gently holding the serpent.; Peaceful smile",
+      "duration": 7,
+      "emotion": "Calm, Fearless",
+      "expression": "Peaceful smile",
+      "body_language": "Relaxed posture, hands gently holding the serpent.",
+      "dialogue": [],
+      "location": "",
+      "identity_free": false,
+      "asset_refs": {
+        "characters": [
+          "SHIV_02"
+        ],
+        "locations": [],
+        "objects": []
+      },
+      "reference_images": [
+        {
+          "asset_id": "CHAR_001",
+          "reference_id": "SHIV_02",
+          "version": 2,
+          "type": "character",
+          "path": "E:\\AI\\Alok\\comfyui-video-pipelines-KIDS\\director_assets\\DIRECTOR_001\\characters\\CHAR_001\\reference_v2.png"
+        }
+      ],
+      "scene_number": 62,
+      "shot_id": "62-A",
+      "shot_number": 1,
+      "start_time": 0,
+      "end_time": 7,
+      "semantic_meaning": "Shiva holds the serpent as a necklace, demonstrating control over fear.",
+      "continuity_required": false,
+      "reference_source": "NONE",
+      "lyric_segment": "जहां सामान्य मनुष्य सर्प को देखकर भयभीत हो जाता है,\nvहीं महादेव सर्प को अपने गले का आभूषण बना लेते हैं।\nयह संदेश है—\nजिस भय से संसार डरता है,\nmहादेव उस भय को भी अपने नियंत्रण में रखते हैं।",
+      "song_start_time": 0,
+      "song_end_time": 7,
+      "reference_image_path": "E:\\AI\\Alok\\comfyui-video-pipelines-KIDS\\director_assets\\DIRECTOR_001\\characters\\CHAR_001\\reference_v2.png"
+    },
+    {
+      "title": "scene63_a",
+      "image": "Action: नंदी का शिव की ओर देखना।; Emotion: Calm, Powerful; Body language: नंदी का चेहरा शांत लेकिन शक्तिशाली।; Setting: Abstract cosmic space with faint swirling particles.; Lighting: Soft, glowing light on Nandi.; Medium Shot, Eye Level, Static",
+      "image_reference": "Action: नंदी का शिव की ओर देखना।; Emotion: Calm, Powerful; Body language: नंदी का चेहरा शांत लेकिन शक्तिशाली।; Setting: Abstract cosmic space with faint swirling particles.; Lighting: Soft, glowing light on Nandi.; Medium Shot, Eye Level, Static",
+      "motion": "Animate: नंदी (शिव के पास खड़ा) शांत रूप से शिव की ओर देखता है और उसके ऊपर स्थिर होता है।; Action: नंदी का शिव की ओर देखना।; नंदी का चेहरा शांत लेकिन शक्तिशाली।",
+      "duration": 8,
+      "emotion": "Calm, Powerful",
+      "expression": "",
+      "body_language": "नंदी का चेहरा शांत लेकिन शक्तिशाली।",
+      "dialogue": [],
+      "location": "",
+      "identity_free": false,
+      "asset_refs": {
+        "characters": [
+          "SHIV_02",
+          "NAND_02"
+        ],
+        "locations": [],
+        "objects": []
+      },
+      "reference_images": [
+        {
+          "asset_id": "CHAR_001",
+          "reference_id": "SHIV_02",
+          "version": 2,
+          "type": "character",
+          "path": "E:\\AI\\Alok\\comfyui-video-pipelines-KIDS\\director_assets\\DIRECTOR_001\\characters\\CHAR_001\\reference_v2.png"
+        },
+        {
+          "asset_id": "CHAR_004",
+          "reference_id": "NAND_02",
+          "version": 2,
+          "type": "character",
+          "path": "E:\\AI\\Alok\\comfyui-video-pipelines-KIDS\\director_assets\\DIRECTOR_001\\characters\\CHAR_004\\reference_v2.png"
+        }
+      ],
+      "scene_number": 63,
+      "shot_id": "63-A",
+      "shot_number": 1,
+      "start_time": 0,
+      "end_time": 8,
+      "semantic_meaning": "Nandi is visualized as a calm, powerful vehicle who always looks towards his master.",
+      "continuity_required": false,
+      "reference_source": "NONE",
+      "lyric_segment": "उनका वाहन है—\nnandi।\nशांत...\nशक्तिशाली...\nऔर सदैव अपने स्वामी की ओर देखने वाला。\nnandi केवल वाहन नहीं,\nशिव के प्रति पूर्ण समर्पण का प्रतीक हैं।",
+      "song_start_time": 0,
+      "song_end_time": 8,
+      "reference_image_path": "E:\\AI\\Alok\\comfyui-video-pipelines-KIDS\\director_assets\\DIRECTOR_001\\characters\\CHAR_001\\reference_v2.png"
+    },
+    {
+      "title": "scene64_a",
+      "image": "Action: त्रिशूल दिखाया जाता है।; Emotion: Powerful, Divine; Body language: Shiva holding the trishul with a firm grip.; Setting: Abstract cosmic space with faint swirling particles.; Lighting: Bright, golden light highlighting the trishul.; Close-Up, Eye Level, Slow Pan",
+      "image_reference": "Action: त्रिशूल दिखाया जाता है।; Emotion: Powerful, Divine; Body language: Shiva holding the trishul with a firm grip.; Setting: Abstract cosmic space with faint swirling particles.; Lighting: Bright, golden light highlighting the trishul.; Close-Up, Eye Level, Slow Pan",
+      "motion": "Animate: शिव के हाथ में त्रिशूल धीरे-धीरे घूमता है और फिर स्थिर हो जाता है। प्रकाश त्रिशूल के तीनों शूलों पर गिरता है।; Action: त्रिशूल दिखाया जाता है।; Shiva holding the trishul with a firm grip.; Slow Pan camera move",
+      "duration": 8,
+      "emotion": "Powerful, Divine",
+      "expression": "",
+      "body_language": "Shiva holding the trishul with a firm grip.",
+      "dialogue": [],
+      "location": "",
+      "identity_free": false,
+      "asset_refs": {
+        "characters": [
+          "SHIV_02"
+        ],
+        "locations": [],
+        "objects": [
+          "TRIS_01"
+        ]
+      },
+      "reference_images": [
+        {
+          "asset_id": "CHAR_001",
+          "reference_id": "SHIV_02",
+          "version": 2,
+          "type": "character",
+          "path": "E:\\AI\\Alok\\comfyui-video-pipelines-KIDS\\director_assets\\DIRECTOR_001\\characters\\CHAR_001\\reference_v2.png"
+        },
+        {
+          "asset_id": "OBJ_001",
+          "reference_id": "TRIS_01",
+          "version": 1,
+          "type": "object",
+          "path": "E:\\AI\\Alok\\comfyui-video-pipelines-KIDS\\director_assets\\DIRECTOR_001\\objects\\OBJ_001\\त_र_श_ल_v1.png"
+        }
+      ],
+      "scene_number": 64,
+      "shot_id": "64-A",
+      "shot_number": 1,
+      "start_time": 0,
+      "end_time": 8,
+      "semantic_meaning": "Trishul is visualized as a divine weapon symbolizing creation, preservation, and destruction.",
+      "continuity_required": false,
+      "reference_source": "NONE",
+      "lyric_segment": "mहादेव के हाथ में रहता है—\nत्रिशूल।\ntीन शूल वाला यह दिव्य अस्त्र\ntीन शक्तियों का प्रतीक माना जाता है—\nsृष्टि...\nsthiti...\naur sंहार。\naur shiv ke haath mein hai",
+      "song_start_time": 0,
+      "song_end_time": 8,
+      "reference_image_path": "E:\\AI\\Alok\\comfyui-video-pipelines-KIDS\\director_assets\\DIRECTOR_001\\characters\\CHAR_001\\reference_v2.png"
     }
   ],
   "tts": {

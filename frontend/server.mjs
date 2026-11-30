@@ -95,7 +95,15 @@ import {
   allDirsFor, folderSlug, fileSlug, configSlug,
 } from "../lib/variant.mjs";
 import {
+  boardLinkFromConfigs,
+  healBoardLink,
+  clearOrphanBoardLink,
+  projectOutputDirs,
+  directorBeatCount,
+} from "../lib/director_link.mjs";
+import {
   planDelta,
+  timingDelta,
   latestVersionOf,
   resolveEffective,
   shotColumns,
@@ -218,6 +226,10 @@ import {
   normalizeStoryboardTimeline,
   storyboardBatchContext,
   buildStoryboardPromptBlock,
+  auditStoryboardCoverage,
+  validateStoryboardForApproval,
+  buildStoryboardView,
+  buildDirectorHandoff,
 } from "../lib/storyboard_planner.mjs";
 import { storyboardToScenario } from "../lib/project_import.mjs";
 import {
@@ -1480,6 +1492,38 @@ async function pgLinkDirectorBoards(name, pid, boardId = null) {
     }
   } catch (e) { console.warn("[pg] director board link failed:", e.message); }
 }
+// The durable link witness: every approve/migration writes the board id into
+// the saved scenario config, and every save exports it to prompts/<name>.json
+// in BOTH database modes. Reading that export heals boards whose own link
+// fields were dropped by a planning/manual edit round-trip — no DB query and
+// no story-specific knowledge needed (also works while Postgres is down).
+function linkedScenarioForBoard(boardId) {
+  try {
+    fs.mkdirSync(PROMPTS, { recursive: true });
+    const rows = [];
+    for (const f of fs.readdirSync(PROMPTS)) {
+      if (!f.endsWith(".json")) continue;
+      try {
+        rows.push({
+          name: f.replace(/\.json$/, ""),
+          config: fs.readFileSync(path.join(PROMPTS, f), "utf8"),
+        });
+      } catch { /* skip unreadable JSON export */ }
+    }
+    return boardLinkFromConfigs(boardId, rows);
+  } catch { return null; }
+}
+// Beats a linked board would generate (one per timed shot). Used only when a
+// saved config has no explicit sequence, so cards never show 0 scenes for a
+// board that actually planned shots.
+function directorBeatsForBoardId(id) {
+  if (id == null || !isSafe(String(id))) return null;
+  try {
+    const f = path.join(DIRECTOR, `${String(id)}.json`);
+    if (!fs.existsSync(f)) return null;
+    return directorBeatCount(JSON.parse(fs.readFileSync(f, "utf8")));
+  } catch { return null; }
+}
 // Delete a director board row (called alongside the file delete).
 async function pgDeleteDirectorBoard(id) {
   if (!pgUp) return;
@@ -2110,6 +2154,20 @@ async function pgSaveVersionInPlace(name, latestVersion, prevCfg, cfg, projectTy
         changedScenes.push(n);
         changedAssetTypes.push(type);
       }
+    }
+    // Timing-only edits are metadata, not a new render. Refresh the shot
+    // columns on BOTH cuts in place — never reset status/file_path here.
+    // (planDelta intentionally ignores timing so completed assets stay done.)
+    const timingBeats = timingDelta(prevCfg, cfg);
+    for (const n of timingBeats) {
+      const [sceneNumber, shotId, shotNumber, startTime, endTime] = shotColumns(seq[n - 1] || {});
+      await client.query(
+        `UPDATE project_assets SET scene_number=$3, shot_id=$4, shot_number=$5,
+           start_time=$6, end_time=$7
+         WHERE project_id=$1 AND version=$2 AND beat_index=$8
+           AND video_type IN ('YOUTUBE','INSTAGRAM')`,
+        [projectId, version, sceneNumber, shotId, shotNumber, startTime, endTime, n]);
+      if (!changedScenes.includes(n)) changedScenes.push(n);
     }
     await client.query("COMMIT");
     console.log(`[save] ${JSON.stringify({
@@ -5129,11 +5187,38 @@ async function dashboardPayload() {
   // folder-immutability keep rendering.
   const fnames = new Map(rows.map((r) => [r.name, r.folder_name ?? cfgs.get(r.name)?.folder_name ?? null]));
   const folderOf = (n) => fnames.get(n) || folderName(n);
+  // A frozen folder_name can change when a project is re-migrated from a
+  // Director board, leaving the earlier generation folder on disk with all
+  // the real keyframes/clips. Union the whole folder family for reads; the
+  // coverage scanner ignores files with a mismatched prefix, so unrelated
+  // projects sharing the slug prefix can never lend fake media.
+  let outputDirNames = [];
+  try {
+    outputDirNames = fs.readdirSync(OUTPUTS, { withFileTypes: true })
+      .filter((d) => d.isDirectory()).map((d) => d.name);
+  } catch { /* outputs dir not created yet */ }
   const dirsOf = (n) => {
-    const f = folderOf(n);
-    const dirs = allDirsFor(f);
-    if (f !== n) for (const d of allDirsFor(n)) if (!dirs.includes(d)) dirs.push(d);
-    return dirs;
+    const cfg = cfgs.get(n);
+    const extraCfgDirs = [];
+    if (cfg && cfg.director_board_id) {
+      for (const [other, otherCfg] of cfgs) {
+        if (other === n || !otherCfg) continue;
+        if (String(otherCfg.director_board_id || "") === String(cfg.director_board_id)
+            && otherCfg.folder_name) extraCfgDirs.push(otherCfg.folder_name);
+      }
+    }
+    // Sibling folders claimed by a DIFFERENT saved project are excluded —
+    // the prefix scan alone cannot tell two same-name projects apart.
+    const foreignDirs = [];
+    for (const [other, otherCfg] of cfgs) {
+      if (other === n || !otherCfg) continue;
+      if (cfg?.director_board_id != null
+          && String(otherCfg.director_board_id || "") === String(cfg.director_board_id)) continue;
+      for (const f of new Set([otherCfg.folder_name, other].filter(Boolean))) {
+        foreignDirs.push(f, ...allDirsFor(f));
+      }
+    }
+    return projectOutputDirs(n, cfg, outputDirNames, extraCfgDirs, foreignDirs);
   };
   // Heal legacy storage on view (one-time move to folder dirs; no-op after).
   for (const n of names) {
@@ -5169,7 +5254,10 @@ async function dashboardPayload() {
   const projects = rows.map((r) => {
     const cfg = cfgs.get(r.name);
     const seq = Array.isArray(cfg?.sequence) ? cfg.sequence : [];
-    const beats = seq.length;
+    // A board-approved project whose config carries no explicit sequence
+    // still has planned shots — count them from the linked board instead of
+    // showing a zero-scene card.
+    const beats = seq.length || directorBeatsForBoardId(cfg?.director_board_id) || 0;
     const c = covs.get(r.name) || newCoverage();
     const isAudio = (r.project_type ?? "VIDEO") === "AUDIO";
     const total = 1 + 2 * beats; // reference + keyframe + clip per beat
@@ -5196,6 +5284,10 @@ async function dashboardPayload() {
     return {
       name: r.name,
       project_id: pids.get(r.name) ?? null,
+      // Durable Director link from the saved config. Independent projects
+      // never carry it, so cards/chips can show the connection in BOTH views
+      // without name heuristics.
+      director_board_id: cfg?.director_board_id != null ? String(cfg.director_board_id) : null,
       folder_name: folderOf(r.name),
       // Project kind: VIDEO (normal video project) vs AUDIO (Create Song).
       project_type: r.project_type ?? "VIDEO",
@@ -6382,6 +6474,11 @@ const server = http.createServer(async (req, res) => {
           // Prompt is optional (blank = AI prompt only), so it must not
           // gate listing — otherwise master-less projects vanish.
           isSequence: Array.isArray(c.sequence),
+          // Durable Director link (written by every approve/migration). The
+          // sidebar uses it as a third signal when a board edit dropped its
+          // own scenarioName/project_id fields.
+          director_board_id: c && typeof c === "object" && c.director_board_id != null
+            ? String(c.director_board_id) : null,
           // node-pg returns BIGINT as string — coerce so the UI gets a real
           // epoch-ms number (a string renders as NaN-undefined-NaN).
           mtimeMs: Number(r.updated_at),
@@ -7506,12 +7603,45 @@ const server = http.createServer(async (req, res) => {
     };
     const writeDirectorBoard = (board) => {
       fs.mkdirSync(DIRECTOR, { recursive: true });
+      // The project link is STICKY: a planning batch or manual edit that
+      // round-trips an older board object must never unlink an approved
+      // project. The file on disk and the saved scenario config are the two
+      // witnesses (pure helper in lib/director_link.mjs).
+      const f = directorBoardFile(board.id);
+      let stored = null;
+      try { if (fs.existsSync(f)) stored = JSON.parse(fs.readFileSync(f, "utf8")); }
+      catch { /* corrupt old file — treat as no stored link */ }
+      healBoardLink(board, stored, linkedScenarioForBoard(board.id));
       board.updatedAt = new Date().toISOString();
-      fs.writeFileSync(directorBoardFile(board.id), JSON.stringify(board, null, 2));
+      fs.writeFileSync(f, JSON.stringify(board, null, 2));
       // Mirror into Postgres — Saved Storyboards are DB-backed for the UI
       // (fire-and-forget; the file write above already succeeded).
       pgUpsertDirectorBoard(board).catch((e) => console.warn("[pg] director board mirror failed:", e.message));
       return board;
+    };
+    // DB-first board read for read-only projections. Boards are mirrored into
+    // Postgres on every write, so a board that exists only there must still
+    // drive the Storyboard Planner routes when the JSON file is absent.
+    const loadDirectorBoard = async (id) => {
+      if (!isSafe(id)) throw new Error("bad board id");
+      if (pgUp) {
+        try {
+          const r = await pgPool.query(
+            "SELECT board, scenario_name, project_id FROM director_boards WHERE board_id = $1", [id]);
+          const raw = r.rows[0]?.board;
+          if (raw) {
+            const b = typeof raw === "string" ? JSON.parse(raw) : raw;
+            if (!b.scenarioName && r.rows[0].scenario_name) b.scenarioName = r.rows[0].scenario_name;
+            if (b.project_id == null && r.rows[0].project_id != null) b.project_id = r.rows[0].project_id;
+            return b;
+          }
+        } catch (e) { console.warn("[pg] director board read failed:", e.message); }
+      }
+      return readDirectorBoard(id);
+    };
+    const storyboardBoard = async (id) => {
+      const linked = linkedScenarioForBoard(id);
+      return clearOrphanBoardLink(healBoardLink(await loadDirectorBoard(id), null, linked), linked);
     };
     // The audio length a lyric timeline is measured against: the uploaded song
     // wins (that IS the audio), then the Story/Song workspace's own WAV upload
@@ -7791,28 +7921,33 @@ const server = http.createServer(async (req, res) => {
       }
       return s;
     };
-    const directorBoardMeta = (b) => ({
-      id: b.id,
-      title: b.input?.title ?? b.id,
-      status: b.status,
-      scenes: Array.isArray(b.scenes) ? b.scenes.length : 0,
-      sceneCount: b.sceneCount ?? 0,
-      // Timed shots planned so far (mirrors the shot_count scalar; computed
-      // here from the board JSON the list endpoint already reads).
-      shots: Array.isArray(b.scenes)
-        ? b.scenes.reduce((a, s) => a + Math.max(1, Array.isArray(s.shots) ? s.shots.length : 0), 0)
-        : 0,
-      scenarioName: b.scenarioName ?? null,
-      // Approved storyboard -> generated project link (integer projects id).
-      project_id: Number.isInteger(b.project_id) ? b.project_id : null,
-      updatedAt: b.updatedAt ?? null,
-      // Card fields for the Saved Storyboards grid.
-      createdAt: b.createdAt ?? null,
-      language: b.input?.language ?? null,
-      aspectRatio: b.input?.aspectRatio ?? null,
-      targetSeconds: b.input?.targetSeconds ?? null,
-      logline: b.blueprint?.logline ?? null,
-    });
+    const directorBoardMeta = (raw) => {
+      // Heal from the saved config's director_board_id so the Saved
+      // Storyboards grid and the project sidebar keep showing the link even
+      // if this board's own fields were dropped by an older edit.
+      const linked = linkedScenarioForBoard(raw?.id);
+      const b = clearOrphanBoardLink(healBoardLink({ ...raw }, null, linked), linked);
+      return {
+        id: b.id,
+        title: b.input?.title ?? b.id,
+        status: b.status,
+        scenes: Array.isArray(b.scenes) ? b.scenes.length : 0,
+        sceneCount: b.sceneCount ?? 0,
+        // Timed shots planned so far (mirrors the shot_count scalar; computed
+        // here from the board JSON the list endpoint already reads).
+        shots: directorBeatCount(b),
+        scenarioName: b.scenarioName ?? null,
+        // Approved storyboard -> generated project link (integer projects id).
+        project_id: Number.isInteger(b.project_id) ? b.project_id : null,
+        updatedAt: b.updatedAt ?? null,
+        // Card fields for the Saved Storyboards grid.
+        createdAt: b.createdAt ?? null,
+        language: b.input?.language ?? null,
+        aspectRatio: b.input?.aspectRatio ?? null,
+        targetSeconds: b.input?.targetSeconds ?? null,
+        logline: b.blueprint?.logline ?? null,
+      };
+    };
     const DIRECTOR_LANGS = ["Hindi", "English", "Hinglish"];
     const DIRECTOR_ASPECTS = ["16:9", "9:16", "1:1"];
     const DIRECTOR_AUDIO_EXTS = { ".mp3": "audio/mpeg", ".wav": "audio/wav", ".m4a": "audio/mp4" };
@@ -8005,11 +8140,16 @@ const server = http.createServer(async (req, res) => {
       const seen = new Map();
       if (pgUp) {
         try {
-          const r = await pgPool.query("SELECT board_id, board FROM director_boards");
+          const r = await pgPool.query("SELECT board_id, board, scenario_name, project_id FROM director_boards");
           for (const row of r.rows) {
             try {
               const b = typeof row.board === "string" ? JSON.parse(row.board) : row.board;
-              if (b && b.id) seen.set(String(b.id), directorBoardMeta(b));
+              if (!b || !b.id) continue;
+              // Link columns survive board-JSON rewrites — use them as the
+              // first witness before falling back to the saved config.
+              if (!b.scenarioName && row.scenario_name) b.scenarioName = row.scenario_name;
+              if (b.project_id == null && row.project_id != null) b.project_id = row.project_id;
+              seen.set(String(b.id), directorBoardMeta(b));
             } catch { /* skip corrupt rows */ }
           }
         } catch (e) { console.warn("[pg] director boards list failed:", e.message); }
@@ -8310,6 +8450,27 @@ const server = http.createServer(async (req, res) => {
       }
     }
     {
+      // Read-only Story Plan view. The board itself remains the source of
+      // truth; this route only projects the derived plan so the UI can show
+      // staged artefacts without re-running analysis.
+      if (p.match(/\/api\/director\/boards\/[^/]+\/plan$/) && req.method === "GET") {
+        const id = decodeURIComponent(p.slice("/api/director/boards/".length, -"/plan".length));
+        let board = null;
+        if (pgUp) {
+          try {
+            const r = await pgPool.query(
+              "SELECT board, scenario_name, project_id FROM director_boards WHERE board_id = $1", [id]);
+            const raw = r.rows[0]?.board;
+            if (raw) board = typeof raw === "string" ? JSON.parse(raw) : raw;
+          } catch (e) { console.warn("[pg] director plan read failed:", e.message); }
+        }
+        if (!board) board = readDirectorBoard(id);
+        const linked = linkedScenarioForBoard(id);
+        board = clearOrphanBoardLink(healBoardLink(board, null, linked), linked);
+        return json(res, 200, board.storyPlan ?? null);
+      }
+    }
+    {
       // Board-scoped routes: GET/PUT/DELETE /api/director/boards/:id (board id
       // never contains slashes — isSafe enforced on read).
       const mBoard = p.match(/^\/api\/director\/boards\/([^/]+)$/);
@@ -8319,14 +8480,21 @@ const server = http.createServer(async (req, res) => {
           // DB-first, file fallback (missing DB rows are backfilled).
           if (pgUp) {
             try {
-              const r = await pgPool.query("SELECT board FROM director_boards WHERE board_id = $1", [id]);
+              const r = await pgPool.query("SELECT board, scenario_name, project_id FROM director_boards WHERE board_id = $1", [id]);
               if (r.rows[0]?.board) {
                 const b = typeof r.rows[0].board === "string" ? JSON.parse(r.rows[0].board) : r.rows[0].board;
-                return json(res, 200, b);
+                // Scalar columns are authoritative for the link even when an
+                // older board JSON lost its fields; the config id is the
+                // durable witness for boards mirrored while PG was down.
+                if (!b.scenarioName && r.rows[0].scenario_name) b.scenarioName = r.rows[0].scenario_name;
+                if (b.project_id == null && r.rows[0].project_id != null) b.project_id = r.rows[0].project_id;
+                const linked = linkedScenarioForBoard(id);
+                return json(res, 200, clearOrphanBoardLink(healBoardLink(b, null, linked), linked));
               }
             } catch (e) { console.warn("[pg] director board read failed:", e.message); }
           }
-          return json(res, 200, readDirectorBoard(id));
+          const linked = linkedScenarioForBoard(id);
+          return json(res, 200, clearOrphanBoardLink(healBoardLink(readDirectorBoard(id), null, linked), linked));
         }
         if (req.method === "DELETE") {
           readDirectorBoard(id); // throws when missing
@@ -8785,6 +8953,51 @@ const server = http.createServer(async (req, res) => {
     // approves anything, or starts a run. They power the cinematic workspace
     // without giving it a second planning engine.
     // -----------------------------------------------------------------------
+    if (p.match(/^\/api\/director\/boards\/[^/]+\/storyboard$/) && req.method === "GET") {
+      const id = decodeURIComponent(p.split("/")[4] || "");
+      const board = await storyboardBoard(id);
+      const timeline = normalizeStoryboardTimeline({ board });
+      const audit = auditStoryboardCoverage({ board, timeline });
+      return json(res, 200, buildStoryboardView({ board, timeline, audit }));
+    }
+    if (p.match(/^\/api\/director\/boards\/[^/]+\/storyboard\/timeline$/) && req.method === "GET") {
+      const id = decodeURIComponent(p.split("/")[4] || "");
+      const board = await storyboardBoard(id);
+      const timeline = normalizeStoryboardTimeline({ board });
+      return json(res, 200, { board_id: id, timeline, readOnly: true });
+    }
+    if (p.match(/^\/api\/director\/boards\/[^/]+\/storyboard\/context$/) && req.method === "GET") {
+      const id = decodeURIComponent(p.split("/")[4] || "");
+      const board = await storyboardBoard(id);
+      const timeline = normalizeStoryboardTimeline({ board });
+      const q = new URL(req.url, "http://local").searchParams;
+      const ctx = storyboardBatchContext({
+        board, timeline,
+        from: Number(q.get("from")) || 0,
+        to: Number(q.get("to")) || 0,
+      });
+      return json(res, 200, { board_id: id, context: ctx, readOnly: true });
+    }
+    if (p.match(/^\/api\/director\/boards\/[^/]+\/storyboard\/coverage$/) && req.method === "GET") {
+      const id = decodeURIComponent(p.split("/")[4] || "");
+      const board = await storyboardBoard(id);
+      const timeline = normalizeStoryboardTimeline({ board });
+      return json(res, 200, { board_id: id, coverage: auditStoryboardCoverage({ board, timeline }), readOnly: true });
+    }
+    if (p.match(/^\/api\/director\/boards\/[^/]+\/storyboard\/validate$/) && req.method === "GET") {
+      const id = decodeURIComponent(p.split("/")[4] || "");
+      const board = await storyboardBoard(id);
+      const timeline = normalizeStoryboardTimeline({ board });
+      const audit = auditStoryboardCoverage({ board, timeline });
+      return json(res, 200, { board_id: id, validation: validateStoryboardForApproval({ board, timeline, audit }), readOnly: true });
+    }
+    if (p.match(/^\/api\/director\/boards\/[^/]+\/storyboard\/handoff$/) && req.method === "GET") {
+      const id = decodeURIComponent(p.split("/")[4] || "");
+      const board = await storyboardBoard(id);
+      const timeline = normalizeStoryboardTimeline({ board });
+      return json(res, 200, { board_id: id, handoff: buildDirectorHandoff({ board, timeline }), readOnly: true });
+    }
+    // Prompt preview (dry run) — read-only storyboard block ends here.
     // Canonical asset map used by the Characters & World panel.
     if (p.match(/^\/api\/director\/boards\/[^/]+\/assets$/) && req.method === "GET") {
       const id = decodeURIComponent(p.split("/")[4] || "");

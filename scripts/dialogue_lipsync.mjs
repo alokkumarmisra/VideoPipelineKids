@@ -155,7 +155,9 @@ async function genSilentClip({ b, n, wavDuration }) {
     : buildLtxGraph({
       prompt: motion,
       image: inputName,
-      duration: beatTargetDuration({ outDir, prefix, n, beat: b, fallback: target }),
+      // LTX duration is a PrimitiveInt; keep the whole dialogue inside the
+      // clip by rounding the real/estimated wav length up, not down.
+      duration: Math.max(1, Math.ceil(beatTargetDuration({ outDir, prefix, n, beat: b, fallback: target }))),
       ratio: vertical ? VERTICAL_LTX_RATIO : "16:9 (Widescreen)",
       megapixels: vertical ? VERTICAL_LTX_MEGAPIXELS : 0.5,
       negative: cfg.negative, // explicit override; undefined -> cartoon-aware auto default
