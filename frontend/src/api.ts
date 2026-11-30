@@ -1305,10 +1305,12 @@ export interface DirectorStoryboardCoverage {
   continuityWarnings?: string[];
   endingCovered?: boolean;
   note?: string;
-  /** Optional first/last scene windows; the UI falls back to board scenes. */
-  firstScene?: DirectorCoverageWindow | null;
-  lastScene?: DirectorCoverageWindow | null;
-  sceneWindows?: DirectorCoverageWindow[];
+  /** Exact clock bounds reported by the audit (seconds); null when absent.
+   * The UI only falls back to the board's own scene windows when these are
+   * missing — it never fills in a fabricated bound. */
+  firstStart?: number | null;
+  lastEnd?: number | null;
+  exactCoverage?: boolean;
 }
 export interface DirectorApprovalIssue {
   code: string;
@@ -1332,13 +1334,17 @@ export interface DirectorStoryboardValidationResponse {
   readOnly: true;
 }
 export interface DirectorStoryboardRepairResponse {
+  board_id: string;
   board: DirectorBoard;
-  repairs: { code?: string; message?: string }[] | string[];
+  /** Human-readable changes applied by the server's coverage repair. */
+  repairs: string[];
   /** True only when the repair succeeded AND the fresh validation can approve. */
   repaired: boolean;
   /** Remaining unresolved issue rows reported after the repair. */
   remaining: string[];
   validation: DirectorStoryboardValidation;
+  /** Fresh audit of the persisted board (optional, best effort). */
+  coverage?: DirectorStoryboardCoverage;
 }
 export const directorStoryboardCoverage = (id: string) =>
   get<DirectorStoryboardCoverageResponse>(

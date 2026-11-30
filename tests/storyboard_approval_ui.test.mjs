@@ -3,8 +3,8 @@
 //
 // The server implements the three routes in parallel; these tests pin the
 // CLIENT CONTRACT only (typed helpers, an honest pre-approval panel, a real
-// approve gate and an explicit repair flow). They read source text — no
-// network, no browser, no backend test duplication.
+// fail-closed approve gate, board-race guards and an explicit repair flow).
+// They read source text — no network, no browser, no backend duplication.
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
@@ -60,7 +60,7 @@ describe("typed client helpers for the storyboard approval API", () => {
     }
   });
 
-  it("declares minimal pragmatic response types (no `any` escape hatch)", () => {
+  it("declares response types that match the real server payload (no `any`)", () => {
     const types = block(apiSrc, "// Pre-approval storyboard coverage / validation", "export const directorStoryboardCoverage =");
     for (const name of [
       "DirectorStoryboardCoverage", "DirectorApprovalIssue", "DirectorStoryboardValidation",
@@ -72,6 +72,16 @@ describe("typed client helpers for the storyboard approval API", () => {
     assert.ok(types.includes("canApprove: boolean"), "validation must expose the approve gate");
     assert.ok(types.includes("errors: DirectorApprovalIssue[]"), "validation errors must be typed code/message rows");
     assert.ok(types.includes("board: DirectorBoard"), "repair must return the persisted board");
+    // The planner reports exact clock bounds — NOT per-scene window arrays.
+    assert.ok(types.includes("firstStart?: number | null"), "coverage must type the server's firstStart");
+    assert.ok(types.includes("lastEnd?: number | null"), "coverage must type the server's lastEnd");
+    assert.ok(types.includes("exactCoverage?: boolean"), "coverage must type exactCoverage");
+    assert.ok(!/firstScene|lastScene|sceneWindows/.test(types),
+      "the removed firstScene/lastScene/sceneWindows fields must not be declared");
+    // The repair route returns board_id + string repairs + the fresh audit.
+    assert.ok(types.includes("board_id: string"), "repair must type the board id it echoes");
+    assert.ok(types.includes("repairs: string[]"), "repairs are human-readable strings from the planner");
+    assert.ok(types.includes("coverage?: DirectorStoryboardCoverage"), "repair may return a fresh audit");
     assert.ok(!/\bany\b/.test(types), "the new types must not use `any`");
   });
 });
@@ -87,10 +97,20 @@ describe("audio coverage / approval check panel", () => {
     assert.ok(panel.includes("durationCoveragePercent"), "duration coverage % must come from the server report");
     assert.ok(panel.includes("totalAudioDuration") && panel.includes("plannedDuration"));
     assert.ok(panel.includes("approvalBounds.first") && panel.includes("approvalBounds.last"),
-      "first/last scene times must be rendered from real scene windows");
-    assert.ok(pageSrc.includes("const coverageBounds ="), "the bounds helper must read scene windows honestly");
+      "first/last scene times must be rendered from real coverage bounds");
+    assert.ok(panel.includes("Checking coverage and validation…"), "pending checks must be visible");
+    assert.ok(panel.includes("Validation not available — nothing is approved automatically."),
+      "an absent validation must never look green");
     assert.ok(panel.includes("approvalGapSeconds") && panel.includes("approvalOverlaps.length"));
     assert.ok(panel.includes("pre-approval · read-only checks"));
+  });
+
+  it("reads firstStart/lastEnd and falls back only to real board scene windows", () => {
+    const bounds = between(pageSrc, "const coverageBounds =", "const coverageGapSeconds =");
+    assert.ok(bounds.includes("coverage?.firstStart"), "bounds must use the server's firstStart");
+    assert.ok(bounds.includes("coverage?.lastEnd"), "bounds must use the server's lastEnd");
+    assert.ok(bounds.includes("scenes.map(sceneWindowOf)"), "missing bounds fall back to board scenes");
+    assert.ok(!/firstScene|lastScene|sceneWindows/.test(bounds), "removed fields must not be read");
   });
 
   it("shows each validation error with its code and message, and makes no safety claim", () => {
@@ -118,18 +138,24 @@ describe("audio coverage / approval check panel", () => {
   });
 });
 
-describe("approve gate and explicit repair flow", () => {
-  it("derives the gate from canApprove === false OR any error", () => {
-    assert.ok(pageSrc.includes("canApprove === false"), "canApprove=false must block approval");
+describe("fail-closed approve gate and explicit repair flow", () => {
+  it("blocks approval unless a fresh successful validation permits it", () => {
+    const gate = between(pageSrc, "const checkForBoard =", "// Explicit coverage repair");
+    assert.ok(gate.includes("canApprove !== true"), "canApprove=false (or any non-true value) must block approval");
     assert.ok(pageSrc.includes("approvalErrors.length > 0"), "any validation error must block approval");
-    assert.match(pageSrc, /const approveBlocked = Boolean\(checkForBoard\?\.validation &&[\s\S]*?canApprove === false \|\| approvalErrors\.length > 0\)/);
+    assert.match(gate, /const approveBlocked = !board \|\| !checkForBoard \|\| checkForBoard\.checking \|\|[\s\S]*?checkForBoard\.validation == null \|\| checkForBoard\.repairing \|\| checkForBoard\.repairFailed === true \|\|[\s\S]*?canApprove !== true \|\| approvalErrors\.length > 0;/);
   });
 
-  it("disables both Approve buttons and guards doApprove itself", () => {
+  it("disables both Approve buttons, both migration buttons, and guards doApprove itself", () => {
     const approveButton = block(pageSrc, '<button className="btn-green" onClick={() => void doApprove()}', "</button>");
     assert.ok(approveButton.includes("disabled={busy != null || approveBlocked}"));
     const shortButton = buttonContaining(pageSrc, "Approve short plan");
     assert.ok(shortButton.includes("disabled={approveBlocked}"));
+    for (const text of ["Migrate partial (", "Migrate remaining ("]) {
+      const migrate = buttonContaining(pageSrc, text);
+      assert.ok(migrate.includes("disabled={busy != null || approveBlocked}"),
+        `${text} must use the same approve gate`);
+    }
     const doApprove = between(pageSrc, "const doApprove = async () => {", "const doMigratePartial = async () => {");
     const guardAt = doApprove.indexOf("if (approveBlocked)");
     const callAt = doApprove.indexOf("directorApprove(board.id)");
@@ -139,7 +165,21 @@ describe("approve gate and explicit repair flow", () => {
     assert.ok(migration.includes("if (approveBlocked)"));
   });
 
-  it("refreshes coverage + validate on board load and after scene generation", () => {
+  it("re-audits on a compact timing signature, not on every unrelated keystroke", () => {
+    const signature = between(pageSrc, "const boardAuditSignature =", "// --- Line-by-line live typing");
+    for (const field of [
+      "song_start_time", "song_end_time", "duration_seconds", "line_from", "line_to",
+      "lyric_line_id", "segment_id", "timing_source", "scenes.length", "b.id",
+    ]) {
+      assert.ok(signature.includes(field), `audit signature must include ${field}`);
+    }
+    assert.ok(!signature.includes("image_prompt") && !signature.includes("video_prompt") && !signature.includes("title"),
+      "unrelated prompt/title keystrokes must not trigger a re-audit");
+    const effect = between(pageSrc, "const auditSignature = boardAuditSignature(board);", "const openBoard = async");
+    assert.ok(effect.includes("useEffect(() => {"), "a single effect must own re-audits");
+    assert.ok(effect.includes("void refreshApprovalCheck(board.id)"), "the effect must re-run both audits");
+    assert.ok(effect.includes("[auditSignature, refreshApprovalCheck]"), "the effect must be keyed on the signature");
+
     const refresh = between(pageSrc, "const refreshApprovalCheck = useCallback", "const openBoard = async");
     assert.ok(refresh.includes("directorStoryboardCoverage(id)") && refresh.includes("directorStoryboardValidate(id)"),
       "the refresh helper must re-run both read-only audits");
@@ -147,21 +187,71 @@ describe("approve gate and explicit repair flow", () => {
     const open = between(pageSrc, "const openBoard = async", "const refreshTimelineFromServer = useCallback");
     assert.ok(open.includes("void refreshApprovalCheck(id)"), "board load must run the checks");
     const scenes = between(pageSrc, "const doScenes = async () => {", "const doRegenScene = async");
-    assert.ok(scenes.includes("void refreshApprovalCheck(board.id)"), "scene generation must re-audit the new board");
+    assert.ok(scenes.includes("void refreshApprovalCheck(id)"), "scene generation must re-audit the new board");
   });
 
-  it("Auto-fix coverage repairs, reloads the board, re-audits and reports remaining errors", () => {
+  it("guards async board writes against a cross-board switch", () => {
+    assert.ok(pageSrc.includes("const currentBoardIdRef = useRef<string | null>(null)"),
+      "the open board id must be tracked in a ref");
+    const setter = between(pageSrc, "const setCurrentBoard = useCallback", "const [addNewOpen");
+    assert.ok(setter.includes("currentBoardIdRef.current !== expectedId"), "stale writes must be dropped by id");
+    assert.ok(setter.includes("currentBoardIdRef.current = next?.id ?? null"));
+    assert.ok(setter.includes("setBoard(next)"), "all board writes must go through the guarded setter");
+    assert.equal((pageSrc.match(/\bsetBoard\(/g) || []).length, 1,
+      "no async path may call setBoard directly");
+
+    const refresh = between(pageSrc, "const refreshApprovalCheck = useCallback", "const openBoard = async");
+    assert.ok(refresh.includes("if (currentBoardIdRef.current !== id) return;"),
+      "a stale check must not overwrite the newly opened board");
+    assert.ok(refresh.includes("if (seq !== approvalSeqRef.current) return;"),
+      "the existing in-flight sequence guard must stay");
+
+    const open = between(pageSrc, "const openBoard = async", "const refreshTimelineFromServer = useCallback");
+    assert.ok(open.includes("if (busy) return;"), "board cards must not switch boards mid-run");
+    assert.ok(open.includes("currentBoardIdRef.current = id;"), "opening a board claims it synchronously");
+    assert.ok(open.includes("setCurrentBoard(b, id)"), "the loaded board must be applied only if still current");
+    const card = between(pageSrc, "key={b.id}", "onClick={() => void openBoard(b.id)}");
+    assert.ok(card.includes("aria-disabled={busy != null}"), "board cards must reflect the busy state");
+
+    const scenes = between(pageSrc, "const doScenes = async () => {", "const doRegenScene = async");
+    assert.ok(scenes.includes("const id = board.id"), "planning must capture the board id");
+    assert.ok(scenes.includes("setCurrentBoard(b, id)"), "late batches must not clobber another board");
+    const regen = between(pageSrc, "const doRegenScene = async", "// Show the prompt the AI would use");
+    assert.ok(regen.includes("setCurrentBoard(b, id)"), "regen must be guarded too");
     const repairFn = between(pageSrc, "const doStoryboardRepair = async () => {", "const doApprove = async () => {");
+    assert.ok(repairFn.includes("if (!setCurrentBoard(result.board, id)) return;"),
+      "a repair that finishes after a board switch must be discarded");
+    const migration = between(pageSrc, "const doMigratePartial = async () => {", "const doDeleteBoard = async () => {");
+    assert.ok(migration.includes("setCurrentBoard(fresh, board.id)"), "migration reloads must be guarded");
+    const deletion = between(pageSrc, "const doDeleteBoard = async () => {", "// Delete one saved storyboard");
+    assert.ok(deletion.includes("setCurrentBoard(null, board.id)"), "delete must clear the current id");
+    const duplicate = between(pageSrc, "const doDuplicateBoard = async () => {", "// Duplicate one saved storyboard");
+    assert.ok(duplicate.includes("setCurrentBoard(nb)"), "a duplicate becomes the new current board");
+  });
+
+  it("offers an explicit Re-check after a failed/unavailable audit", () => {
+    const panel = block(pageSrc, '<section className="beat-meta-box dir-approval-check"', "</section>");
+    assert.ok(panel.includes("checkForBoard?.note || !approvalValidation || approvalErrors.length > 0"),
+      "the Re-check control must appear for the note/error state");
+    const recheck = buttonContaining(pageSrc, "Re-check");
+    assert.ok(recheck.includes("disabled={busy != null || checkForBoard?.repairing === true || checkForBoard?.checking === true || !board}"),
+      "Re-check must be enabled only when not busy/repairing/checking with a board selected");
+    assert.ok(recheck.includes("refreshApprovalCheck(board.id)"), "Re-check must call the real audit helper");
+  });
+
+  it("repairs explicitly, reloads the board, re-audits and reports remaining errors", () => {
+    const repairFn = between(pageSrc, "const doStoryboardRepair = async () => {", "const doApprove = async () => {");
+    assert.ok(repairFn.includes("if (!board || busy || checkForBoard?.repairing) return;"),
+      "repair must not run twice or while busy");
     assert.ok(repairFn.includes("directorStoryboardRepair(id)"));
-    assert.ok(repairFn.includes("setBoard(result.board)"), "the persisted repaired board must be reloaded");
     assert.ok(repairFn.includes("await refreshApprovalCheck(id, true)"), "coverage + validate must re-run after repair");
     assert.ok(repairFn.includes("approvalRepairReport(result)"), "repair count + remaining count must be reported inline");
 
-    const report = between(pageSrc, "const approvalRepairReport =", "// --- Line-by-line live typing");
+    const report = between(pageSrc, "const approvalRepairReport =", "const boardAuditSignature =");
     assert.ok(/repair\$\{word\(entries\)\}/.test(report), "report must state repairs applied");
     assert.ok(report.includes("remaining"), "report must state what still blocks approval");
     assert.ok(pageSrc.includes("approve stays blocked until the errors are resolved"), "a failed repair must never auto-approve");
-    assert.ok(pageSrc.includes("repairFailed: true") && pageSrc.includes("checkForBoard?.repairFailed === true"),
+    assert.ok(pageSrc.includes("repairFailed: true") && pageSrc.includes("checkForBoard.repairFailed === true"),
       "a failed repair must lock Approve until a fresh audit succeeds");
 
     const panel = block(pageSrc, '<section className="beat-meta-box dir-approval-check"', "</section>");

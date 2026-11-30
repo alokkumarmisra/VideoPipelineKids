@@ -352,3 +352,173 @@ describe("automatic coverage repair — approved windows and overlaps", () => {
     assert.equal(result.board.scenes.at(-1).song_end_time, n);
   });
 });
+
+describe("audited storyboard repair fixes", () => {
+  function repeatedMaster() {
+    return {
+      duration_seconds: 8, approved, source: "test-fixture",
+      segments: [
+        { segment_id: "intro", type: "instrumental", start_seconds: 0, end_seconds: 2, lyric_line_id: null, lyric_text: "", words: [], timing_source: "instrumental", action: "the camera drifts", location: "courtyard", notes: [] },
+        { segment_id: "l1-a", type: "singing", start_seconds: 2, end_seconds: 4, lyric_line_id: 1, lyric_text: "हाथ हिलाओ", occurrence: 1, words: [], timing_source: "whisperx", character_id: "dog", speaker: "dog", action: "the dog wags its tail", location: "courtyard", notes: [] },
+        { segment_id: "break", type: "instrumental", start_seconds: 4, end_seconds: 6, lyric_line_id: null, lyric_text: "", words: [], timing_source: "instrumental", action: "the camera rests", location: "courtyard", notes: [] },
+        { segment_id: "l1-b", type: "singing", start_seconds: 6, end_seconds: 8, lyric_line_id: 1, lyric_text: "हाथ हिलाओ", occurrence: 2, repeat_group: "chorus", words: [], timing_source: "whisperx", character_id: "dog", speaker: "dog", action: "the dog wags its tail again", location: "courtyard", notes: [] },
+      ],
+    };
+  }
+  const emptyTracks = () => Object.fromEntries(Object.keys(normalizeTracks()).map((t) => [t, []]));
+
+  test("1) repeated lyric occurrences: both windows survive repair without a false timing change", () => {
+    const b = board({ m: repeatedMaster(), scenes: [
+      scene(1, 0, 2, { title: "Intro", action: "the camera drifts" }),
+      scene(2, 2, 4, { lyric: 1, title: "Wag 1", action: "the dog wags its tail" }),
+      scene(3, 4, 6, { title: "Break", action: "the camera rests" }),
+      scene(4, 6, 8, { lyric: 1, title: "Wag 2", action: "the dog wags its tail again" }),
+    ] });
+    const audit = auditStoryboardCoverage({ board: b });
+    assert.equal(audit.complete, true);
+    assert.equal(codes(validateStoryboardForApproval({ board: b, audit })).includes("APPROVED_TIMING_CHANGED"), false);
+    const result = repairStoryboardCoverage({ board: b });
+    assert.equal(result.repaired, true, JSON.stringify(result.remaining));
+    assert.deepEqual(result.board.scenes.map((s) => [s.song_start_time, s.song_end_time]), [
+      [0, 2], [2, 4], [4, 6], [6, 8],
+    ]);
+    assert.deepEqual(result.board.scenes.filter((s) => s.lyric_line_id === 1)
+      .map((s) => [s.song_start_time, s.song_end_time]), [[2, 4], [6, 8]]);
+    assert.equal(validateStoryboardForApproval({ board: result.board }).canApprove, true);
+  });
+
+  test("2) validator rejects a non-positive / out-of-scene shot", () => {
+    const b = board();
+    b.scenes[0].shots = [{ ...b.scenes[0].shots[0], duration_seconds: 0, start_time: -1, end_time: 4 }];
+    const gate = validateStoryboardForApproval({ board: b });
+    assert.ok(codes(gate).includes("SHOT_TIMING_INVALID"));
+    assert.equal(gate.checks.timingsValid, false);
+  });
+
+  test("2) retile in integer milliseconds: no negative last shot, no shot past the scene end", () => {
+    const b = board({ scenes: [scene(1, 0, 3), scene(2, 3, 6, { lyric: 1 }), scene(3, 6, 9, { lyric: 2 })] });
+    const base = b.scenes[0].shots[0];
+    b.scenes[0].shots = [
+      { ...base, shot_id: "1-A", start_time: 0, end_time: 1, duration_seconds: 0.3335 },
+      { ...base, shot_id: "1-B", start_time: 1, end_time: 2, duration_seconds: 0.3332 },
+      { ...base, shot_id: "1-C", start_time: 2, end_time: 3, duration_seconds: 0.3332 },
+      { ...base, shot_id: "1-D", start_time: 3, end_time: 3.0001, duration_seconds: 0.0001 },
+    ];
+    const result = repairStoryboardCoverage({ board: b });
+    assert.equal(result.repaired, true, JSON.stringify(result.remaining));
+    const shots = result.board.scenes[0].shots;
+    assert.ok(shots.every((sh) => sh.duration_seconds > 0), JSON.stringify(shots.map((s) => s.duration_seconds)));
+    assert.ok(shots.every((sh) => sh.end_seconds <= 3.0001));
+    assert.equal(shots.at(-1).end_seconds, 3);
+    assert.equal(validateStoryboardForApproval({ board: result.board }).canApprove, true);
+  });
+
+  test("3) an explicit timeline duration wins over a different board-master clock", () => {
+    const m = master({ duration: 10 });
+    m.segments = [{ segment_id: "only-inst", type: "instrumental", start_seconds: 0, end_seconds: 10, lyric_line_id: null, lyric_text: "", words: [], timing_source: "instrumental", action: "the camera watches the courtyard", location: "courtyard", notes: [] }];
+    const b = board({ m, scenes: [scene(1, 0, 10)] });
+    const timeline = {
+      tracks: emptyTracks(), durationSec: 12, available: true, approved: true, source: "caller-clock",
+    };
+    const result = repairStoryboardCoverage({ board: b, timeline });
+    assert.equal(result.repaired, true, JSON.stringify(result.remaining));
+    assert.equal(result.board.scenes.at(-1).song_end_time, 12);
+    const gate = validateStoryboardForApproval({ board: result.board, timeline });
+    assert.equal(gate.canApprove, true);
+    assert.deepEqual(gate.errors, []);
+  });
+
+  test("4) an exact approved lyric shot is never retimed; an untileable shot set is reported honestly", () => {
+    const b = board({ scenes: [
+      scene(1, 0, 3),
+      (() => {
+        const s = scene(2, 3, 6, { lyric: 1, title: "Approved shot" });
+        const relative = (id, duration) => {
+          const sh = { ...s.shots[0], shot_id: id, start_time: 0, end_time: 3, duration_seconds: duration };
+          delete sh.song_start_time;
+          delete sh.song_end_time;
+          return sh;
+        };
+        return { ...s, shots: [relative("2-A", 1.5), relative("2-B", 1.5)] };
+      })(),
+      scene(3, 6, 9, { lyric: 2 }),
+      scene(4, 9, 12),
+    ] });
+    const result = repairStoryboardCoverage({ board: b });
+    // The two sibling shots overlap, so repair reports the mismatch honestly;
+    // it never slides the approved lyric shot to manufacture a tiling.
+    assert.ok(result.remaining.some((r) => /SHOT_TIMING_UNRESOLVED/.test(r)), JSON.stringify(result.remaining));
+    assert.equal(result.repaired, false);
+    assert.deepEqual(result.board.scenes[1].shots.map((sh) => [sh.start_time, sh.end_time]), [
+      [0, 3], [0, 3],
+    ], "approved shot windows were left untouched");
+    assert.ok(!codes(validateStoryboardForApproval({ board: result.board })).includes("APPROVED_TIMING_CHANGED"));
+  });
+
+  test("5) repeated-lyric anchoring stays linear on a long board", () => {
+    const n = 250;
+    const m = master({ duration: n * 2 });
+    m.segments = Array.from({ length: n }, (_, i) => [
+      { segment_id: `inst-${i}`, type: "instrumental", start_seconds: i * 2, end_seconds: i * 2 + 1, lyric_line_id: null, lyric_text: "", words: [], timing_source: "instrumental", notes: [] },
+      { segment_id: `ly-${i}`, type: "singing", start_seconds: i * 2 + 1, end_seconds: i * 2 + 2, lyric_line_id: i + 1, lyric_text: `line ${i + 1}`, occurrence: 1, words: [], timing_source: "whisperx", notes: [] },
+    ]).flat();
+    const scenes = Array.from({ length: n * 2 }, (_, i) => i % 2 === 0
+      ? scene(i + 1, i, i + 1, { title: `Visual ${i + 1}` })
+      : scene(i + 1, i, i + 1, { lyric: (i + 1) / 2, title: `Lyric ${i + 1}` }));
+    const b = board({ m, scenes });
+    const started = Date.now();
+    const result = repairStoryboardCoverage({ board: b });
+    assert.ok(Date.now() - started < 3000, "lyric anchoring must not rescan every scene for every lyric");
+    assert.equal(result.repaired, true, JSON.stringify(result.remaining.slice(0, 3)));
+    assert.equal(result.board.scenes.length, n * 2, "every occurrence already has its own scene");
+  });
+
+  test("6) priority subtraction keeps narrative metadata on BOTH sides of a lyric", () => {
+    const m = master({ duration: 8 });
+    m.segments = [
+      { segment_id: "n1", type: "narrative", start_seconds: 3, end_seconds: 8, lyric_line_id: null, lyric_text: "", words: [], timing_source: "approved-master-timeline", action: "the dog walks across the courtyard", location: "courtyard", notes: [] },
+      { segment_id: "l1", type: "singing", start_seconds: 4, end_seconds: 6, lyric_line_id: 1, lyric_text: "हाथ हिलाओ", words: [], timing_source: "whisperx", action: "the dog wags its tail", location: "courtyard", notes: [] },
+    ];
+    const result = repairStoryboardCoverage({ board: board({ m, scenes: [] }) });
+    assert.equal(result.repaired, true, JSON.stringify(result.remaining));
+    assert.deepEqual(result.board.scenes.map((s) => [s.song_start_time, s.song_end_time]), [
+      [0, 3], [3, 4], [4, 6], [6, 8],
+    ]);
+    assert.equal(result.board.scenes[0].audio_type, "unknown");
+    assert.equal(result.board.scenes[1].audio_type, "NARRATIVE");
+    assert.equal(result.board.scenes[1].narrative_event_id, "narrative-n1");
+    assert.equal(result.board.scenes[2].audio_type, "LYRIC");
+    assert.equal(result.board.scenes[2].lyric_line_id, 1);
+    assert.equal(result.board.scenes[3].audio_type, "NARRATIVE");
+    assert.equal(result.board.scenes[3].narrative_event_id, "narrative-n1", "the 6–8s remainder keeps its own metadata");
+  });
+
+  test("7) new beats get non-blank prompts; existing scene prompts are preserved", () => {
+    const b = board({ scenes: [
+      scene(1, 0, 3), scene(2, 3, 6, { lyric: 1 }), scene(3, 6, 9, { lyric: 2 }),
+    ] });
+    b.scenes[0].image_prompt = "kept image prompt";
+    b.scenes[0].video_prompt = "kept video prompt";
+    b.scenes[0].shots[0].image_prompt = "kept shot prompt";
+    const result = repairStoryboardCoverage({ board: b });
+    assert.equal(result.repaired, true, JSON.stringify(result.remaining));
+    assert.equal(result.board.scenes[0].image_prompt, "kept image prompt");
+    assert.equal(result.board.scenes[0].video_prompt, "kept video prompt");
+    assert.equal(result.board.scenes[0].shots[0].image_prompt, "kept shot prompt");
+    for (const s of result.board.scenes.slice(3)) {
+      assert.ok(strNonEmpty(s.image_prompt), "new scene needs an image prompt");
+      assert.ok(strNonEmpty(s.video_prompt), "new scene needs a video prompt");
+      assert.equal(s.shots[0].action, s.action, "shot action follows the scene");
+      assert.ok(strNonEmpty(s.shots[0].image_prompt));
+      assert.ok(strNonEmpty(s.shots[0].video_prompt));
+    }
+    const outro = result.board.scenes.at(-1);
+    assert.equal(outro.audio_type, "INSTRUMENTAL");
+    assert.match(outro.image_prompt, /quiet visual storytelling|trots into the sunset/i);
+    assert.doesNotMatch(outro.video_prompt, /हाथ हिलाओ/, "instrumental beats never acquire lyrics");
+  });
+});
+
+function strNonEmpty(v) {
+  return typeof v === "string" && v.trim().length > 0;
+}

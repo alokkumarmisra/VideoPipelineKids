@@ -604,14 +604,15 @@ const sceneWindowOf = (s: DirectorScene): { start: number; end: number } | null 
   return Number.isFinite(a) && Number.isFinite(b) && b > a ? { start: a, end: b } : null;
 };
 const coverageBounds = (coverage: DirectorStoryboardCoverage | null, scenes: DirectorScene[]) => {
-  const firstFromServer = Number(coverage?.firstScene?.start);
-  const lastFromServer = Number(coverage?.lastScene?.end);
-  const serverWindows = Array.isArray(coverage?.sceneWindows) ? coverage.sceneWindows : [];
+  // The server reports firstStart/lastEnd (no per-scene window list). Only the
+  // board's REAL scene windows are used as a fallback when a bound is absent.
+  const firstFromServer = coverage?.firstStart;
+  const lastFromServer = coverage?.lastEnd;
   const windows = scenes.map(sceneWindowOf).filter((w): w is { start: number; end: number } => w != null);
-  const starts = [...windows.map((w) => w.start), ...serverWindows.map((w) => Number(w.start)).filter((n) => Number.isFinite(n))];
-  const ends = [...windows.map((w) => w.end), ...serverWindows.map((w) => Number(w.end)).filter((n) => Number.isFinite(n))];
-  if (Number.isFinite(firstFromServer)) starts.push(firstFromServer);
-  if (Number.isFinite(lastFromServer)) ends.push(lastFromServer);
+  const starts = windows.map((w) => w.start);
+  const ends = windows.map((w) => w.end);
+  if (typeof firstFromServer === "number" && Number.isFinite(firstFromServer)) starts.push(firstFromServer);
+  if (typeof lastFromServer === "number" && Number.isFinite(lastFromServer)) ends.push(lastFromServer);
   return {
     first: starts.length ? Math.min(...starts) : null,
     last: ends.length ? Math.max(...ends) : null,
@@ -641,6 +642,53 @@ const approvalRepairReport = (r: DirectorStoryboardRepairResponse): string => {
     ? `Auto-fix applied ${entries} repair${word(entries)}`
     : `Auto-fix made ${entries} repair${word(entries)} but approval is still blocked`;
   return `${head} · ${left} blocking error${word(left)} remaining. Review the scenes before approving.`;
+};
+
+// A compact fingerprint of ONLY the fields the server audit depends on. Manual
+// edits to titles/prompts/etc. must not re-audit on every keystroke, but any
+// timing/audio mapping change (including a newly landed batch or a repair)
+// must invalidate the stored green/red state.
+type AuditSceneLike = DirectorScene & {
+  start_seconds?: number; end_seconds?: number;
+  segment_id?: string | null;
+  segment_ids?: (string | number)[];
+  audio_timeline_segment_ids?: (string | number)[];
+  timing_source?: string | null;
+};
+const boardAuditSignature = (b: DirectorBoard | null): string => {
+  if (!b) return "";
+  const scenes = (b.scenes ?? []).map((s) => {
+    const x = s as AuditSceneLike;
+    return [
+      s.scene_number,
+      s.song_start_time ?? x.start_seconds ?? null,
+      s.song_end_time ?? x.end_seconds ?? null,
+      s.duration_seconds ?? null,
+      x.timing_source ?? null,
+      s.line_from ?? null,
+      s.line_to ?? null,
+      s.lyric_line_id ?? null,
+      x.segment_id ?? null,
+      x.segment_ids ?? x.audio_timeline_segment_ids ?? null,
+      (s.shots ?? []).map((raw) => {
+        const sh = raw as DirectorShot & { song_start_time?: number | null; song_end_time?: number | null };
+        return [
+          sh.shot_id, sh.song_start_time ?? null, sh.song_end_time ?? null,
+          sh.duration_seconds, sh.lyric_line_id ?? null,
+        ];
+      }),
+    ];
+  });
+  const tl = b.lyric_timeline as unknown as {
+    master?: { approved?: boolean; timeline_id?: string | null; approved_at?: string | null; segments?: unknown[] } | null;
+    version?: number | string | null;
+  } | null | undefined;
+  // JSON.stringify keeps this compact and stable — key order is fixed here.
+  return JSON.stringify([
+    b.id, scenes.length, scenes,
+    tl?.master?.approved === true, tl?.master?.timeline_id ?? null,
+    tl?.master?.approved_at ?? null, tl?.version ?? null,
+  ]);
 };
 
 // --- Line-by-line live typing for newly planned storyboard scenes ---
@@ -885,6 +933,16 @@ export default function DirectorPage({ onOpenProject, onProjectsChanged, onPlann
   // the server re-audits the live board on every request.
   const [storyboardCheck, setStoryboardCheck] = useState<StoryboardCheck | null>(null);
   const approvalSeqRef = useRef(0);
+  // The board currently on screen. Every async board write/check captures an
+  // id and is dropped when the user has since opened a different board — a
+  // late planning batch must never clobber the newly selected board.
+  const currentBoardIdRef = useRef<string | null>(null);
+  const setCurrentBoard = useCallback((next: DirectorBoard | null, expectedId?: string | null) => {
+    if (expectedId !== undefined && currentBoardIdRef.current !== expectedId) return false;
+    currentBoardIdRef.current = next?.id ?? null;
+    setBoard(next);
+    return true;
+  }, []);
   const [addNewOpen, setAddNewOpen] = useState(false);
   const [addNewProjects, setAddNewProjects] = useState<{ name: string; label: string; boardId: string }[]>([]);
   const [addNewSourceBoard, setAddNewSourceBoard] = useState<DirectorBoard | null>(null);
@@ -1314,6 +1372,9 @@ export default function DirectorPage({ onOpenProject, onProjectsChanged, onPlann
   // green "ready" state. A stale response (board switched mid-flight) is
   // dropped by the sequence guard.
   const refreshApprovalCheck = useCallback(async (id: string, preserveReport = false) => {
+    // Never write an audit for a board that is no longer on screen. The seq
+    // guard below still drops in-flight results when a newer check starts.
+    if (currentBoardIdRef.current !== id) return;
     const seq = ++approvalSeqRef.current;
     setStoryboardCheck((cur) => ({
       ...emptyStoryboardCheck(id),
@@ -1342,7 +1403,21 @@ export default function DirectorPage({ onOpenProject, onProjectsChanged, onPlann
     });
   }, []);
 
+  // Manual board edits land through ~28 different setBoard success paths. A
+  // single signature effect re-audits ANY timing/audio mapping change without
+  // duplicating that call in every handler (and without re-auditing unrelated
+  // keystrokes). The refresh only sets storyboardCheck, so this cannot loop.
+  const auditSignature = boardAuditSignature(board);
+  useEffect(() => {
+    if (!board || !auditSignature) return;
+    void refreshApprovalCheck(board.id);
+    // board.id is already part of the signature; refresh is stable.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [auditSignature, refreshApprovalCheck]);
+
   const openBoard = async (id: string) => {
+    if (busy) return; // never switch boards mid-plan/mid-approve
+    currentBoardIdRef.current = id;
     onSelectedBoardChange?.(id);
     setActiveDirectorTab("scenes");
     setError("");
@@ -1359,7 +1434,7 @@ export default function DirectorPage({ onOpenProject, onProjectsChanged, onPlann
     setAssetProduction(null); setAssetBusy(false);
     try {
       const b = await directorBoard(id);
-      setBoard(b);
+      if (!setCurrentBoard(b, id)) return; // another board was opened meanwhile
       void refreshApprovalCheck(id);
       void loadAssetProduction(id);
       // Surface a server-side batch note (e.g. salvaged partial batch).
@@ -1459,7 +1534,7 @@ export default function DirectorPage({ onOpenProject, onProjectsChanged, onPlann
       const started = await startWhisperXAnalysis(board.id, lang && lang !== "auto" ? { language: lang } : {});
       // 3. Wait for transcription + alignment + master-timeline derivation
       await waitForWhisperXJob(board.id, started.jobId, setAudioProgressPct);
-      try { setBoard(await directorBoard(board.id)); } catch { /* keep current board */ }
+      try { const fresh = await directorBoard(board.id); setCurrentBoard(fresh, board.id); } catch { /* keep current board */ }
       // 4. Read the REAL derived 19-track timeline into the panel
       const hasMaster = await refreshTimelineFromServer();
       if (!hasMaster) throw new Error("analysis finished but no master timeline was derived — check the server log");
@@ -1530,7 +1605,7 @@ export default function DirectorPage({ onOpenProject, onProjectsChanged, onPlann
       setMasterTimeline(mt);
       setDirectorBusy("planning");
       setDirectorConsumption("planning");
-      try { setBoard(await directorBoard(board.id)); } catch { /* keep current board */ }
+      try { const fresh = await directorBoard(board.id); setCurrentBoard(fresh, board.id); } catch { /* keep current board */ }
       try { await refreshTimelineFromServer(); } catch { /* counts already set */ }
       setDirectorBusy("consumed");
       setDirectorConsumption("consumed");
@@ -1570,7 +1645,7 @@ export default function DirectorPage({ onOpenProject, onProjectsChanged, onPlann
       const liveId = `dir-live-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
       analyzeLiveIdRef.current = liveId;
       const b = await directorAnalyze(input, promptOverride?.trim() ? promptOverride : undefined, liveId);
-      setBoard(b);
+      setCurrentBoard(b); // fresh board — claim it before the audit runs
       void refreshApprovalCheck(b.id);
       setActiveDirectorTab("scenes");
       setSelectedScene(0);
@@ -1807,6 +1882,7 @@ export default function DirectorPage({ onOpenProject, onProjectsChanged, onPlann
   // next scene, never restarts (e.g. Stop during 61–72 resumes at 73).
   const doScenes = async () => {
     if (!board || busy) return;
+    const id = board.id; // every late batch result is checked against this id
     cancelRef.current = false;
     setBusy({ label: "Planning scenes…", since: Date.now() });
     setError("");
@@ -1821,9 +1897,9 @@ export default function DirectorPage({ onOpenProject, onProjectsChanged, onPlann
     try {
       // Reload the freshest board first so a resume after Stop never re-plans
       // scenes the server already saved while we were away.
-      let b = await directorBoard(board.id).catch(() => board);
+      let b = await directorBoard(id).catch(() => board);
       if (!b.sceneCount && !b.scenes.length) b = { ...b, sceneCount: directorSceneCap(b) };
-      setBoard(b);
+      if (!setCurrentBoard(b, id)) return; // user opened another board meanwhile
       // Recovery pass: an early-finalized board (scenes == sceneCount but the
       // timeline still owes seconds) gets one forced server call, which
       // reopens it by extending the cap — the normal loop then paces the rest.
@@ -1853,8 +1929,8 @@ export default function DirectorPage({ onOpenProject, onProjectsChanged, onPlann
           // Stop pressed mid-batch: the server may still save that batch —
           // reload and report exactly where the resume continues from.
           if (ctl.signal.aborted || (e instanceof DOMException && e.name === "AbortError")) {
-            try { b = await directorBoard(board.id); } catch { /* keep last */ }
-            setBoard(b);
+            try { b = await directorBoard(id); } catch { /* keep last */ }
+            if (!setCurrentBoard(b, id)) return;
             break;
           }
           throw e;
@@ -1874,7 +1950,7 @@ export default function DirectorPage({ onOpenProject, onProjectsChanged, onPlann
           }
           recordDirectorPaceDuration(perScene);
         }
-        setBoard(b);
+        if (!setCurrentBoard(b, id)) return;
       }
       const endTarget = Number(b.input.song?.durationSeconds ?? b.input.targetSeconds);
       const endOpen = Number.isFinite(endTarget) && endTarget > 0 &&
@@ -1897,13 +1973,13 @@ export default function DirectorPage({ onOpenProject, onProjectsChanged, onPlann
       // Reload and point at the true resume position instead of erroring.
       if (/already running/i.test(msg)) {
         try {
-          const fresh = await directorBoard(board.id);
-          setBoard(fresh);
+          const fresh = await directorBoard(id);
+          setCurrentBoard(fresh, id);
           setStoppedNote(`Planning is already running for this board — wait a moment, then Continue from scene ${fresh.scenes.length + 1} of ${fresh.sceneCount} (🎞 ${boardBeats(fresh.scenes)}/${boardBeatsTotal(fresh.scenes, fresh.sceneCount)} shots). No duplicates were saved.`);
         } catch { /* keep sick */ }
       } else {
         reportError(e, " — partial scenes are kept, retry continues.");
-        try { setBoard(await directorBoard(board.id)); } catch { /* keep sick */ }
+        try { const fresh = await directorBoard(id); setCurrentBoard(fresh, id); } catch { /* keep sick */ }
       }
     } finally {
       setBusy(null);
@@ -1914,18 +1990,19 @@ export default function DirectorPage({ onOpenProject, onProjectsChanged, onPlann
       abortRef.current = null;
       // Scene generation refreshed the board — re-audit the NEW scenes before
       // Approve can be considered. Covers success, Stop and failed batches.
-      if (board) void refreshApprovalCheck(board.id);
+      void refreshApprovalCheck(id);
     }
   };
 
   const doRegenScene = async (index: number) => {
     if (!board || regenScene != null) return;
+    const id = board.id;
     setRegenScene(index);
     setError("");
     try {
-      const b = await directorRegenScene(board.id, index);
-      setBoard(b);
-      void refreshApprovalCheck(b.id);
+      const b = await directorRegenScene(id, index);
+      if (!setCurrentBoard(b, id)) return;
+      void refreshApprovalCheck(id);
       // Replay the rewritten scene with live typing, like a fresh batch.
       const num = b.scenes[index]?.scene_number ?? board.scenes[index]?.scene_number;
       if (num != null && !reduceMotion) {
@@ -1969,7 +2046,7 @@ export default function DirectorPage({ onOpenProject, onProjectsChanged, onPlann
     if (!ok) return;
     try {
       const b = await directorUpdateBoard(board.id, { scenes: board.scenes.filter((_, i) => i !== index) });
-      setBoard(b);
+      setCurrentBoard(b, board.id);
       setSelectedSceneNumbers(new Set());
       setSelectedScene((sel) => (sel == null ? sel : Math.min(sel, Math.max(0, b.scenes.length - 1))));
       setEditingScene(null);
@@ -1991,7 +2068,7 @@ export default function DirectorPage({ onOpenProject, onProjectsChanged, onPlann
     if (!ok) return;
     try {
       const b = await directorUpdateBoard(board.id, { scenes: board.scenes.filter((scene) => !selected.has(scene.scene_number)) });
-      setBoard(b);
+      setCurrentBoard(b, board.id);
       setSelectedSceneNumbers(new Set());
       setSelectedScene((current) => current == null ? current : Math.min(current, Math.max(0, b.scenes.length - 1)));
       setEditingScene(null);
@@ -2011,7 +2088,7 @@ export default function DirectorPage({ onOpenProject, onProjectsChanged, onPlann
     setError("");
     try {
       const b = await directorAddEntry(board.id, kind);
-      setBoard(b);
+      setCurrentBoard(b, board.id);
       void loadAssetProduction(board.id);
       await refreshBoards();
     } catch (e) {
@@ -2030,7 +2107,7 @@ export default function DirectorPage({ onOpenProject, onProjectsChanged, onPlann
     setError("");
     try {
       const b = await directorRegenEntry(board.id, kind, index);
-      setBoard(b);
+      setCurrentBoard(b, board.id);
       void loadAssetProduction(board.id);
       await refreshBoards();
     } catch (e) {
@@ -2051,7 +2128,7 @@ export default function DirectorPage({ onOpenProject, onProjectsChanged, onPlann
     if (!ok) return;
     try {
       const b = await directorUpdateBoard(board.id, { characters: list.filter((_, i) => i !== index) });
-      setBoard(b);
+      setCurrentBoard(b, board.id);
       void loadAssetProduction(board.id);
       setEditingChar(null);
       await refreshBoards();
@@ -2071,7 +2148,7 @@ export default function DirectorPage({ onOpenProject, onProjectsChanged, onPlann
     if (!ok) return;
     try {
       const b = await directorUpdateBoard(board.id, { locations: list.filter((_, i) => i !== index) });
-      setBoard(b);
+      setCurrentBoard(b, board.id);
       void loadAssetProduction(board.id);
       await refreshBoards();
     } catch (e) {
@@ -2090,7 +2167,7 @@ export default function DirectorPage({ onOpenProject, onProjectsChanged, onPlann
     if (!ok) return;
     try {
       const b = await directorUpdateBoard(board.id, { objects: list.filter((_, i) => i !== index) });
-      setBoard(b);
+      setCurrentBoard(b, board.id);
       void loadAssetProduction(board.id);
       await refreshBoards();
     } catch (e) {
@@ -2132,7 +2209,7 @@ export default function DirectorPage({ onOpenProject, onProjectsChanged, onPlann
       : s));
     try {
       const b = await directorUpdateBoard(board.id, { scenes: next });
-      setBoard(b);
+      setCurrentBoard(b, board.id);
       setEditingScene(null);
       setSceneModal(null);
       setShotDlgDrafts({});
@@ -2164,7 +2241,7 @@ export default function DirectorPage({ onOpenProject, onProjectsChanged, onPlann
         : c);
     try {
       const b = await directorUpdateBoard(board.id, { characters: next });
-      setBoard(b);
+      setCurrentBoard(b, board.id);
       void loadAssetProduction(board.id);
       setEditingChar(null);
     } catch (e) {
@@ -2207,7 +2284,7 @@ export default function DirectorPage({ onOpenProject, onProjectsChanged, onPlann
     if (!board || !titleDraft.trim()) return;
     try {
       const b = await directorUpdateBoard(board.id, { input: { title: titleDraft.trim() } });
-      setBoard(b);
+      setCurrentBoard(b, board.id);
       setEditingTitle(false);
       await refreshBoards();
     } catch (e) {
@@ -2285,7 +2362,7 @@ export default function DirectorPage({ onOpenProject, onProjectsChanged, onPlann
       });
       // Turning Connected OFF scrubs handoffs server-side; turning Dialogues
       // OFF strips lines — reload so the open board shows the effect at once.
-      if (board && board.id === b.id) setBoard(b);
+      if (board && board.id === b.id) setCurrentBoard(b, board.id);
       setInputBoard(b);
       setInputEditing(false);
       await refreshBoards();
@@ -2314,7 +2391,7 @@ export default function DirectorPage({ onOpenProject, onProjectsChanged, onPlann
           input: { includeDialogue: false },
           scenes: board.scenes.map((s) => ({ ...s, dialogue: [] })),
         });
-        setBoard(b);
+        setCurrentBoard(b, board.id);
         await refreshBoards();
       } catch (e) {
         setError(e instanceof Error ? e.message : String(e));
@@ -2322,7 +2399,7 @@ export default function DirectorPage({ onOpenProject, onProjectsChanged, onPlann
     } else {
       try {
         const b = await directorUpdateBoard(board.id, { input: { includeDialogue: true } });
-        setBoard(b);
+        setCurrentBoard(b, board.id);
         await refreshBoards();
       } catch (e) {
         setError(e instanceof Error ? e.message : String(e));
@@ -2344,21 +2421,24 @@ export default function DirectorPage({ onOpenProject, onProjectsChanged, onPlann
           input: { chainContinuity: false },
           scenes: board.scenes.map((s) => ({ ...s, continuity_from_previous_scene: "", transition_to_next_scene: "" })),
         });
-      setBoard(b);
+      setCurrentBoard(b, board.id);
       await refreshBoards();
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     }
   };
 
-  // Pre-approval gate: only a server validation that says canApprove=false (or
-  // reports blocking errors) closes the Approve button. A failed/unavailable
-  // check shows its own inline note and never turns into a fake green light.
+  // Pre-approval gate: FAIL CLOSED. Only a fresh, successful server validation
+  // that explicitly says canApprove=true with no errors may open Approve.
+  // Missing/pending checks, a failed audit, or an in-progress repair all block.
+  // The server remains the authority — this is only a UI gate.
   const checkForBoard = storyboardCheck?.boardId === board?.id ? storyboardCheck : null;
   const approvalErrors: DirectorApprovalIssue[] = checkForBoard?.validation?.errors ?? [];
-  const approveBlocked = Boolean(checkForBoard?.validation &&
-    (checkForBoard.validation.canApprove === false || approvalErrors.length > 0)) ||
-    checkForBoard?.repairFailed === true;
+  const approveBlocked = !board || !checkForBoard || checkForBoard.checking ||
+    checkForBoard.validation == null || checkForBoard.repairing || checkForBoard.repairFailed === true ||
+    // canApprove === false (or any non-true value) blocks; never trust a
+    // partial/malformed validation as a green light.
+    checkForBoard.validation.canApprove !== true || approvalErrors.length > 0;
 
   // Explicit coverage repair ONLY. The POST persists a repaired board, so the
   // board is reloaded and BOTH read-only audits re-run before Approve reopens.
@@ -2370,7 +2450,7 @@ export default function DirectorPage({ onOpenProject, onProjectsChanged, onPlann
       : { ...emptyStoryboardCheck(id), repairing: true, checking: false });
     try {
       const result = await directorStoryboardRepair(id);
-      setBoard(result.board);
+      if (!setCurrentBoard(result.board, id)) return; // board switched mid-repair
       await refreshApprovalCheck(id, true);
       setStoryboardCheck((cur) => cur && cur.boardId === id ? {
         ...cur,
@@ -2460,7 +2540,7 @@ export default function DirectorPage({ onOpenProject, onProjectsChanged, onPlann
       const { name, config } = await directorApprove(board.id);
       await saveScenario(name, config);
       onProjectsChanged();
-      try { setBoard(await directorBoard(board.id)); } catch { /* navigated away */ }
+      try { const fresh = await directorBoard(board.id); setCurrentBoard(fresh, board.id); } catch { /* navigated away */ }
       await refreshBoards();
       onOpenProject(name);
     } catch (e) {
@@ -2478,7 +2558,7 @@ export default function DirectorPage({ onOpenProject, onProjectsChanged, onPlann
     if (!ok) return;
     try {
       await directorDeleteBoard(board.id);
-      setBoard(null);
+      setCurrentBoard(null, board.id);
       await refreshBoards();
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
@@ -2516,7 +2596,7 @@ export default function DirectorPage({ onOpenProject, onProjectsChanged, onPlann
     setError("");
     try {
       const nb = await directorDuplicateBoard(board.id);
-      setBoard(nb);
+      setCurrentBoard(nb); // duplicate becomes the open board
       setSelectedScene(0);
       setEditingScene(null);
       setSceneModal(null);
@@ -3109,10 +3189,11 @@ export default function DirectorPage({ onOpenProject, onProjectsChanged, onPlann
             key={b.id}
             className={`dir-board-card${board?.id === b.id ? " current" : ""}`}
             role="button"
-            tabIndex={0}
-            title={`Open ${b.title}`}
+            tabIndex={busy ? -1 : 0}
+            title={busy ? `Finish the current ${busy.label.toLowerCase()} before switching boards` : `Open ${b.title}`}
             aria-label={`Open storyboard ${b.title}`}
             aria-current={board?.id === b.id ? "true" : undefined}
+            aria-disabled={busy != null}
             onClick={() => void openBoard(b.id)}
             onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); void openBoard(b.id); } }}
           >
@@ -3125,7 +3206,7 @@ export default function DirectorPage({ onOpenProject, onProjectsChanged, onPlann
               <button
                 className="icon-btn"
                 onClick={(e) => { e.stopPropagation(); void openInputsById(b.id); }}
-                disabled={loadingCardInputs === b.id}
+                disabled={busy != null || loadingCardInputs === b.id}
                 title={`View/edit the saved directing inputs for "${b.title}" (project name, story, language, durations, instructions)`}
                 aria-label={`View directing inputs for "${b.title}"`}
               >
@@ -3134,7 +3215,7 @@ export default function DirectorPage({ onOpenProject, onProjectsChanged, onPlann
               <button
                 className="icon-btn"
                 onClick={(e) => { e.stopPropagation(); void doDuplicateBoardById(b.id, b.title); }}
-                disabled={duplicatingId === b.id}
+                disabled={busy != null || duplicatingId === b.id}
                 title={`Duplicate "${b.title}" as a new version (copy characters, locations, scenes — no linked project/images/videos)`}
                 aria-label={`Duplicate board "${b.title}" as a new version`}
               >
@@ -3143,6 +3224,7 @@ export default function DirectorPage({ onOpenProject, onProjectsChanged, onPlann
               <button
                 className="icon-btn danger"
                 onClick={(e) => { e.stopPropagation(); void doDeleteBoardById(b.id, b.title); }}
+                disabled={busy != null}
                 title={`Delete board "${b.title}"`}
                 aria-label={`Delete board "${b.title}"`}
               >
@@ -3794,10 +3876,12 @@ export default function DirectorPage({ onOpenProject, onProjectsChanged, onPlann
                 </ul>
               ) : (
                 <p className="hint" style={{ margin: "6px 0" }}>
-                  {approvalValidation ? "No blocking validation errors reported by the server." : "Validation not available — nothing is approved automatically."}
+                  {approvalValidation && !checkForBoard?.checking
+                    ? "No blocking validation errors reported by the server."
+                    : "Validation not available — nothing is approved automatically."}
                 </p>
               )}
-              {approveBlocked ? <p className="hint warn-text" style={{ margin: "4px 0" }}>Approve is disabled until these errors are resolved. Manual scene editing stays available.</p> : null}
+              {approveBlocked ? <p className="hint warn-text" style={{ margin: "4px 0" }}>Approve is disabled until a fresh server validation permits it. Manual scene editing stays available.</p> : null}
               <div className="row" style={{ margin: "6px 0 0" }}>
                 <button
                   className="ghost"
@@ -3808,6 +3892,17 @@ export default function DirectorPage({ onOpenProject, onProjectsChanged, onPlann
                 >
                   {checkForBoard?.repairing ? "Auto-fixing…" : "Auto-fix coverage"}
                 </button>
+                {checkForBoard?.note || !approvalValidation || approvalErrors.length > 0 ? (
+                  <button
+                    className="ghost"
+                    type="button"
+                    disabled={busy != null || checkForBoard?.repairing === true || checkForBoard?.checking === true || !board}
+                    onClick={() => { if (board) void refreshApprovalCheck(board.id); }}
+                    title="Re-run the read-only coverage and validation checks for this board — approval stays blocked until they succeed"
+                  >
+                    Re-check
+                  </button>
+                ) : null}
               </div>
               {checkForBoard?.report ? <p className="hint" style={{ margin: "6px 0 0" }}>{checkForBoard.report}</p> : null}
               <p className="hint" style={{ margin: "6px 0 0" }}>
@@ -3864,9 +3959,12 @@ export default function DirectorPage({ onOpenProject, onProjectsChanged, onPlann
                     <button
                       className="ghost"
                       onClick={() => void doMigratePartial()}
-                      title={fresh
-                        ? `Append the ${fresh} new scene${fresh === 1 ? "" : "s"} into existing project "${board.scenarioName}" — the rest can follow later the same way`
-                        : `Re-migrate all ${board.scenes.length} planned scenes into "${board.scenarioName}"`}
+                      disabled={busy != null || approveBlocked}
+                      title={approveBlocked
+                        ? "Resolve the coverage/validation errors above before migrating scenes into a project"
+                        : fresh
+                          ? `Append the ${fresh} new scene${fresh === 1 ? "" : "s"} into existing project "${board.scenarioName}" — the rest can follow later the same way`
+                          : `Re-migrate all ${board.scenes.length} planned scenes into "${board.scenarioName}"`}
                     >
                       {fresh ? `Migrate remaining (${fresh} new) → ${board.scenarioName}` : `Re-migrate → ${board.scenarioName}`}
                     </button>
@@ -3874,7 +3972,10 @@ export default function DirectorPage({ onOpenProject, onProjectsChanged, onPlann
                     <button
                       className="ghost"
                       onClick={() => void doMigratePartial()}
-                      title={`Migrate scenes 1–${board.scenes.length} of ${board.sceneCount} (🎞 ${boardBeats(board.scenes)} shots) into a project now — Continue plans the rest, Migrate remaining appends them later`}
+                      disabled={busy != null || approveBlocked}
+                      title={approveBlocked
+                        ? "Resolve the coverage/validation errors above before migrating scenes into a project"
+                        : `Migrate scenes 1–${board.scenes.length} of ${board.sceneCount} (🎞 ${boardBeats(board.scenes)} shots) into a project now — Continue plans the rest, Migrate remaining appends them later`}
                     >
                       Migrate partial ({board.scenes.length}/{board.sceneCount} · 🎞 {boardBeats(board.scenes)})
                     </button>

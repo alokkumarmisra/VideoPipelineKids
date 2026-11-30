@@ -358,3 +358,82 @@ describe("Storyboard Planner 2.0 — Director handoff and workspace view", () =>
     assert.equal(view.timeline.readOnly, true);
   });
 });
+
+describe("Storyboard Planner 2.0 — repeated lyric occurrences and shot validation", () => {
+  function repeatedMaster() {
+    return {
+      duration_seconds: 8, approved: approvedAt, source: "test-fixture",
+      segments: [
+        {
+          segment_id: "intro", type: "instrumental", start_seconds: 0, end_seconds: 2,
+          lyric_line_id: null, lyric_text: "", words: [], timing_source: "instrumental",
+          action: "the camera drifts over the courtyard", location: "courtyard", notes: ["intro"],
+        },
+        {
+          segment_id: "l1-a", type: "singing", start_seconds: 2, end_seconds: 4,
+          lyric_line_id: 1, lyric_text: "हाथ हिलाओ", occurrence: 1, words: [], timing_source: "whisperx",
+          character_id: "dog", speaker: "dog", action: "the dog wags its tail", location: "courtyard", notes: [],
+        },
+        {
+          segment_id: "break", type: "instrumental", start_seconds: 4, end_seconds: 6,
+          lyric_line_id: null, lyric_text: "", words: [], timing_source: "instrumental",
+          action: "the camera rests in the courtyard", location: "courtyard", notes: ["break"],
+        },
+        {
+          segment_id: "l1-b", type: "singing", start_seconds: 6, end_seconds: 8,
+          lyric_line_id: 1, lyric_text: "हाथ हिलाओ", occurrence: 2, repeat_group: "chorus",
+          words: [], timing_source: "whisperx", character_id: "dog", speaker: "dog",
+          action: "the dog wags its tail again", location: "courtyard", notes: [],
+        },
+      ],
+    };
+  }
+
+  test("a repeated lyric keeps BOTH approved windows — neither occurrence is flagged as moved", () => {
+    const master = repeatedMaster();
+    const board = {
+      ...makeBoard(master),
+      input: { title: "Repeat", targetSeconds: 8, language: "hi", song: { durationSeconds: 8, hasLyrics: true } },
+      scenes: [
+        scene(1, 0, 2, { action: "the camera drifts over the courtyard", title: "Intro" }),
+        scene(2, 2, 4, { lyric: 1, action: "the dog wags its tail", title: "Wag 1" }),
+        scene(3, 4, 6, { action: "the camera rests in the courtyard", title: "Break" }),
+        scene(4, 6, 8, { lyric: 1, action: "the dog wags its tail again", title: "Wag 2" }),
+      ],
+    };
+    const tl = normalizeStoryboardTimeline({ board });
+    assert.deepEqual(tl.tracks.lyrics.map((e) => [e.id, e.start, e.end]), [
+      ["lyric-1-o1", 2, 4], ["lyric-1-o2", 6, 8],
+    ]);
+    const audit = auditStoryboardCoverage({ board });
+    assert.equal(audit.complete, true);
+    const gate = validateStoryboardForApproval({ board, audit });
+    assert.equal(gate.canApprove, true);
+    assert.equal(gate.checks.approvedTimestampsPreserved, true);
+    assert.equal(gate.errors.some((e) => e.code === "APPROVED_TIMING_CHANGED"), false);
+
+    const drifted = {
+      ...board,
+      scenes: board.scenes.map((s, i) => i === 3 ? {
+        ...s, song_start_time: 6.2, song_end_time: 8.2,
+        shots: s.shots.map((sh) => ({ ...sh, song_start_time: 6.2, song_end_time: 8.2 })),
+      } : s),
+    };
+    const bad = validateStoryboardForApproval({ board: drifted });
+    assert.ok(bad.errors.some((e) => e.code === "APPROVED_TIMING_CHANGED"));
+    assert.equal(bad.checks.approvedTimestampsPreserved, false);
+  });
+
+  test("non-positive and out-of-scene shot windows are hard timing errors", () => {
+    const board = makeBoard(makeMaster());
+    board.scenes[0].shots = [{
+      ...board.scenes[0].shots[0], duration_seconds: 0, start_time: -1, end_time: 4,
+    }];
+    const gate = validateStoryboardForApproval({ board });
+    assert.ok(gate.errors.some((e) => e.code === "SHOT_TIMING_INVALID"));
+    assert.equal(gate.checks.timingsValid, false);
+
+    const normal = validateStoryboardForApproval({ board: makeBoard(makeMaster()) });
+    assert.equal(normal.canApprove, true, "normal boards must still pass");
+  });
+});

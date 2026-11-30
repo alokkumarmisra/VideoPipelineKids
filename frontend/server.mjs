@@ -7604,7 +7604,7 @@ const server = http.createServer(async (req, res) => {
       if (!fs.existsSync(f)) throw new Error("board not found");
       return JSON.parse(fs.readFileSync(f, "utf8"));
     };
-    const writeDirectorBoard = (board) => {
+    const writeDirectorBoard = (board, opts = {}) => {
       fs.mkdirSync(DIRECTOR, { recursive: true });
       // The project link is STICKY: a planning batch or manual edit that
       // round-trips an older board object must never unlink an approved
@@ -7619,8 +7619,25 @@ const server = http.createServer(async (req, res) => {
       fs.writeFileSync(f, JSON.stringify(board, null, 2));
       // Mirror into Postgres — Saved Storyboards are DB-backed for the UI
       // (fire-and-forget; the file write above already succeeded).
-      pgUpsertDirectorBoard(board).catch((e) => console.warn("[pg] director board mirror failed:", e.message));
+      if (opts.skipMirror !== true)
+        pgUpsertDirectorBoard(board).catch((e) => console.warn("[pg] director board mirror failed:", e.message));
       return board;
+    };
+    // Writes whose caller answers immediately after them (coverage repair and
+    // approve's autoRepair) must OBSERVE the PG mirror before responding: the
+    // next read is PG-first, so a fire-and-forget upsert can serve a stale
+    // pre-repair board. A failure is logged AND thrown — never claim a board
+    // was persisted when the mirror the UI reads did not accept it.
+    const writeDirectorBoardAwaited = async (board) => {
+      const saved = writeDirectorBoard(board, { skipMirror: true });
+      if (pgUp) {
+        try { await pgUpsertDirectorBoard(saved); }
+        catch (e) {
+          console.warn("[pg] director board mirror failed:", e.message);
+          throw new Error(`director board mirror failed: ${e.message || e}`);
+        }
+      }
+      return saved;
     };
     // DB-first board read for read-only projections. Boards are mirrored into
     // Postgres on every write, so a board that exists only there must still
@@ -7646,6 +7663,49 @@ const server = http.createServer(async (req, res) => {
       const linked = linkedScenarioForBoard(id);
       return clearOrphanBoardLink(healBoardLink(await loadDirectorBoard(id), null, linked), linked);
     };
+    // Writes must start from the RAW board, not the read-only projection above:
+    // clearOrphanBoardLink() deliberately hides a stale scenarioName for display,
+    // and persisting that projection would silently unlink the board and drop
+    // migratedScenes. The on-disk board is the authoritative write copy; a board
+    // that only exists in the mirror falls back to the PG-first raw read.
+    const writableStoryboardBoard = async (id) => {
+      try { return readDirectorBoard(id); }
+      catch (e) {
+        if (!/\bboard not found\b/i.test(String((e && e.message) || e))) throw e;
+        return loadDirectorBoard(id);
+      }
+    };
+    // The new storyboard routes return an honest 4xx for a missing/invalid
+    // board instead of leaking a global 500. Older Director routes are untouched.
+    const storyboardRouteBoard = async (res, id, load = () => storyboardBoard(id)) => {
+      if (!isSafe(id)) { json(res, 400, { error: "invalid storyboard board id" }); return null; }
+      try { return await load(); }
+      catch (e) {
+        if (/\bboard not found\b/i.test(String((e && e.message) || e))) {
+          json(res, 404, { error: `storyboard board not found: ${id}` });
+          return null;
+        }
+        throw e;
+      }
+    };
+    // Connected boards get deterministic previous/next handoffs on every scene.
+    // A coverage repair inserts scenes with empty continuity, so it needs the
+    // same pass the scene-batching path applies before the board is persisted.
+    const restoreBoardHandoffs = (board) => {
+      if (board && board.input && board.input.chainContinuity === true && Array.isArray(board.scenes)) {
+        board.scenes = fillSceneHandoffs(board.scenes);
+      }
+      return board;
+    };
+    // Codes the pure coverage repair can actually fix. Any other validation
+    // error is a board problem autoRepair cannot resolve — the approval 409
+    // must say so instead of blaming missing audio coverage.
+    const storyboardCoverageRepairCodes = new Set([
+      "FIRST_SCENE_NOT_AT_ZERO", "LAST_SCENE_NOT_AT_DURATION", "UNPLANNED_GAP",
+      "SCENE_OVERLAP", "INCOMPLETE_AUDIO_COVERAGE", "ENDING_UNCOVERED",
+      "OUTSIDE_AUDIO_CLOCK", "LYRIC_UNCOVERED", "NARRATIVE_UNCOVERED",
+      "INSTRUMENTAL_UNPLANNED", "APPROVED_TIMING_CHANGED", "MISSING_SCENE_PROMPT",
+    ]);
     // The audio length a lyric timeline is measured against: the uploaded song
     // wins (that IS the audio), then the Story/Song workspace's own WAV upload
     // (`whisperxAudio` — its duration is measured at upload time), then the
@@ -8958,20 +9018,23 @@ const server = http.createServer(async (req, res) => {
     // -----------------------------------------------------------------------
     if (p.match(/^\/api\/director\/boards\/[^/]+\/storyboard$/) && req.method === "GET") {
       const id = decodeURIComponent(p.split("/")[4] || "");
-      const board = await storyboardBoard(id);
+      const board = await storyboardRouteBoard(res, id, () => storyboardBoard(id));
+      if (!board) return;
       const timeline = normalizeStoryboardTimeline({ board });
       const audit = auditStoryboardCoverage({ board, timeline });
       return json(res, 200, buildStoryboardView({ board, timeline, audit }));
     }
     if (p.match(/^\/api\/director\/boards\/[^/]+\/storyboard\/timeline$/) && req.method === "GET") {
       const id = decodeURIComponent(p.split("/")[4] || "");
-      const board = await storyboardBoard(id);
+      const board = await storyboardRouteBoard(res, id, () => storyboardBoard(id));
+      if (!board) return;
       const timeline = normalizeStoryboardTimeline({ board });
       return json(res, 200, { board_id: id, timeline, readOnly: true });
     }
     if (p.match(/^\/api\/director\/boards\/[^/]+\/storyboard\/context$/) && req.method === "GET") {
       const id = decodeURIComponent(p.split("/")[4] || "");
-      const board = await storyboardBoard(id);
+      const board = await storyboardRouteBoard(res, id, () => storyboardBoard(id));
+      if (!board) return;
       const timeline = normalizeStoryboardTimeline({ board });
       const q = new URL(req.url, "http://local").searchParams;
       const ctx = storyboardBatchContext({
@@ -8983,20 +9046,23 @@ const server = http.createServer(async (req, res) => {
     }
     if (p.match(/^\/api\/director\/boards\/[^/]+\/storyboard\/coverage$/) && req.method === "GET") {
       const id = decodeURIComponent(p.split("/")[4] || "");
-      const board = await storyboardBoard(id);
+      const board = await storyboardRouteBoard(res, id, () => storyboardBoard(id));
+      if (!board) return;
       const timeline = normalizeStoryboardTimeline({ board });
       return json(res, 200, { board_id: id, coverage: auditStoryboardCoverage({ board, timeline }), readOnly: true });
     }
     if (p.match(/^\/api\/director\/boards\/[^/]+\/storyboard\/validate$/) && req.method === "GET") {
       const id = decodeURIComponent(p.split("/")[4] || "");
-      const board = await storyboardBoard(id);
+      const board = await storyboardRouteBoard(res, id, () => storyboardBoard(id));
+      if (!board) return;
       const timeline = normalizeStoryboardTimeline({ board });
       const audit = auditStoryboardCoverage({ board, timeline });
       return json(res, 200, { board_id: id, validation: validateStoryboardForApproval({ board, timeline, audit }), readOnly: true });
     }
     if (p.match(/^\/api\/director\/boards\/[^/]+\/storyboard\/handoff$/) && req.method === "GET") {
       const id = decodeURIComponent(p.split("/")[4] || "");
-      const board = await storyboardBoard(id);
+      const board = await storyboardRouteBoard(res, id, () => storyboardBoard(id));
+      if (!board) return;
       const timeline = normalizeStoryboardTimeline({ board });
       return json(res, 200, { board_id: id, handoff: buildDirectorHandoff({ board, timeline }), readOnly: true });
     }
@@ -9006,13 +9072,21 @@ const server = http.createServer(async (req, res) => {
     // (or an explicit autoRepair on approve).
     if (p.match(/^\/api\/director\/boards\/[^/]+\/storyboard\/repair$/) && req.method === "POST") {
       const id = decodeURIComponent(p.split("/")[4] || "");
-      const board = await storyboardBoard(id);
+      if (directorPlanning.has(id)) {
+        return json(res, 409, { error: "scene planning is still running for this board — wait for it to finish, then retry the coverage repair" });
+      }
+      // Read the RAW board: the read-only projection clears stale links, and
+      // persisting that projection would unlink this board as a side effect.
+      const board = await storyboardRouteBoard(res, id, () => writableStoryboardBoard(id));
+      if (!board) return;
       const timeline = normalizeStoryboardTimeline({ board });
       const result = repairStoryboardCoverage({ board, timeline });
       if (!result || !result.board || !Array.isArray(result.remaining)) {
         return json(res, 500, { error: "coverage repair returned an invalid result" });
       }
-      const saved = writeDirectorBoard(result.board);
+      restoreBoardHandoffs(result.board);
+      // Awaited: a coverage/validate GET right after this response is PG-first.
+      const saved = await writeDirectorBoardAwaited(result.board);
       const checkTimeline = normalizeStoryboardTimeline({ board: saved });
       const audit = auditStoryboardCoverage({ board: saved, timeline: checkTimeline });
       const validation = validateStoryboardForApproval({ board: saved, timeline: checkTimeline, audit });
@@ -10703,11 +10777,17 @@ except Exception as e:
         if (timeline.available && !coverageValidation.canApprove) {
           const body = await readJson(req).catch(() => ({}));
           if (body && (body.autoRepair === true || body.auto_repair === true)) {
+            // A planning batch holds a snapshot board and writes it at the end;
+            // autoRepair must not be computed against (or clobber) that snapshot.
+            if (directorPlanning.has(id)) {
+              return json(res, 409, { error: "scene planning is still running for this board — wait for it to finish, then retry approval with autoRepair" });
+            }
             const fixed = repairStoryboardCoverage({ board, timeline, audit: coverageAudit });
             coverageRepairs = Array.isArray(fixed && fixed.repairs) ? fixed.repairs : [];
             if (fixed && fixed.repaired && fixed.board) {
               board = fixed.board;
-              writeDirectorBoard(board);
+              restoreBoardHandoffs(board);
+              await writeDirectorBoardAwaited(board);
               const repairedTimeline = normalizeStoryboardTimeline({ board });
               coverageAudit = auditStoryboardCoverage({ board, timeline: repairedTimeline });
               coverageValidation = validateStoryboardForApproval({ board, timeline: repairedTimeline, audit: coverageAudit });
@@ -10715,10 +10795,19 @@ except Exception as e:
             }
           }
           if (!coverageValidation.canApprove) {
+            const errors = Array.isArray(coverageValidation.errors) ? coverageValidation.errors : [];
+            const coverageErrors = errors.filter((e) => storyboardCoverageRepairCodes.has(e && e.code));
+            const otherErrors = errors.filter((e) => !storyboardCoverageRepairCodes.has(e && e.code));
+            const otherCodes = [...new Set(otherErrors.map((e) => String((e && e.code) || "").trim()).filter(Boolean))];
             return json(res, 409, {
-              error: "storyboard does not cover the approved audio timeline — repair coverage before approving",
-              errors: coverageValidation.errors.slice(0, 20),
-              warnings: coverageValidation.warnings.slice(0, 20),
+              // Only genuine coverage failures can be fixed by autoRepair.
+              error: coverageErrors.length
+                ? "storyboard does not cover the approved audio timeline — repair coverage before approving"
+                : `approval validation failed${otherCodes.length ? ` (${otherCodes.join(", ")})` : ""} — autoRepair will not help`,
+              coverageFailure: coverageErrors.length > 0,
+              nonCoverageErrors: otherErrors.slice(0, 20),
+              errors: errors.slice(0, 20),
+              warnings: Array.isArray(coverageValidation.warnings) ? coverageValidation.warnings.slice(0, 20) : [],
               coverage: coverageAudit,
               validation: coverageValidation,
               repairs: coverageRepairs,
