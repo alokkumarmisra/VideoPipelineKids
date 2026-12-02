@@ -9180,6 +9180,25 @@ const server = http.createServer(async (req, res) => {
         director_segments_error: directorSegmentsError,
       });
     }
+    // PUT /api/director/boards/:id/lyrics — store the authoritative/original
+    // lyrics so the Time-Aligned Lyrics & Discrepancy Audit can compare ASR
+    // heard text against them verbatim (Method B). No re-alignment here: the
+    // stored lyric_text/heard_text per line is compared on read.
+    if (p.match(/^\/api\/director\/boards\/[^/]+\/lyrics$/) && req.method === "PUT") {
+      const id = decodeURIComponent(p.split("/")[4] || "");
+      const board = readDirectorBoard(id);
+      if (!board) return json(res, 404, { error: "board not found" });
+      const body = await readJson(req).catch(() => ({}));
+      const originalLyrics = typeof body.originalLyrics === "string" ? body.originalLyrics : "";
+      board.input = board.input || {};
+      board.input.originalLyricsInput = originalLyrics;
+      writeDirectorBoard(board);
+      if (pgUp) {
+        try { await pgUpsertDirectorBoard(board); }
+        catch (e) { console.warn("[pg] director board mirror failed on lyrics save:", e.message); }
+      }
+      return json(res, 200, { board_id: id, originalLyrics });
+    }
     if (p.match(/^\/api\/director\/boards\/[^/]+\/whisperx\/director-segments$/) && req.method === "GET") {
       const id = decodeURIComponent(p.split("/")[4] || "");
       const board = readDirectorBoard(id);

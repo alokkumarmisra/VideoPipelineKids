@@ -1840,6 +1840,15 @@ export const uploadLyricAudio = (id: string, data: string, fileName: string) =>
     }>("audio upload failed")
   );
 
+// Save the authoritative/original lyrics for a board so the Time-Aligned
+// Lyrics & Discrepancy Audit can compare ASR-heard text against them verbatim.
+export const saveOriginalLyrics = (id: string, originalLyrics: string) =>
+  fetch(`/api/director/boards/${encodeURIComponent(id)}/lyrics`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ originalLyrics }),
+  }).then(directorOk<{ board_id: string; originalLyrics: string }>("failed to save original lyrics"));
+
 // Start WhisperX analysis job
 export const startWhisperXAnalysis = (id: string, opts: { language?: string; lyrics?: string } = {}) =>
   fetch(`/api/director/boards/${encodeURIComponent(id)}/whisperx/analyze`, {

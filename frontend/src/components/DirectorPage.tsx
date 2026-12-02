@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState, type CSSProperties } from "re
 import {
   alertServiceError, directorAddEntry, directorAnalyze, directorAnalyzeLive, directorApprove, directorAssets, directorBiblePreview, directorBoard, directorBoards, directorDeleteBoard, directorOptimizePrompt, directorOptimizeFullPrompt,
   directorDuplicateBoard, directorLive, directorPromptPreview, directorRegenEntry, directorRegenScene, directorScenes, directorSongUrl, directorUpdateBoard, fmtRelative, directorDisplayId, getScenario, listOutputs, outScenario, folderOf, saveScenario, suggestDirectorInstructions,
-  uploadLyricAudio, startWhisperXAnalysis, getWhisperXJobStatus, directorMasterTimeline, approveMasterTimeline, listScenarios,
+  uploadLyricAudio, startWhisperXAnalysis, getWhisperXJobStatus, directorMasterTimeline, approveMasterTimeline, listScenarios, saveOriginalLyrics,
   directorGenerateAssets, directorApproveAssets, directorSkipAssets, directorRegenerateAsset, directorUploadAsset, directorAssetFileUrl,
   directorStoryboardCoverage, directorStoryboardValidate, directorStoryboardRepair,
   type DirectorAssetProduction, type DirectorApprovalIssue, type DirectorBoard, type DirectorBoardMeta, type DirectorMasterAsset, type DirectorEntryKind, type DirectorInput, type DirectorLive, type DirectorPromptOptimizeFull, type DirectorPromptPreview, type DirectorScene, type DirectorShot, type DirectorStoryboardCoverage, type DirectorStoryboardRepairResponse, type DirectorStoryboardValidation, type ImageMode, type MasterTimelineResponse,
@@ -1063,6 +1063,9 @@ export default function DirectorPage({ onOpenProject, onProjectsChanged, onPlann
   // The full server response — the single source of truth for the visual
   // 19-track timeline. Only read through the UI adapter; never mutated here.
   const [masterTimeline, setMasterTimeline] = useState<MasterTimelineResponse | null>(null);
+  // Authoritative/original lyrics (Method B): what the discrepancy audit compares
+  // ASR-heard text against. Defaults to the stored lyric_text lines; persists on the board.
+  const [originalLyrics, setOriginalLyrics] = useState("");
   const [directorConsumption, setDirectorConsumption] = useState<"idle" | "consuming" | "planning" | "consumed">("idle");
   const [directorBusy, setDirectorBusy] = useState<"load" | "model" | "planning" | "consumed">("load");
   const cancelRef = useRef(false);
@@ -1434,6 +1437,7 @@ export default function DirectorPage({ onOpenProject, onProjectsChanged, onPlann
     // the board already carries an uploaded audio.
     setAudioUploaded(false); setAudioDuration(0); setAudioMeta(null);
     setMasterTimeline(null);
+    setOriginalLyrics("");
     setSelectedSceneNumbers(new Set());
     setAudioAnalysisStatus("pending"); setTimelineEventsCount(EMPTY_TRACK_COUNTS);
     setTimelineValidation({ valid: true, warnings: [] });
@@ -1453,6 +1457,7 @@ export default function DirectorPage({ onOpenProject, onProjectsChanged, onPlann
         const input = (b.input || {}) as {
           whisperxAudio?: { durationSeconds?: number; file?: string; fileName?: string };
           sourceAudio?: { durationSeconds?: number; file?: string; fileName?: string };
+          originalLyricsInput?: string;
         };
         const audio = input.whisperxAudio || input.sourceAudio;
         if (audio?.file) {
@@ -1464,6 +1469,12 @@ export default function DirectorPage({ onOpenProject, onProjectsChanged, onPlann
         try {
           const mt = await directorMasterTimeline(b.id);
           setMasterTimeline(mt);
+          // Authoritative/original lyrics for the discrepancy audit: the board's
+          // saved original lyrics win; otherwise fall back to the stored lines.
+          setOriginalLyrics(
+            String(input.originalLyricsInput || "")
+            || (mt.timeline?.lines || []).map((l) => l.lyric_text).filter(Boolean).join("\n"),
+          );
           if (mt.master || (mt.timeline?.lines?.length || 0) > 0) {
             setTimelineEventsCount(deriveTrackCounts(mt));
             const v = mt.validation;
@@ -1587,6 +1598,18 @@ export default function DirectorPage({ onOpenProject, onProjectsChanged, onPlann
       setAudioBusy(false);
     }
   }, [board, audioUploaded, timelineApproval, refreshTimelineFromServer]);
+
+  // Save the authoritative/original lyrics (Method B) on the board. The stored
+  // lyric_text/heard_text per line is compared on read by the discrepancy audit.
+  const handleSaveLyrics = useCallback(async (lyrics: string) => {
+    if (!board) { setError("Open a Director board first, then save the lyrics."); return; }
+    try {
+      const saved = await saveOriginalLyrics(board.id, lyrics);
+      setOriginalLyrics(saved.originalLyrics ?? lyrics);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    }
+  }, [board]);
 
   const handleSendToDirector = useCallback(async () => {
     if (!board) { setError("Open a Director board first."); return; }
@@ -3754,6 +3777,9 @@ export default function DirectorPage({ onOpenProject, onProjectsChanged, onPlann
                 onUpload={handleAudioUpload}
                 onAnalyze={handleAnalyzeTimeline}
                 onDirectorPlan={handleSendToDirector}
+                originalLyrics={originalLyrics}
+                onSaveLyrics={handleSaveLyrics}
+                sourceMethod={masterTimeline?.timeline?.source ?? null}
               />
             </div>
             <div id="director-panel-brief-board" hidden={activeDirectorTab !== "brief"}>

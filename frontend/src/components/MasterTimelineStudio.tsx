@@ -48,6 +48,8 @@ export type MasterTimelineStudioProps = {
   onUpload: (audioFile: File) => void | Promise<void>;
   onAnalyze: () => void;
   onDirectorPlan: () => void;
+  /** Optional: invoked once the audio element is ready, with the internal seek function. */
+  onSeekReady?: (seek: (t: number) => void) => void;
 };
 
 const SIDE_W = 236;
@@ -406,7 +408,7 @@ export function TimelineValidationPanel({ view, fallbackCounts, analysisStatus, 
 function MasterTimelineStudio(props: MasterTimelineStudioProps) {
   const {
     boardId, uploaded, duration, analysisStatus, timelineEvents, validation, approval, version,
-    masterTimeline, audioFileName, onUpload, onAnalyze, onDirectorPlan,
+    masterTimeline, audioFileName, onUpload, onAnalyze, onDirectorPlan, onSeekReady,
   } = props;
 
   const audioRef = useRef<HTMLAudioElement | null>(null);
@@ -458,6 +460,19 @@ function MasterTimelineStudio(props: MasterTimelineStudioProps) {
     fittedForRef.current = key;
     fit();
   }, [boardId, view.duration, fit]);
+
+  // Expose the internal audio seek to the parent (used by the Time-Aligned
+  // Lyrics & Discrepancy Audit so "click any line to seek master audio" works
+  // against the SAME authoritative clock this studio plays).
+  useEffect(() => {
+    if (!onSeekReady) return;
+    const el = audioRef.current;
+    if (!el) return;
+    const limit = Math.max(0, view.duration);
+    onSeekReady((t: number) => {
+      try { el.currentTime = clamp(t, 0, limit); } catch { /* not loaded yet */ }
+    });
+  }, [onSeekReady, view.duration]);
 
   // Preserve the time under the viewport centre across zoom changes.
   useLayoutEffect(() => {

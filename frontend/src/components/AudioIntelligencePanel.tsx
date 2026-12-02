@@ -1,14 +1,16 @@
 // Sanskriti KIDS — Audio Intelligence Panel entry point.
 // All 19 tracks are now rendered visually by MasterTimelineStudio over the
 // SAME MasterTimelineResponse object (no duplicate data, no new analysis).
-// This wrapper keeps the original props/handlers and the no-audio upload state.
+// This wrapper keeps the original props/handlers and the no-audio upload state,
+// and adds the Time-Aligned Lyrics & Discrepancy Audit over the same data.
 
 import { useCallback, useState } from "react";
 import { IconMusic } from "./Icons";
 import MasterTimelineStudio, {
   type TimelineTrackCounts, type TimelineValidation,
 } from "./MasterTimelineStudio";
-import type { MasterTimelineResponse } from "../api";
+import LyricDiscrepancyAudit from "./LyricDiscrepancyAudit";
+import type { MasterTimelineResponse, LyricTimelineLine } from "../api";
 
 export type { TimelineTrackCounts, TimelineValidation };
 
@@ -37,13 +39,27 @@ export type AudioIntelligencePanelProps = {
   onAnalyze: () => void;
   /** Callback when user clicks "Send Approved Timeline to AI Director" */
   onDirectorPlan: () => void;
+  /** Authoritative/original lyric text (Method B) the audit compares ASR heard text against. */
+  originalLyrics?: string;
+  /** Save the authoritative lyrics and re-align (server persists on the board). */
+  onSaveLyrics?: (lyrics: string) => Promise<void>;
+  /** Analysis source method, e.g. "audio_only" | "lyrics_plus_audio" | "whisperx". */
+  sourceMethod?: string | null;
 };
 
 const AudioIntelligencePanel: React.FC<AudioIntelligencePanelProps> = ({
   boardId, uploaded, duration, analysisStatus, timelineEvents, validation, approval, version,
   masterTimeline, audioFileName, onUpload, onAnalyze, onDirectorPlan,
+  originalLyrics, onSaveLyrics, sourceMethod,
 }) => {
   const [isAnalyzing, setIsAnalyzing] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
+  /** Seek function exposed by MasterTimelineStudio once its audio element is ready. */
+  const [seekAudio, setSeekAudio] = useState<((t: number) => void) | null>(null);
+
+  const registerSeek = useCallback((fn: (t: number) => void) => {
+    setSeekAudio(() => fn);
+  }, []);
 
   // The parent (DirectorPage) runs the real .wav → WhisperX → master-timeline
   // pipeline. The panel only forwards the picked file — no fake timers, no
@@ -53,23 +69,48 @@ const AudioIntelligencePanel: React.FC<AudioIntelligencePanelProps> = ({
     try { await onUpload(file); } finally { setIsAnalyzing(false); }
   }, [onUpload]);
 
+  // Save & Re-Align: delegates to the parent (which persists on the board) and
+  // tracks the in-flight state locally so the audit button disables itself.
+  const handleSaveLyrics = useCallback(async (lyrics: string) => {
+    if (!onSaveLyrics) return;
+    setIsSaving(true);
+    try { await onSaveLyrics(lyrics); } finally { setIsSaving(false); }
+  }, [onSaveLyrics]);
+
+  // The aligned lyric lines live inside the master-timeline response.
+  const auditLines: LyricTimelineLine[] = masterTimeline?.timeline?.lines || [];
+
   if (uploaded) {
     return (
-      <MasterTimelineStudio
-        boardId={boardId}
-        uploaded={uploaded}
-        duration={duration}
-        analysisStatus={analysisStatus}
-        timelineEvents={timelineEvents}
-        validation={validation}
-        approval={approval}
-        version={version}
-        masterTimeline={masterTimeline}
-        audioFileName={audioFileName}
-        onUpload={handleUpload}
-        onAnalyze={onAnalyze}
-        onDirectorPlan={onDirectorPlan}
-      />
+      <>
+        <MasterTimelineStudio
+          boardId={boardId}
+          uploaded={uploaded}
+          duration={duration}
+          analysisStatus={analysisStatus}
+          timelineEvents={timelineEvents}
+          validation={validation}
+          approval={approval}
+          version={version}
+          masterTimeline={masterTimeline}
+          audioFileName={audioFileName}
+          onUpload={handleUpload}
+          onAnalyze={onAnalyze}
+          onDirectorPlan={onDirectorPlan}
+          onSeekReady={registerSeek}
+        />
+        {auditLines.length > 0 && (
+          <LyricDiscrepancyAudit
+            lines={auditLines}
+            duration={duration}
+            onSeek={(t) => seekAudio?.(t)}
+            originalLyrics={originalLyrics ?? ""}
+            onSaveLyrics={handleSaveLyrics}
+            busy={isSaving}
+            sourceMethod={sourceMethod ?? null}
+          />
+        )}
+      </>
     );
   }
 
