@@ -224,6 +224,13 @@ import {
   approveGate,
 } from "../lib/director.mjs";
 import {
+  buildDirectorBlueprint,
+  syncBlueprintShotApprovals,
+  isBlueprintStale,
+  resolveBlueprintShotPrompt,
+  getBlueprintStatus,
+} from "../lib/director_timeline_blueprint.mjs";
+import {
   STORYBOARD_PHASES,
   normalizeStoryboardTimeline,
   storyboardBatchContext,
@@ -10916,6 +10923,31 @@ except Exception as e:
       board.migratedScenes = board.scenes.length;
       board.error = null;
       writeDirectorBoard(board);
+
+      // --- Timeline-derived blueprint: derived from the board's master
+      // timeline + scenes/shots, only LINKS to them (never rewrites them),
+      // and approved shots are frozen so re-derivation / refresh can never
+      // overwrite an approved shot's prompts or timing.
+      try {
+        // Board approval freezes every shot on the board.
+        for (const scene of board.scenes || []) {
+          for (const sh of scene.shots || []) {
+            if (sh && typeof sh === "object" && sh.approvalStatus !== "approved") {
+              sh.approvalStatus = "approved";
+            }
+          }
+        }
+        board.productionBlueprint = buildDirectorBlueprint(board);
+        syncBlueprintShotApprovals(board);
+        writeDirectorBoard(board);
+        if (pgUp) {
+          try { await pgUpsertDirectorBoard(board); }
+          catch (e) { console.warn("[pg] director board mirror failed after blueprint attach:", e.message); }
+        }
+      } catch (e) {
+        console.warn("[director] timeline blueprint attach failed:", e && e.message ? e.message : e);
+      }
+
       // Ensure the board row exists before the client saves its project. The
       // project PUT links by this stable board ID, even if the readable name
       // was edited or the async board mirror has not run yet.
@@ -10933,6 +10965,50 @@ except Exception as e:
         coverage_complete: !!(coverageAudit && coverageAudit.complete),
         per_scene_issues: perSceneIssues,
         validation: coverageValidation,
+      });
+    }
+
+    // ------------------------------------------------- Timeline-derived blueprint routes
+    // GET  /api/director/boards/:id/blueprint        — stored (or derived) blueprint + status
+    // POST /api/director/boards/:id/blueprint/refresh — force re-derivation from current sources
+    if (p.match(/^\/api\/director\/boards\/[^/]+\/blueprint$/) && req.method === "GET") {
+      const id = decodeURIComponent(p.split("/")[4] || "");
+      const board = readDirectorBoard(id);
+      if (!board) return json(res, 404, { error: "board not found" });
+      let blueprint = board.productionBlueprint;
+      if (!blueprint || isBlueprintStale(board)) {
+        blueprint = buildDirectorBlueprint(board);
+        syncBlueprintShotApprovals(board);
+        board.productionBlueprint = blueprint;
+        writeDirectorBoard(board);
+        if (pgUp) {
+          try { await pgUpsertDirectorBoard(board); }
+          catch (e) { console.warn("[pg] director board mirror failed on blueprint GET:", e.message); }
+        }
+      }
+      return json(res, 200, {
+        blueprint,
+        stale: isBlueprintStale(board),
+        status: getBlueprintStatus(board),
+      });
+    }
+    if (p.match(/^\/api\/director\/boards\/[^/]+\/blueprint\/refresh$/) && req.method === "POST") {
+      const id = decodeURIComponent(p.split("/")[4] || "");
+      const board = readDirectorBoard(id);
+      if (!board) return json(res, 404, { error: "board not found" });
+      // Re-derive from current sources (do not preserve a stale collaboration).
+      const blueprint = buildDirectorBlueprint(board, { preserveExistingCollaboration: false });
+      syncBlueprintShotApprovals(board);
+      board.productionBlueprint = blueprint;
+      writeDirectorBoard(board);
+      if (pgUp) {
+        try { await pgUpsertDirectorBoard(board); }
+        catch (e) { console.warn("[pg] director board mirror failed on blueprint refresh:", e.message); }
+      }
+      return json(res, 200, {
+        blueprint,
+        stale: isBlueprintStale(board),
+        status: getBlueprintStatus(board),
       });
     }
     // ------------------------------------------------- Sanskriti Kids Studio
