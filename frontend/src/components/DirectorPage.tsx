@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
 import {
-  alertServiceError, directorAddEntry, directorAnalyze, directorAnalyzeLive, directorApprove, directorAssets, directorBiblePreview, directorBoard, directorBoards, directorDeleteBoard, directorOptimizePrompt, directorOptimizeFullPrompt,
+  alertServiceError, directorAddEntry, directorAddManualEntry, directorAnalyze, directorAnalyzeLive, directorApprove, directorAssets, directorBiblePreview, directorBoard, directorBoards, directorDeleteBoard, directorOptimizePrompt, directorOptimizeFullPrompt,
   directorDuplicateBoard, directorLive, directorPromptPreview, directorRegenEntry, directorRegenScene, directorScenes, directorSongUrl, directorUpdateBoard, fmtRelative, directorDisplayId, getScenario, listOutputs, outScenario, folderOf, saveScenario, suggestDirectorInstructions,
-  uploadLyricAudio, startWhisperXAnalysis, getWhisperXJobStatus, directorMasterTimeline, approveMasterTimeline, listScenarios, saveOriginalLyrics,
+  uploadLyricAudio, startWhisperXAnalysis, getWhisperXJobStatus, directorMasterTimeline, listScenarios,
   directorGenerateAssets, directorApproveAssets, directorSkipAssets, directorRegenerateAsset, directorUploadAsset, directorAssetFileUrl,
   directorStoryboardCoverage, directorStoryboardValidate, directorStoryboardRepair,
   type DirectorAssetProduction, type DirectorApprovalIssue, type DirectorBoard, type DirectorBoardMeta, type DirectorMasterAsset, type DirectorEntryKind, type DirectorInput, type DirectorLive, type DirectorPromptOptimizeFull, type DirectorPromptPreview, type DirectorScene, type DirectorShot, type DirectorStoryboardCoverage, type DirectorStoryboardRepairResponse, type DirectorStoryboardValidation, type ImageMode, type MasterTimelineResponse,
@@ -12,7 +12,7 @@ import type { Scenario } from "../types";
 import { useDialog } from "./Dialog";
 import { IconCheck, IconClapper, IconFilm, IconFolder, IconPanel, IconRefresh, IconSparkles, IconTrash, IconUpload, Spinner } from "./Icons";
 import Collapse from "./Collapse";
-import AudioIntelligencePanel from "./AudioIntelligencePanel";
+import SynchronizedAVTimeline from "./SynchronizedAVTimeline";
 import BatchSizeSelect, { SCENE_BATCH } from "./BatchSizeSelect";
 import DirectorGeneration from "./DirectorGeneration";
 import Lightbox, { type PreviewItem } from "./Lightbox";
@@ -22,18 +22,20 @@ import {
   type GenerationProgress,
 } from "./GenerationProgressBar";
 
-type DirectorTabId = "brief" | "audio" | "assets" | "scenes" | "media" | "export";
+type DirectorTabId = "brief" | "assets" | "av" | "scenes" | "media" | "export";
 type DirectorTabStatus = "approved" | "pending" | "running";
-type DirectorImportTabId = "brief" | "audio" | "assets" | "scenes";
+type DirectorImportTabId = "brief" | "assets" | "av" | "scenes";
+// The tab order IS the execution order: Brief → Audio Upload →
+// Characters & World → Generate Scenes → Generate Media → Export.
 const DIRECTOR_IMPORT_TABS: { id: DirectorImportTabId; label: string }[] = [
   { id: "brief", label: "Brief" },
-  { id: "audio", label: "Audio Analysis" },
+  { id: "av", label: "Audio Upload" },
   { id: "assets", label: "Characters & World" },
   { id: "scenes", label: "Generate Scenes" },
 ];
 const DIRECTOR_TABS: { id: DirectorTabId; label: string }[] = [
   { id: "brief", label: "Brief" },
-  { id: "audio", label: "Audio Analysis" },
+  { id: "av", label: "Audio Upload" },
   { id: "assets", label: "Characters & World" },
   { id: "scenes", label: "Generate Scenes" },
   { id: "media", label: "Generate Media" },
@@ -53,10 +55,24 @@ function processedDirectorImports(source: DirectorBoard | null): DirectorImportT
   ));
   const done: DirectorImportTabId[] = [];
   if (input.story?.trim() && blueprint) done.push("brief");
-  if (input.songAnalysis || raw.audioTimeline || source.lyric_timeline?.lines?.length) done.push("audio");
+  if (input.songAnalysis || raw.audioTimeline || source.lyric_timeline?.lines?.length) done.push("av");
   if (hasAssets) done.push("assets");
   if (source.scenes?.length) done.push("scenes");
   return done;
+}
+
+/** The first stage that still needs work, in the execution order:
+ *  Brief → Audio Upload → Characters & World → Generate Scenes. Plain story
+ *  boards (no song, no narration audio) skip Audio Upload automatically. */
+function firstPendingDirectorStage(source: DirectorBoard): DirectorTabId {
+  const done = processedDirectorImports(source);
+  const raw = source as DirectorBoard & { processedTabs?: string[] };
+  const input = source.input as DirectorInput & { song?: unknown; whisperxAudio?: unknown; sourceAudio?: unknown };
+  if (!done.includes("brief")) return "brief";
+  if (!done.includes("av") && !raw.processedTabs?.includes("audio")
+    && Boolean(input.song || input.whisperxAudio || input.sourceAudio)) return "av";
+  if (!done.includes("assets")) return "assets";
+  return "scenes";
 }
 
 /** Clock label for a duration in seconds: 447 -> "7m 45s", 45 -> "45s". */
@@ -813,31 +829,11 @@ const BOARD_STATUS: Record<string, { label: string; cls: string }> = {
   "approved-partial": { label: "Approved · partial", cls: "done" },
 };
 const boardStatusOf = (s: string) => BOARD_STATUS[s] ?? { label: s, cls: "" };
-// ----- Audio Intelligence: real .wav upload → WhisperX → 19-track timeline -----
-// The panel uploads the .wav to POST /api/director/boards/:id/audio-upload,
-// runs POST .../whisperx/analyze, polls the job, then reads the derived
-// master timeline from GET .../master-timeline. Every count below comes from
-// that real server response — never mocked.
-type TimelineTrackCounts = {
-  lyrics: number; word_timings: number; speaker_events: number;
-  narrative_events: number; character_appearances: number;
-  character_actions: number; emotions: number;
-  dialogue_performance: number; choreography: number;
-  camera_direction: number; scene_timeline: number;
-  shot_timeline: number; lip_sync: number; sound_effects: number;
-  video_assets: number; transitions: number; subtitles: number;
-  original_audio: number; music_structure: number;
-};
-const EMPTY_TRACK_COUNTS: TimelineTrackCounts = {
-  lyrics: 0, word_timings: 0, speaker_events: 0,
-  narrative_events: 0, character_appearances: 0,
-  character_actions: 0, emotions: 0,
-  dialogue_performance: 0, choreography: 0,
-  camera_direction: 0, scene_timeline: 0,
-  shot_timeline: 0, lip_sync: 0, sound_effects: 0,
-  video_assets: 0, transitions: 0, subtitles: 0,
-  original_audio: 0, music_structure: 0,
-};
+// ----- Synchronized Audio-Visual Timeline: the .wav upload → WhisperX →
+// master audio analysis flow now lives inside the dedicated tab (the old
+// "Audio Analysis" tab and its 19-track DAW were removed). The timeline
+// state itself is owned by the tab component; only the shared audio state
+// (upload/progress/approval handoff) stays here.
 const fileToDataUrl = (file: File, onProgress?: (percent: number) => void): Promise<string> =>
   new Promise<string>((resolve, reject) => {
     const r = new FileReader();
@@ -863,40 +859,6 @@ async function waitForWhisperXJob(boardId: string, jobId: string, onProgress?: (
   }
   throw new Error("WhisperX analysis timed out — check the server log and retry.");
 }
-// Per-track event counts derived from the REAL master-timeline response.
-// Tracks the server does not emit as separate events stay 0 (honest, not mocked).
-function deriveTrackCounts(mt: MasterTimelineResponse): TimelineTrackCounts {
-  const lines = mt.timeline?.lines || [];
-  const segments = mt.master?.segments || [];
-  const clips = mt.master?.clips || [];
-  const sceneMap = mt.timeline?.scene_map || [];
-  const wordCount = lines.reduce((n, l) => n + (l.words?.length || 0), 0);
-  const scenes = new Set(sceneMap.map((s) => s.scene_number).filter((n) => n != null));
-  const chars = new Set(segments.map((s) => s.character_id).filter(Boolean));
-  const vocalSegs = segments.filter((s) => s.type === "singing" || s.type === "dialogue" || s.type === "mixed");
-  return {
-    lyrics: lines.length,
-    word_timings: wordCount,
-    speaker_events: segments.filter((s) => s.speaker).length,
-    narrative_events: (mt.timeline?.actions || []).length,
-    character_appearances: chars.size,
-    character_actions: segments.filter((s) => s.action).length,
-    emotions: segments.filter((s) => s.expression).length,
-    dialogue_performance: vocalSegs.length,
-    choreography: 0,
-    camera_direction: segments.filter((s) => s.camera).length,
-    scene_timeline: scenes.size,
-    shot_timeline: clips.length,
-    lip_sync: vocalSegs.reduce((n, s) => n + (s.words?.length || 0), 0),
-    sound_effects: 0,
-    video_assets: 0,
-    transitions: clips.length > 0 ? clips.length - 1 : 0,
-    subtitles: lines.length,
-    original_audio: mt.whisperx_audio_url ? 1 : 0,
-    music_structure: segments.length,
-  };
-}
-
 export default function DirectorPage({ onOpenProject, onProjectsChanged, onPlanningProgress, imageMode, onImageMode, requestedBoard, onSelectedBoardChange }: {
   onOpenProject: (name: string) => void;
   onProjectsChanged: () => void;
@@ -1049,25 +1011,19 @@ export default function DirectorPage({ onOpenProject, onProjectsChanged, onPlann
       Consistent
     </label>
   );
-  // ----- Audio Intelligence state (Part 5 & 6) -----
+  // ----- Synchronized Audio-Visual Timeline shared state -----
+  // Step 1 (audio upload + WhisperX analysis) is owned by the timeline tab;
+  // the parent keeps only what the OTHER tabs and the handoff need.
   const [audioUploaded, setAudioUploaded] = useState(false);
   const [audioDuration, setAudioDuration] = useState(0);
-  const [audioMeta, setAudioMeta] = useState<{ file: string; fileName: string } | null>(null);
-  const [audioAnalysisStatus, setAudioAnalysisStatus] = useState<"pending" | "generated" | "validated" | "approved" | "failed">("pending"); // "pending"|"generated"|"validated"|"approved"|"failed"
   const [audioBusy, setAudioBusy] = useState(false);
   const [audioProgressPct, setAudioProgressPct] = useState(0);
-  const [timelineEventsCount, setTimelineEventsCount] = useState<TimelineTrackCounts>(EMPTY_TRACK_COUNTS);
-  const [timelineValidation, setTimelineValidation] = useState({ valid: true, warnings: [] as string[] });
   const [timelineApproval, setTimelineApproval] = useState<"pending" | "approved" | "revision_required">("pending");
-  const [timelineVersion, setTimelineVersion] = useState(0);
-  // The full server response — the single source of truth for the visual
-  // 19-track timeline. Only read through the UI adapter; never mutated here.
+  // The full server master-timeline response — drives the Generate Scenes
+  // "audio timing" status text (approved windows vs estimates). Read-only.
   const [masterTimeline, setMasterTimeline] = useState<MasterTimelineResponse | null>(null);
-  // Authoritative/original lyrics (Method B): what the discrepancy audit compares
-  // ASR-heard text against. Defaults to the stored lyric_text lines; persists on the board.
-  const [originalLyrics, setOriginalLyrics] = useState("");
-  const [directorConsumption, setDirectorConsumption] = useState<"idle" | "consuming" | "planning" | "consumed">("idle");
-  const [directorBusy, setDirectorBusy] = useState<"load" | "model" | "planning" | "consumed">("load");
+  // One-line feedback from the timeline tab (success notices from edits).
+  const [avNotice, setAvNotice] = useState("");
   const cancelRef = useRef(false);
   const abortRef = useRef<AbortController | null>(null);
   // Planning progress for the menu's Progress Status (total + per-scene Time
@@ -1146,9 +1102,18 @@ export default function DirectorPage({ onOpenProject, onProjectsChanged, onPlann
   const [sceneDraft, setSceneDraft] = useState<Partial<DirectorScene>>({});
   const [dialogueDraft, setDialogueDraft] = useState("");
   const [regenScene, setRegenScene] = useState<number | null>(null);
-  // AI append (Add Character / Location / Object): one LLM call that reads
+  // AI append (Add AI Character / Location / Object): one LLM call that reads
   // the master input + already-generated bible and appends a single entry.
   const [addingEntry, setAddingEntry] = useState<DirectorEntryKind | null>(null);
+  // MANUAL add (Add Character / Location / Object): the user authors the
+  // entry — name + generation prompt + optional reference image. Saved
+  // without an LLM call; the image becomes the asset's first reference
+  // version (version auto-set server-side, status review).
+  const [manualEntry, setManualEntry] = useState<DirectorEntryKind | null>(null);
+  const [manualName, setManualName] = useState("");
+  const [manualPrompt, setManualPrompt] = useState("");
+  const [manualImage, setManualImage] = useState<{ dataUrl: string; fileName: string } | null>(null);
+  const [manualSaving, setManualSaving] = useState(false);
   // Per-card AI regenerate (one bible entry rewritten in place).
   const [regenEntry, setRegenEntry] = useState<{ kind: DirectorEntryKind; index: number } | null>(null);
   // Per-character CHARACTER CONSISTENCY popup (prompt + editable rules).
@@ -1430,23 +1395,21 @@ export default function DirectorPage({ onOpenProject, onProjectsChanged, onPlann
     if (busy) return; // never switch boards mid-plan/mid-approve
     currentBoardIdRef.current = id;
     onSelectedBoardChange?.(id);
-    setActiveDirectorTab("scenes");
     setError("");
     setStoppedNote(null);
-    // Reset the .wav / 19-track panel — reloaded from the server below when
-    // the board already carries an uploaded audio.
-    setAudioUploaded(false); setAudioDuration(0); setAudioMeta(null);
+    // Reset the audio handoff state — reloaded from the server below when the
+    // board already carries an uploaded audio.
+    setAudioUploaded(false); setAudioDuration(0);
     setMasterTimeline(null);
-    setOriginalLyrics("");
     setSelectedSceneNumbers(new Set());
-    setAudioAnalysisStatus("pending"); setTimelineEventsCount(EMPTY_TRACK_COUNTS);
-    setTimelineValidation({ valid: true, warnings: [] });
-    setTimelineApproval("pending"); setTimelineVersion(0);
-    setDirectorConsumption("idle"); setDirectorBusy("load");
+    setTimelineApproval("pending");
     setAssetProduction(null); setAssetBusy(false);
     try {
       const b = await directorBoard(id);
       if (!setCurrentBoard(b, id)) return; // another board was opened meanwhile
+      // Open the first stage that still needs work, in the execution order
+      // (Brief → Audio Upload → Characters & World → Generate Scenes).
+      setActiveDirectorTab(firstPendingDirectorStage(b));
       void refreshApprovalCheck(id);
       void loadAssetProduction(id);
       // Surface a server-side batch note (e.g. salvaged partial batch).
@@ -1457,32 +1420,18 @@ export default function DirectorPage({ onOpenProject, onProjectsChanged, onPlann
         const input = (b.input || {}) as {
           whisperxAudio?: { durationSeconds?: number; file?: string; fileName?: string };
           sourceAudio?: { durationSeconds?: number; file?: string; fileName?: string };
-          originalLyricsInput?: string;
         };
         const audio = input.whisperxAudio || input.sourceAudio;
         if (audio?.file) {
           setAudioUploaded(true);
           setAudioDuration(Number(audio.durationSeconds) || 0);
-          setAudioMeta({ file: String(audio.file), fileName: String(audio.fileName || "audio.wav") });
-          setTimelineVersion(1);
         }
         try {
           const mt = await directorMasterTimeline(b.id);
           setMasterTimeline(mt);
-          // Authoritative/original lyrics for the discrepancy audit: the board's
-          // saved original lyrics win; otherwise fall back to the stored lines.
-          setOriginalLyrics(
-            String(input.originalLyricsInput || "")
-            || (mt.timeline?.lines || []).map((l) => l.lyric_text).filter(Boolean).join("\n"),
-          );
-          if (mt.master || (mt.timeline?.lines?.length || 0) > 0) {
-            setTimelineEventsCount(deriveTrackCounts(mt));
-            const v = mt.validation;
-            setTimelineValidation({ valid: (v?.ok ?? true) && (v?.errors?.length || 0) === 0, warnings: [...(v?.warnings || []), ...(v?.errors || [])] });
-            setTimelineApproval(mt.master?.approved ? "approved" : "pending");
-            setAudioAnalysisStatus(mt.master ? "validated" : "generated");
-            if (mt.master?.approved) setDirectorConsumption("consumed");
-          }
+          // The approved lyric-timeline master drives scene timing; the AV
+          // tab's approval mirrors it (see the server av-timeline approve).
+          setTimelineApproval(mt.master?.approved ? "approved" : "pending");
         } catch { /* timeline stays pending until analyzed */ }
       } catch { /* audio panel stays in the empty state */ }
       setSelectedScene(0);
@@ -1503,18 +1452,13 @@ export default function DirectorPage({ onOpenProject, onProjectsChanged, onPlann
   // .wav upload → POST audio-upload → POST whisperx/analyze → poll job →
   // GET master-timeline (the derived 19-track timeline). No mocks.
 
-  // Re-read the derived master timeline into the panel (counts + validation).
-  // Returns true when a master timeline exists.
+  // Re-read the derived master timeline (the approved lyric-timeline master
+  // drives Generate Scenes timing). Returns true when a master timeline exists.
   const refreshTimelineFromServer = useCallback(async (): Promise<boolean> => {
     if (!board) return false;
     const mt = await directorMasterTimeline(board.id);
     setMasterTimeline(mt);
-    setTimelineEventsCount(deriveTrackCounts(mt));
-    const v = mt.validation;
-    const warnings = [...(v?.warnings || []), ...(v?.errors || [])];
-    setTimelineValidation({ valid: (v?.ok ?? true) && (v?.errors?.length || 0) === 0, warnings });
     setTimelineApproval(mt.master?.approved ? "approved" : "pending");
-    setAudioAnalysisStatus("validated");
     return !!mt.master;
   }, [board]);
 
@@ -1530,13 +1474,8 @@ export default function DirectorPage({ onOpenProject, onProjectsChanged, onPlann
     }
     setError("");
     setAudioUploaded(false);
-    setAudioMeta(null);
     setMasterTimeline(null);
-    setAudioAnalysisStatus("generated");
-    setTimelineVersion(0);
     setTimelineApproval("pending");
-    setTimelineValidation({ valid: true, warnings: [] });
-    setDirectorConsumption("consuming");
     setAudioBusy(true);
     setAudioProgressPct(0);
     try {
@@ -1546,39 +1485,34 @@ export default function DirectorPage({ onOpenProject, onProjectsChanged, onPlann
       setAudioProgressPct(30);
       setAudioUploaded(true);
       setAudioDuration(up.durationSeconds);
-      setAudioMeta({ file: up.file, fileName: up.fileName });
-      setTimelineVersion(1);
       // 2. Start WhisperX analysis (board language pin rides along when set)
       const lang = (board.input as unknown as { semanticsLanguage?: string } | null | undefined)?.semanticsLanguage;
       const started = await startWhisperXAnalysis(board.id, lang && lang !== "auto" ? { language: lang } : {});
       // 3. Wait for transcription + alignment + master-timeline derivation
       await waitForWhisperXJob(board.id, started.jobId, setAudioProgressPct);
       try { const fresh = await directorBoard(board.id); setCurrentBoard(fresh, board.id); } catch { /* keep current board */ }
-      // 4. Read the REAL derived 19-track timeline into the panel
+      // 4. Read the derived master timeline into the parent (scene-timing status)
       const hasMaster = await refreshTimelineFromServer();
       if (!hasMaster) throw new Error("analysis finished but no master timeline was derived — check the server log");
       setAudioProgressPct(100);
-      setDirectorConsumption("consumed");
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e);
       setError(msg);
-      setTimelineValidation({ valid: false, warnings: [msg] });
       setTimelineApproval("revision_required");
-      setAudioAnalysisStatus("failed");
     } finally {
       setAudioBusy(false);
     }
   }, [board, refreshTimelineFromServer]);
 
+  // Re-run the WhisperX analysis on the uploaded audio (escape hatch for a
+  // stale/failed analysis before generating the synchronized timeline).
   const handleAnalyzeTimeline = useCallback(async () => {
     if (!board) { setError("Open a Director board first."); return; }
-    if (!audioUploaded) { setError("Upload the .wav first — the 19-track timeline is built from it."); return; }
-    if (timelineApproval === "approved") return; // already approved
+    if (!audioUploaded) { setError("Upload the audio first — the timeline is built from it."); return; }
     setError("");
     setAudioBusy(true);
     setAudioProgressPct(0);
     try {
-      // If nothing was derived yet (e.g. after a re-upload), run analysis now.
       const mt = await directorMasterTimeline(board.id);
       if (!mt.master) {
         const started = await startWhisperXAnalysis(board.id, {});
@@ -1587,70 +1521,25 @@ export default function DirectorPage({ onOpenProject, onProjectsChanged, onPlann
       const hasMaster = await refreshTimelineFromServer();
       if (!hasMaster) throw new Error("Analysis completed but no master timeline was returned.");
       setAudioProgressPct(100);
-      setDirectorConsumption("consumed");
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e);
       setError(msg);
-      setTimelineValidation({ valid: false, warnings: [msg] });
       setTimelineApproval("revision_required");
-      setAudioAnalysisStatus("failed");
     } finally {
       setAudioBusy(false);
     }
-  }, [board, audioUploaded, timelineApproval, refreshTimelineFromServer]);
-
-  // Save the authoritative/original lyrics (Method B) on the board. The stored
-  // lyric_text/heard_text per line is compared on read by the discrepancy audit.
-  const handleSaveLyrics = useCallback(async (lyrics: string) => {
-    if (!board) { setError("Open a Director board first, then save the lyrics."); return; }
-    try {
-      const saved = await saveOriginalLyrics(board.id, lyrics);
-      setOriginalLyrics(saved.originalLyrics ?? lyrics);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
-    }
-  }, [board]);
-
-  const handleSendToDirector = useCallback(async () => {
-    if (!board) { setError("Open a Director board first."); return; }
-    if (!audioUploaded) { setError("Upload the .wav first — the 19-track timeline is built from it."); return; }
-    setDirectorBusy("model");
-    setError("");
-    try {
-      // The APPROVED master timeline drives timing: approve server-side first
-      // (the server snaps scene/shot windows onto the approved segments).
-      // Scene planning then reads those approved windows automatically.
-      let mt = await directorMasterTimeline(board.id);
-      if (!mt.master) throw new Error("No master timeline yet — run Analyze Audio & Build 19-Track Timeline first.");
-      if (!mt.master.approved) {
-        const ap = await approveMasterTimeline(board.id);
-        mt = { ...mt, master: ap.master };
-      }
-      setTimelineApproval("approved");
-      const master = mt.master;
-      if (!master) throw new Error("No master timeline yet — run Analyze Audio & Build 19-Track Timeline first.");
-      // Counts + validation come from the freshly approved server response —
-      // the server is the timing authority (it snaps scene/shot windows onto
-      // these approved segments on the approve route).
-      setTimelineEventsCount(deriveTrackCounts(mt));
-      setMasterTimeline(mt);
-      setDirectorBusy("planning");
-      setDirectorConsumption("planning");
-      try { const fresh = await directorBoard(board.id); setCurrentBoard(fresh, board.id); } catch { /* keep current board */ }
-      try { await refreshTimelineFromServer(); } catch { /* counts already set */ }
-      setDirectorBusy("consumed");
-      setDirectorConsumption("consumed");
-      setError("Timeline sent to AI Director successfully — cinematic planning ready.");
-      // Audio Analysis is optional. Once its approved timeline is handed to
-      // the Director, the next actionable stage is the AI-extracted cast/world
-      // rows waiting for reference images.
-      setActiveDirectorTab("assets");
-    } catch (e) {
-      const msg = e instanceof Error ? e.message : String(e);
-      setError(msg);
-      setDirectorBusy("load");
-    }
   }, [board, audioUploaded, refreshTimelineFromServer]);
+
+  // The timeline tab's approval froze the handoff package (and the server
+  // mirrored the approval onto the board's lyric timeline). Refresh the board
+  // and open Characters & World — the next stage in the execution order.
+  const handleAVApproved = useCallback(async () => {
+    if (!board) return;
+    setTimelineApproval("approved");
+    try { const fresh = await directorBoard(board.id); setCurrentBoard(fresh, board.id); } catch { /* keep current board */ }
+    try { await refreshTimelineFromServer(); } catch { /* keep the previous status */ }
+    setActiveDirectorTab("assets");
+  }, [board, refreshTimelineFromServer]);
 
   const doAnalyze = async (promptOverride?: string) => {
     if (busy) return;
@@ -1682,10 +1571,10 @@ export default function DirectorPage({ onOpenProject, onProjectsChanged, onPlann
       const b = await directorAnalyze(input, promptOverride?.trim() ? promptOverride : undefined, liveId);
       setCurrentBoard(b); // fresh board — claim it before the audit runs
       void refreshApprovalCheck(b.id);
-      // Audio Analysis is skippable: after the Director finishes extracting
-      // the bible, open Characters & World (the next actionable tab) so the
-      // user can review/upload references before planning scenes.
-      setActiveDirectorTab("assets");
+      // After the Director finishes extracting the bible, open the next stage
+      // in the execution order — Audio Upload when the brief carries a
+      // song/narration audio, otherwise Characters & World directly.
+      setActiveDirectorTab(firstPendingDirectorStage(b));
       setSelectedScene(0);
       setSelectedSceneNumbers(new Set());
       setAssetProduction(null);
@@ -1720,13 +1609,29 @@ export default function DirectorPage({ onOpenProject, onProjectsChanged, onPlann
     } catch (e) { reportError(e); }
     finally { setAssetBusy(false); }
   };
-  const doApproveAssets = async (ids?: string[]) => {
+  const doApproveAssets = async (
+    ids?: string[],
+    versions?: Record<string, { version: number; reference: string }>,
+  ) => {
     if (!board || assetBusy || busy) return;
     setAssetBusy(true);
     setError("");
     try {
-      const r = await directorApproveAssets(board.id, ids);
-      setAssetProduction(r.production);
+      const r = await directorApproveAssets(board.id, ids, versions);
+      // Reload: the action route returns the raw state, while the versioned
+      // view (image_versions + the approved-version badge) comes from the
+      // read route — the picker must show the new approved chip immediately.
+      await loadAssetProduction(board.id);
+      if (r.pinned?.length) {
+        // Drop the local override for pinned assets: the versioned view now
+        // carries the approved reference, so the picker falls back to the
+        // approved (default) selection.
+        setSelectedAssetVersions((cur) => {
+          const next = { ...cur };
+        for (const assetId of r.pinned ?? []) delete next[`${board.id}:${assetId}`];
+          return next;
+        });
+      }
     } catch (e) { reportError(e); }
     finally { setAssetBusy(false); }
   };
@@ -2136,6 +2041,67 @@ export default function DirectorPage({ onOpenProject, onProjectsChanged, onPlann
     }
   };
 
+  // MANUAL add: the user's own name + prompt (+ optional reference image)
+  // — no LLM. The server normalizes, dedupes ids/names and stores an attached
+  // image as the asset's first reference version; everything downstream
+  // (Generate/Approve assets, scene planning, consistency) then behaves
+  // exactly as for an AI-added entry.
+  const openManualEntry = (kind: DirectorEntryKind) => {
+    setManualEntry(kind);
+    setManualName("");
+    setManualPrompt("");
+    setManualImage(null);
+  };
+
+  const readManualImage = (file: File | undefined) => {
+    if (!file) return;
+    if (!/^image\/(png|jpeg|jpg|webp)$/i.test(file.type)) { setError("The reference image must be a PNG, JPG or WebP file."); return; }
+    if (file.size > 12 * 1024 * 1024) { setError("The reference image must be under 12 MB."); return; }
+    const reader = new FileReader();
+    reader.onload = () => setManualImage({ dataUrl: String(reader.result || ""), fileName: file.name });
+    reader.onerror = () => setError("Reading the image failed — try another file.");
+    reader.readAsDataURL(file);
+  };
+
+  const submitManualEntry = async (generateImage = false) => {
+    if (!board || !manualEntry || manualSaving) return;
+    const name = manualName.trim();
+    if (!name) { setError("Enter a name before saving."); return; }
+    setManualSaving(true);
+    setError("");
+    try {
+      const res = await directorAddManualEntry(board.id, manualEntry, {
+        name,
+        prompt: manualPrompt.trim(),
+        ...(manualImage?.dataUrl ? { image: manualImage.dataUrl } : {}),
+      });
+      setCurrentBoard(res.board, board.id);
+      void loadAssetProduction(board.id);
+      await refreshBoards();
+      setManualEntry(null);
+      setManualImage(null);
+      const label = res.added?.name || name;
+      const v = res.upload?.version;
+      dialog.alert(
+        `${label} added to the board${v ? ` — reference image saved as version ${v}` : ""}.`,
+        { tone: "success", title: "Entry added" },
+      );
+      // Save & Generate Image: render the master still from the saved prompt
+      // right away (the same render path the per-card prompt editor uses).
+      if (generateImage && res.added?.assetId) {
+        if (!manualPrompt.trim()) {
+          reportError(new Error("No generation prompt was entered — enter a prompt and use the card's Generate image button."));
+        } else {
+          void doGenerateAssets([res.added.assetId]);
+        }
+      }
+    } catch (e) {
+      reportError(e);
+    } finally {
+      setManualSaving(false);
+    }
+  };
+
   // AI rewrite: the server re-reads the story/lyrics + master settings +
   // the full bible and swaps in a richer rewrite of the selected entry.
   // The id is pinned server-side so scene references keep working.
@@ -2533,7 +2499,7 @@ export default function DirectorPage({ onOpenProject, onProjectsChanged, onPlann
       const proceed = await dialog.confirm(
         `This storyboard has validation issues:\n\n${issueLines}\n\nApprove anyway? Issues are shown per-scene in the workspace and will not block generation.` +
         `\n\nCreates project "${board.input.title}" with ${board.scenes.length} scenes (${beats}/${total} shots), then opens it in the workspace for generation.${shotNote}${songNote}${dlgNote}${chainNote}`,
-        { title: "Approval issues — proceed anyway?", tone: "warn", okText: "Approve Anyway", cancelText: "Keep editing" }
+        { title: "Approval issues — proceed anyway?", tone: "warning", okText: "Approve Anyway", cancelText: "Keep editing" }
       );
       if (!proceed) return;
     } else {
@@ -2579,7 +2545,7 @@ export default function DirectorPage({ onOpenProject, onProjectsChanged, onPlann
       const issueLines = [...approvalErrors, ...approvalWarnings].map((i) => `• ${i.code}: ${i.message}`).slice(0, 8).join("\n");
       const proceed = await dialog.confirm(
         `This storyboard has validation issues:\n\n${issueLines}\n\nMigrate anyway?`,
-        { title: "Migration issues — proceed anyway?", tone: "warn", okText: "Migrate Anyway", cancelText: "Keep editing" }
+        { title: "Migration issues — proceed anyway?", tone: "warning", okText: "Migrate Anyway", cancelText: "Keep editing" }
       );
       if (!proceed) return;
     } else {
@@ -3002,6 +2968,24 @@ export default function DirectorPage({ onOpenProject, onProjectsChanged, onPlann
     || assetProduction?.jobs?.some((job) => job.asset_id === asset.id && (job.status === "PENDING" || job.status === "PROCESSING"))
   ));
   const assetVersionKey = (asset: DirectorMasterAsset) => `${board?.id ?? "board"}:${asset.id}`;
+  // Approval pins the render the user is LOOKING at: every review-ready
+  // asset's currently selected version (the picker's choice — latest unless
+  // an older version was picked) is sent with the approve call, so the
+  // project migration imports the approved image exactly. A newer
+  // regeneration can never silently replace the approved master.
+  const selectedAssetVersionPins = (): Record<string, { version: number; reference: string }> | undefined => {
+    const pins: Record<string, { version: number; reference: string }> = {};
+    for (const asset of masterAssetsReady) {
+      const versions = asset.image_versions?.length
+        ? asset.image_versions
+        : asset.reference ? [{ version: asset.version || 1, reference: asset.reference }] : [];
+      const chosen = selectedAssetVersions[assetVersionKey(asset)];
+      const picked = (typeof chosen === "number" ? versions.find((item) => item.version === chosen) : null)
+        || versions[versions.length - 1];
+      if (picked?.reference) pins[asset.id] = { version: Number(picked.version) || 1, reference: picked.reference };
+    }
+    return Object.keys(pins).length ? pins : undefined;
+  };
   const renderMasterAssetDetails = (asset: DirectorMasterAsset | undefined) => {
     if (!asset) return null;
     const rendering = masterAssetRendering(asset);
@@ -3045,22 +3029,53 @@ export default function DirectorPage({ onOpenProject, onProjectsChanged, onPlann
             {rendering ? <><span className="dir-asset-rendering-spinner" /> Generating image…</> : "No master image yet"}
           </div>
         )}
-        {showVersionPicker && versions.length > 0 && (
-          <div className="dir-asset-versions" role="group" aria-label={`${asset.name} image versions`}>
-            <span className="dir-asset-versions-label">Versions</span>
-            {versions.map((item) => (
-              <button
-                key={`${asset.id}-v${item.version}`}
-                type="button"
-                className={`dir-asset-version${selectedImage?.version === item.version ? " selected" : ""}`}
-                aria-pressed={selectedImage?.version === item.version}
-                title={`Show ${asset.name} image version ${item.version}`}
-                onClick={() => setSelectedAssetVersions((current) => ({ ...current, [assetVersionKey(asset)]: item.version }))}
-              >{item.reference_id || `v${item.version}`}</button>
-            ))}
-            <span className="dir-asset-latest-note">Latest selected by default</span>
-          </div>
-        )}
+        {showVersionPicker && versions.length > 0 && (() => {
+          // The APPROVED render is what the workspace and the migrated
+          // project anchor on — the picker marks its chip so the user can
+          // always see which image is approved.
+          const approvedVersion = asset.approved_version
+            ?? (asset.status === "approved" ? asset.version : null);
+          const shownIsApproved = selectedImage != null && approvedVersion != null
+            && selectedImage.version === approvedVersion;
+          return (
+            <div className="dir-asset-versions" role="group" aria-label={`${asset.name} image versions`}>
+              <span className="dir-asset-versions-label">Versions</span>
+              {versions.map((item) => {
+                const isApproved = approvedVersion != null && item.version === approvedVersion;
+                return (
+                  <button
+                    key={`${asset.id}-v${item.version}`}
+                    type="button"
+                    className={`dir-asset-version${selectedImage?.version === item.version ? " selected" : ""}${isApproved ? " approved" : ""}`}
+                    aria-pressed={selectedImage?.version === item.version}
+                    title={isApproved
+                      ? `v${item.version} is the APPROVED image (the project anchors on it)`
+                      : `Show ${asset.name} image version ${item.version}`}
+                    onClick={() => setSelectedAssetVersions((current) => ({ ...current, [assetVersionKey(asset)]: item.version }))}
+                  >{isApproved ? <IconCheck size={10} /> : null}{item.reference_id || `v${item.version}`}</button>
+                );
+              })}
+              {asset.status === "approved" && selectedImage && !shownIsApproved && (
+                <button
+                  type="button"
+                  className="dir-asset-version dir-asset-version-set"
+                  disabled={busy != null || assetBusy}
+                  onClick={() => void doApproveAssets([asset.id], {
+                    [asset.id]: { version: Number(selectedImage.version) || 1, reference: selectedImage.reference },
+                  })}
+                  title={`Make v${selectedImage.version} the approved image — the project will anchor on it from now on`}
+                >
+                  <IconCheck size={10} /> Set as approved
+                </button>
+              )}
+              <span className="dir-asset-latest-note">
+                {asset.status === "approved"
+                  ? `✓ v${approvedVersion} is approved · pick another and press “Set as approved” to change it`
+                  : "Latest selected by default · the shown version is the one approval pins"}
+              </span>
+            </div>
+          );
+        })()}
         <details className="dir-master-asset-prompt">
           <summary>Image generation prompt</summary>
           <p>{asset.prompt || "No saved image prompt."}</p>
@@ -3083,7 +3098,17 @@ export default function DirectorPage({ onOpenProject, onProjectsChanged, onPlann
             <IconUpload size={13} /> Upload image
           </button>
           {asset.status === "review" && (
-            <button className="btn-green" disabled={busy != null || assetBusy || assetUploading === asset.id} onClick={() => void doApproveAssets([asset.id])}>
+            <button className="btn-green" disabled={busy != null || assetBusy || assetUploading === asset.id}
+              onClick={() => void doApproveAssets(
+                [asset.id],
+                selectedImage?.reference
+                  ? { [asset.id]: { version: Number(selectedImage.version) || 1, reference: selectedImage.reference } }
+                  : undefined,
+              )}
+              title={selectedImage && asset.reference && selectedImage.reference !== asset.reference
+                ? `Approve version v${selectedImage.version} (not the latest render)`
+                : "Approve this master image"}
+            >
               <IconCheck size={13} /> Approve image
             </button>
           )}
@@ -3188,11 +3213,16 @@ export default function DirectorPage({ onOpenProject, onProjectsChanged, onPlann
   const approvalOverlaps = Array.isArray(approvalCoverage?.overlaps) ? approvalCoverage.overlaps : [];
   const approvalGapSeconds = coverageGapSeconds(approvalCoverage);
 
+  // A plain story board (no song, no narration audio) never needs the
+  // synchronized timeline — the stage is "Not required", NOT approved. It gets
+  // its own neutral look so it can never be mistaken for an approved timeline.
+  const avNotRequired = !board?.input.song && !board?.input.whisperxAudio && !audioUploaded;
+
   const directorTabStatuses: Record<DirectorTabId, DirectorTabStatus> = {
     brief: planPhase?.kind === "analyze" ? "running" : board?.processedTabs?.includes("brief") || board?.blueprint ? "approved" : "pending",
-    audio: audioBusy ? "running"
-      : board?.processedTabs?.includes("audio") ? "approved"
-      : !board?.input.song && !audioUploaded ? "approved"
+    av: audioBusy ? "running"
+      : board?.processedTabs?.includes("av") || board?.processedTabs?.includes("audio") ? "approved"
+      : avNotRequired ? "approved"
         : timelineApproval === "approved" ? "approved" : "pending",
     assets: assetBusy || assetJobsActive ? "running"
       : board?.processedTabs?.includes("assets") || assetProduction?.status === "approved" ? "approved" : "pending",
@@ -3208,14 +3238,14 @@ export default function DirectorPage({ onOpenProject, onProjectsChanged, onPlann
     : 0;
   const directorTabProgress: Partial<Record<DirectorTabId, number>> = {
     brief: clampProgress(planMenuProgress.pct),
-    audio: clampProgress(audioProgressPct),
+    av: clampProgress(audioProgressPct),
     assets: assetProgressPct,
     scenes: clampProgress(planMenuProgress.pct),
     media: clampProgress(generationProgressPct),
     export: clampProgress(generationProgressPct),
   };
   const directorTabStatusText = (tab: DirectorTabId, status: DirectorTabStatus) => {
-    if (tab === "audio" && status === "approved" && !board?.input.song && !audioUploaded) return "Not required";
+    if (tab === "av" && status === "approved" && avNotRequired) return "Not required";
     return status === "approved" ? "Approved" : status === "running" ? "Running" : "Pending";
   };
   const onDirectorGenerationStatus = useCallback((status: { mediaReady: boolean; exportReady: boolean; runningStage: "media" | "export" | null; progressPct: number }) => {
@@ -3354,8 +3384,8 @@ export default function DirectorPage({ onOpenProject, onProjectsChanged, onPlann
         )}
         <span className="spacer" />
         {board && (
-          <span className="pill pending" title="Audio Intelligence lives in the Director workflow sections below">
-            🎧 Audio panel below
+          <span className="pill pending" title="Audio upload and the synchronized timeline live in the Audio Upload tab">
+            🎧 Audio Upload tab
           </span>
         )}
         {board && (
@@ -3386,6 +3416,8 @@ export default function DirectorPage({ onOpenProject, onProjectsChanged, onPlann
             const status = directorTabStatuses[tab.id];
             const progressPct = directorTabProgress[tab.id] ?? 0;
             const statusText = status === "running" ? `Processing ${progressPct}%` : directorTabStatusText(tab.id, status);
+            const notRequired = status === "approved" && tab.id === "av" && avNotRequired;
+            const tabState = notRequired ? "optional" : status === "approved" ? "approved" : status === "running" ? "processing" : "pending";
             return (
               <button
                 key={tab.id}
@@ -3395,12 +3427,12 @@ export default function DirectorPage({ onOpenProject, onProjectsChanged, onPlann
                 aria-controls={`director-panel-${tab.id}`}
                 aria-label={`${tab.label}: ${statusText}`}
                 aria-current={activeDirectorTab === tab.id ? "page" : undefined}
-                className={`dir-flow-tab ${status === "approved" ? "approved" : status === "running" ? "processing" : "pending"}${activeDirectorTab === tab.id ? " active" : ""}`}
+                className={`dir-flow-tab ${tabState}${activeDirectorTab === tab.id ? " active" : ""}`}
                 style={{ "--tab-progress": `${progressPct}%` } as CSSProperties}
                 onClick={() => setActiveDirectorTab(tab.id)}
               >
                 <span className="dir-flow-tab-label">{tab.label}</span>
-                <span className={`dir-flow-tab-icon${status === "running" ? " spinning" : ""}`} aria-hidden="true">{status === "approved" ? "✓" : status === "running" ? "↻" : "◷"}</span>
+                <span className={`dir-flow-tab-icon${status === "running" ? " spinning" : ""}`} aria-hidden="true">{notRequired ? "—" : status === "approved" ? "✓" : status === "running" ? "↻" : "◷"}</span>
                 {status === "running" && <span className="dir-flow-tab-progress">{progressPct}%</span>}
               </button>
             );
@@ -3533,26 +3565,19 @@ export default function DirectorPage({ onOpenProject, onProjectsChanged, onPlann
             </div>
             <div className="row" style={{ marginTop: 8, alignItems: "center", gap: 8 }}>
               <div style={{ flex: "1 1 0", minWidth: 180 }}>
-                <label htmlFor="dir-audio-status" title="Audio Intelligence and 19-track Master Timeline status">Audio Intelligence</label>
+                <label htmlFor="dir-audio-status" title="Audio status — the synchronized timeline lives in its own tab">Audio</label>
               </div>
               <div style={{ flex: "1 1 0", minWidth: 120, fontSize: 12, color: "var(--line)" }}>
                 {audioUploaded ? (
-                  <div>
-                    <span className={`pill ${timelineApproval === "approved" ? "done" : timelineApproval === "revision_required" ? "warn" : "pending"}`}>
-                      {timelineApproval === "approved" ? "Approved" : timelineApproval === "revision_required" ? "Revision required" : "Pending"}
-                    </span>
-                    {timelineVersion > 0 && <span className="muted">v{timelineVersion}</span>}
-                  </div>
+                  <span className={`pill ${timelineApproval === "approved" ? "done" : timelineApproval === "revision_required" ? "warn" : "pending"}`}>
+                    {timelineApproval === "approved" ? "Approved" : timelineApproval === "revision_required" ? "Revision required" : "Analyzed"}
+                  </span>
                 ) : (
                   <span>No audio</span>
                 )}
               </div>
-              <div style={{ flex: "1 1 0", minWidth: 120, fontSize: 12, color: "var(--line)" }}>
-                {audioUploaded && timelineApproval === "approved" ? (
-                  <span className="ok">✓ Director-consumed</span>
-                ) : (
-                  <span>—</span>
-                )}
+              <div style={{ flex: "1 1 0", minWidth: 200, fontSize: 12, color: "var(--line)" }}>
+                <span className="hint">Upload + the synchronized timeline live in the Audio Upload tab.</span>
               </div>
             </div>
             <div className="row" style={{ marginTop: 8, gap: 12, alignItems: "flex-start", flexWrap: "wrap" }}>
@@ -3591,21 +3616,9 @@ export default function DirectorPage({ onOpenProject, onProjectsChanged, onPlann
             </div>
             {!board && (
               <p className="hint" style={{ margin: "8px 0 0" }}>
-                🎧 .wav upload unlocks after Generate Storyboard: open the board, then upload the .wav here — WhisperX builds the 19-track master timeline from it.
+                🎧 Audio upload unlocks after Generate Storyboard: open the board, then use the Audio Upload tab — WhisperX analyzes the audio there and the timeline is built from it.
               </p>
             )}
-            <AudioIntelligencePanel
-              uploaded={audioUploaded}
-              duration={audioDuration}
-              analysisStatus={audioAnalysisStatus}
-              timelineEvents={timelineEventsCount}
-              validation={timelineValidation}
-              approval={timelineApproval}
-              version={timelineVersion}
-              onUpload={handleAudioUpload}
-              onAnalyze={handleAnalyzeTimeline}
-              onDirectorPlan={handleSendToDirector}
-            />
             {!includeDialogue && (
               <p className="hint" style={{ margin: "4px 0 0" }}>
                 Silent film: scenes plan with empty dialogue — approve generates visuals only (no TTS, no lip-sync).
@@ -3762,24 +3775,18 @@ export default function DirectorPage({ onOpenProject, onProjectsChanged, onPlann
 
         {board && (
           <>
-            <div id="director-panel-audio" role="tabpanel" aria-label="Audio Analysis" hidden={activeDirectorTab !== "audio"}>
-              <AudioIntelligencePanel
+            <div id="director-panel-av" role="tabpanel" aria-label="Audio Upload" hidden={activeDirectorTab !== "av"}>
+              {avNotice && <p className="hint" style={{ margin: "0 0 6px" }}>{avNotice}</p>}
+              <SynchronizedAVTimeline
                 boardId={board.id}
-                uploaded={audioUploaded}
-                duration={audioDuration}
-                analysisStatus={audioAnalysisStatus}
-                timelineEvents={timelineEventsCount}
-                validation={timelineValidation}
-                approval={timelineApproval}
-                version={timelineVersion}
-                masterTimeline={masterTimeline}
-                audioFileName={audioMeta?.fileName}
-                onUpload={handleAudioUpload}
-                onAnalyze={handleAnalyzeTimeline}
-                onDirectorPlan={handleSendToDirector}
-                originalLyrics={originalLyrics}
-                onSaveLyrics={handleSaveLyrics}
-                sourceMethod={masterTimeline?.timeline?.source ?? null}
+                audioUploaded={audioUploaded}
+                audioDuration={audioDuration}
+                audioBusy={audioBusy}
+                audioProgressPct={audioProgressPct}
+                onUploadAudio={handleAudioUpload}
+                onAnalyzeAudio={handleAnalyzeTimeline}
+                onApproved={() => void handleAVApproved()}
+                onNotify={setAvNotice}
               />
             </div>
             <div id="director-panel-brief-board" hidden={activeDirectorTab !== "brief"}>
@@ -4145,8 +4152,8 @@ export default function DirectorPage({ onOpenProject, onProjectsChanged, onPlann
                     <button
                       className="btn-green"
                       disabled={busy != null || assetBusy || masterAssetsReady.length === 0}
-                      onClick={() => void doApproveAssets()}
-                      title="Approve all generated master stills"
+                      onClick={() => void doApproveAssets(undefined, selectedAssetVersionPins())}
+                      title="Approve the shown master still for every ready asset (the selected version is pinned)"
                     >
                       {assetBusy ? <Spinner size={13} /> : <IconCheck size={13} />}
                       Approve all
@@ -4171,11 +4178,19 @@ export default function DirectorPage({ onOpenProject, onProjectsChanged, onPlann
                     title="AI reads the story/lyrics + master settings + existing bible, then appends one new character"
                   >
                     {addingEntry === "character" ? <Spinner size={11} /> : <span aria-hidden="true">＋</span>}
-                    {addingEntry === "character" ? "Adding…" : "Add character"}
+                    {addingEntry === "character" ? "Adding…" : "Add AI Character"}
+                  </button>
+                  <button
+                    className="ghost shotlist-btn"
+                    onClick={() => openManualEntry("character")}
+                    disabled={manualSaving || manualEntry != null}
+                    title="Add a character yourself — name + generation prompt + optional reference image (no AI call)"
+                  >
+                    <span aria-hidden="true">＋</span> Add Character
                   </button>
                 </div>
                 {chars.length === 0 && addingEntry == null && (
-                  <p className="hint" style={{ margin: "4px 0 0" }}>No characters yet — press Add character and the AI will invent one from the story.</p>
+                  <p className="hint" style={{ margin: "4px 0 0" }}>No characters yet — press Add AI Character and the AI will invent one from the story.</p>
                 )}
                 <div
                   className="grid grid-bible"
@@ -4331,7 +4346,15 @@ export default function DirectorPage({ onOpenProject, onProjectsChanged, onPlann
                     title="AI reads the story/lyrics + master settings + existing bible, then appends one new location"
                   >
                     {addingEntry === "location" ? <Spinner size={11} /> : <span aria-hidden="true">＋</span>}
-                    {addingEntry === "location" ? "Adding…" : "Add location"}
+                    {addingEntry === "location" ? "Adding…" : "Add AI Location"}
+                  </button>
+                  <button
+                    className="ghost shotlist-btn"
+                    onClick={() => openManualEntry("location")}
+                    disabled={manualSaving || manualEntry != null}
+                    title="Add a location yourself — name + generation prompt + optional reference image (no AI call)"
+                  >
+                    <span aria-hidden="true">＋</span> Add Location
                   </button>
                   <button
                     className="ghost shotlist-btn"
@@ -4340,7 +4363,15 @@ export default function DirectorPage({ onOpenProject, onProjectsChanged, onPlann
                     title="AI reads the story/lyrics + master settings + existing bible, then appends one new object"
                   >
                     {addingEntry === "object" ? <Spinner size={11} /> : <span aria-hidden="true">＋</span>}
-                    {addingEntry === "object" ? "Adding…" : "Add object"}
+                    {addingEntry === "object" ? "Adding…" : "Add AI Object"}
+                  </button>
+                  <button
+                    className="ghost shotlist-btn"
+                    onClick={() => openManualEntry("object")}
+                    disabled={manualSaving || manualEntry != null}
+                    title="Add an object yourself — name + generation prompt + optional reference image (no AI call)"
+                  >
+                    <span aria-hidden="true">＋</span> Add Object
                   </button>
                 </div>
                 <div
@@ -5090,6 +5121,96 @@ export default function DirectorPage({ onOpenProject, onProjectsChanged, onPlann
         </button>
       )}
     </div>
+
+    {/* MANUAL add dialog (Add Character / Location / Object): name + the
+        user's own generation prompt + optional reference image. Saved
+        without an LLM; the image becomes the asset's first reference
+        version (version auto-set server-side, status review). */}
+    {manualEntry && (
+      <div
+        className="dlg-overlay"
+        role="dialog"
+        aria-modal="true"
+        aria-label={`Add ${manualEntry}`}
+        onClick={() => !manualSaving && setManualEntry(null)}
+      >
+        <div className="dlg-box" style={{ width: "min(640px, 94vw)" }} onClick={(e) => e.stopPropagation()}>
+          <div className="row shot-popup-head" style={{ alignItems: "center", marginBottom: 8 }}>
+            <h3 className="dlg-title" style={{ margin: 0, flex: 1, minWidth: 0, textAlign: "left" }}>
+              ＋ Add {manualEntry === "character" ? "Character" : manualEntry === "location" ? "Location" : "Object"} (manual)
+            </h3>
+            <button className="icon-btn" onClick={() => !manualSaving && setManualEntry(null)} title="Close popup" aria-label="Close popup">✕</button>
+          </div>
+          <p className="hint" style={{ margin: "0 0 10px" }}>
+            No AI call — your text is saved verbatim as the entry's generation prompt. The
+            version is set automatically (an attached image becomes reference v1, status review);
+            afterwards the entry behaves like any other — AI rewrite, Generate/Approve assets,
+            scene planning and consistency all apply.
+          </p>
+          <label style={{ display: "flex", flexDirection: "column", gap: 4, marginBottom: 10 }}>
+            <span className="section-label" style={{ margin: 0 }}>Name (required)</span>
+            <input
+              value={manualName}
+              onChange={(e) => setManualName(e.target.value)}
+              maxLength={120}
+              autoFocus
+              placeholder={manualEntry === "character" ? "e.g. Sage Vasishtha" : manualEntry === "location" ? "e.g. Moonlit Ganga bank" : "e.g. Conch shell"}
+              disabled={manualSaving}
+            />
+          </label>
+          <label style={{ display: "flex", flexDirection: "column", gap: 4, marginBottom: 10 }}>
+            <span className="section-label" style={{ margin: 0 }}>Generation prompt (the visual identity sent to the image model verbatim)</span>
+            <textarea
+              value={manualPrompt}
+              onChange={(e) => setManualPrompt(e.target.value)}
+              rows={5}
+              maxLength={4000}
+              placeholder="Describe the look so it can be pasted into every scene image verbatim — species/body/face/clothing/colors, no action, no scene."
+              disabled={manualSaving}
+              style={{ resize: "vertical" }}
+            />
+          </label>
+          <div style={{ marginBottom: 12 }}>
+            <span className="section-label" style={{ display: "block", marginBottom: 4 }}>Reference image (optional — PNG / JPG / WebP, under 12 MB)</span>
+            <div className="row" style={{ alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+              <label className="ghost shotlist-btn" style={{ cursor: "pointer", display: "inline-flex", alignItems: "center", gap: 6 }}>
+                🖼 {manualImage ? "Replace image" : "Upload image"}
+                <input
+                  type="file"
+                  accept=".png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp"
+                  style={{ display: "none" }}
+                  onChange={(e) => { const f = e.currentTarget.files?.[0]; e.currentTarget.value = ""; readManualImage(f); }}
+                  disabled={manualSaving}
+                />
+              </label>
+              {manualImage && (
+                <>
+                  <img
+                    src={manualImage.dataUrl}
+                    alt="Reference preview"
+                    style={{ width: 64, height: 64, objectFit: "cover", borderRadius: 6, border: "1px solid var(--line, #e5e7eb)" }}
+                  />
+                  <span className="hint" style={{ maxWidth: 220, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{manualImage.fileName}</span>
+                  <button className="ghost" onClick={() => setManualImage(null)} disabled={manualSaving} title="Remove the attached image">Remove</button>
+                </>
+              )}
+            </div>
+          </div>
+          <div className="row" style={{ alignItems: "center", gap: 8, justifyContent: "flex-end" }}>
+            {manualSaving && <span className="hint"><Spinner size={12} /> Saving…</span>}
+            <button className="ghost" onClick={() => setManualEntry(null)} disabled={manualSaving}>Cancel</button>
+            <button className="ghost" onClick={() => void submitManualEntry(false)} disabled={manualSaving || !manualName.trim()}>
+              Save entry
+            </button>
+            <button className="primary" onClick={() => void submitManualEntry(true)} disabled={manualSaving || !manualName.trim() || !manualPrompt.trim()}
+              title="Save the entry, then render its master reference image from the saved prompt (needs ComfyUI running)">
+              {manualSaving ? <Spinner size={13} /> : "✨"} Save &amp; Generate Image
+            </button>
+          </div>
+        </div>
+      </div>
+    )}
+
     {/* Generation copy just below the AI Story Director: Render Clip +
         Generate Reference + Keyframes → clips + YouTube/Instagram cut,
         scoped to this board's linked project. Shot-aware via the board's

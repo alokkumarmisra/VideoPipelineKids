@@ -948,6 +948,8 @@ export interface DirectorInput {
   song?: DirectorSong | null;
   /** Optional narration/dialogue source; provides transcript/context without activating music-video rules. */
   sourceAudio?: DirectorSong | null;
+  /** The audio uploaded for the WhisperX analysis (Audio Upload tab). */
+  whisperxAudio?: DirectorSong | null;
   songAnalysis?: DirectorSongAnalysis | null;
 }
 
@@ -1322,6 +1324,8 @@ export interface DirectorStoryboardValidation {
   warnings?: DirectorApprovalIssue[];
   checks?: Record<string, boolean>;
   coverage?: DirectorStoryboardCoverage | null;
+  /** Issues above are mapped to their scenes (per-scene issue list). */
+  per_scene_issues?: Record<string, unknown> | null;
 }
 export interface DirectorStoryboardCoverageResponse {
   board_id: string;
@@ -1640,6 +1644,8 @@ export interface LyricTimelineResponse {
   board_id: string;
   timeline: LyricTimeline | null;
   lyric_lines: { lyric_line_id: number; lyric_text: string }[];
+  /** The board's saved authoritative/original lyrics (Method B) — empty until saved. */
+  original_lyrics?: string;
   /** The stored windows no longer cover the board's current lines (re-import). */
   stale?: boolean;
   duration_seconds: number;
@@ -1824,6 +1830,223 @@ export const generateMasterTimelineClips = (id: string) =>
 export const directorBoardAudioUrl = (id: string) =>
   `/api/director/boards/${encodeURIComponent(id)}/audio-file`;
 
+// ---------------------------------------------------------------------------
+// Synchronized Audio-Visual Timeline (18 tracks — the Sanskriti AI Studio
+// master AV timeline ported to the Kids Director; lip-sync is intentionally
+// absent everywhere). The original uploaded audio is the ONLY clock.
+// ---------------------------------------------------------------------------
+export interface AVTimelineClock {
+  masterAudioId: string;
+  masterAudioFilename: string;
+  audioDurationSec: number;
+  sampleRateHz: number;
+  channels: number;
+  frameRate: number;
+  bpm: number;
+  totalBeats: number;
+  beatPositionsSec: number[] | null;
+}
+export interface AVTimelineTrack {
+  id: string;
+  index: number;
+  name: string;
+  color: string;
+  visible: boolean;
+  locked: boolean;
+  collapsed: boolean;
+}
+export interface AVTimelineEvent {
+  id: string;
+  productionId: string;
+  trackId: string;
+  startSec: number;
+  endSec: number;
+  startFrame: number;
+  endFrame: number;
+  startSample: number;
+  endSample: number;
+  eventType: string;
+  label: string;
+  description: string;
+  sourceRef: string | null;
+  sceneId: string | null;
+  shotId: string | null;
+  characterId: string | null;
+  speakerId: string | null;
+  confidence: number;
+  estimated: boolean;
+  origin: string;
+  payload: Record<string, unknown>;
+  approvalStatus: string;
+  locked: boolean;
+}
+export interface AVValidationIssue {
+  id: string;
+  severity: "error" | "warning" | "info";
+  code: string;
+  message: string;
+  trackId?: string;
+  eventId?: string;
+  segmentNumber?: number;
+  suggestion?: string;
+  confidence?: number;
+}
+export interface AVValidationReport {
+  validatedAt: string;
+  status: string;
+  errors: AVValidationIssue[];
+  warnings: AVValidationIssue[];
+  info: AVValidationIssue[];
+  checkedCount: number;
+  acknowledgedWarningIds: string[];
+}
+export interface AVApprovalGate {
+  id: string;
+  label: string;
+  approved: boolean;
+  approvedAt: string | null;
+}
+export interface AVEntity {
+  id: string;
+  name: string;
+  description: string;
+  source: string;
+  attributes: Record<string, unknown>;
+  referenceRequirement: string;
+  approved: boolean;
+}
+export interface AVProductionPackage {
+  schemaVersion: string;
+  packageId: string;
+  productionId: string;
+  timelineId: string;
+  version: number;
+  createdAt: string;
+  approved: boolean;
+  projectMetadata: Record<string, unknown>;
+  audioAnalysis: Record<string, unknown>;
+  storyIntelligence: Record<string, unknown>;
+  productionDirection: Record<string, unknown>;
+  generationRequirements: Record<string, unknown>;
+  validation: Record<string, unknown>;
+}
+export interface AVTimeline {
+  id: string;
+  productionId: string;
+  version: number;
+  status: string;
+  createdAt: string;
+  updatedAt: string;
+  clock: AVTimelineClock;
+  tracks: AVTimelineTrack[];
+  events: AVTimelineEvent[];
+  entities: { characters: AVEntity[]; locations: AVEntity[]; objects: AVEntity[] };
+  story: Record<string, unknown>;
+  generation: {
+    generatedAt: string;
+    updatedAt: string;
+    modelUsed: string;
+    engineMode: string;
+    tasks: { id: string; name: string; status: string; modelUsed: string | null; durationMs: number | null; message: string }[];
+  };
+  validation: AVValidationReport | null;
+  approval: {
+    status: "pending" | "approved";
+    approvedAt: string | null;
+    gates: AVApprovalGate[];
+    acknowledgedWarningIds: string[];
+    downstreamOutdated: boolean;
+  };
+  approvedPackage: AVProductionPackage | null;
+  versions: { version: number; createdAt: string; note: string; package: AVProductionPackage }[];
+  untimedLyricLines?: number;
+}
+export type AVExportFormat = "json" | "csv" | "srt" | "vtt" | "ass" | "report";
+export interface AVTimelineResponse {
+  board_id: string;
+  timeline: AVTimeline | null;
+  has_audio: boolean;
+  audio_url: string | null;
+  audio_duration: number;
+  audio_file_name: string | null;
+  untimed_lyric_lines?: number;
+  tracks?: AVTimelineTrack[];
+}
+export interface AVGenerateResponse {
+  board_id: string;
+  timeline: AVTimeline;
+  lyric_timeline_approved: boolean;
+  events: number;
+  tracks: number;
+}
+export interface AVApproveResponse {
+  board_id: string;
+  timeline: AVTimeline;
+  approved_package: AVProductionPackage;
+  schema_errors: string[];
+  lyric_timeline_approved: boolean;
+}
+
+export const getAVTimeline = (id: string) =>
+  get<AVTimelineResponse>(`/api/director/boards/${encodeURIComponent(id)}/av-timeline`);
+export const generateAVTimeline = (id: string, opts: { unlock?: boolean } = {}) =>
+  post<AVGenerateResponse>(
+    `/api/director/boards/${encodeURIComponent(id)}/av-timeline/generate`,
+    opts.unlock ? { unlock: true } : {},
+  );
+export const replaceAVTimeline = (id: string, timeline: AVTimeline) =>
+  fetch(`/api/director/boards/${encodeURIComponent(id)}/av-timeline`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ timeline }),
+  }).then(directorOk<{ board_id: string; timeline: AVTimeline }>("timeline replace failed"));
+export const updateAVEvent = (id: string, eventId: string, patch: Partial<Pick<AVTimelineEvent, "label" | "description" | "eventType" | "startSec" | "endSec">> & { payload?: Record<string, unknown> }) =>
+  fetch(`/api/director/boards/${encodeURIComponent(id)}/av-timeline/events/${encodeURIComponent(eventId)}`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(patch),
+  }).then(directorOk<{ board_id: string; timeline: AVTimeline }>("event update failed"));
+export const splitAVEvent = (id: string, eventId: string, splitSec: number) =>
+  post<{ board_id: string; timeline: AVTimeline }>(
+    `/api/director/boards/${encodeURIComponent(id)}/av-timeline/events/${encodeURIComponent(eventId)}/split`,
+    { splitSec },
+  );
+export const mergeAVEvents = (id: string, eventIds: string[]) =>
+  post<{ board_id: string; timeline: AVTimeline }>(
+    `/api/director/boards/${encodeURIComponent(id)}/av-timeline/events/merge`,
+    { eventIds },
+  );
+export const deleteAVEvents = (id: string, eventIds: string[]) =>
+  post<{ board_id: string; timeline: AVTimeline }>(
+    `/api/director/boards/${encodeURIComponent(id)}/av-timeline/events/delete`,
+    { eventIds },
+  );
+export const updateAVTrack = (id: string, trackId: string, patch: { visible?: boolean; locked?: boolean; collapsed?: boolean }) =>
+  fetch(`/api/director/boards/${encodeURIComponent(id)}/av-timeline/tracks/${encodeURIComponent(trackId)}`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(patch),
+  }).then(directorOk<{ board_id: string; timeline: AVTimeline }>("track update failed"));
+export const validateAVTimelineApi = (id: string) =>
+  post<{ board_id: string; timeline: AVTimeline }>(
+    `/api/director/boards/${encodeURIComponent(id)}/av-timeline/validate`,
+    {},
+  );
+export const approveAVTimelineApi = (id: string, payload: { approvedGateIds: string[]; acknowledgedWarningIds: string[] }) =>
+  post<AVApproveResponse>(
+    `/api/director/boards/${encodeURIComponent(id)}/av-timeline/approve`,
+    payload,
+  );
+export const setAVGate = (id: string, gateId: string, approved: boolean) =>
+  fetch(`/api/director/boards/${encodeURIComponent(id)}/av-timeline/gates/${encodeURIComponent(gateId)}`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ approved }),
+  }).then(directorOk<{ board_id: string; timeline: AVTimeline }>("gate update failed"));
+export const avExportUrl = (id: string, format: AVExportFormat) =>
+  `/api/director/boards/${encodeURIComponent(id)}/av-timeline/export/${format}`;
+
+
 // Upload audio for WhisperX analysis (WAV/MP3/M4A)
 export const uploadLyricAudio = (id: string, data: string, fileName: string) =>
   fetch(`/api/director/boards/${encodeURIComponent(id)}/audio-upload`, {
@@ -1917,6 +2140,9 @@ export interface DirectorMasterAsset {
   approvedAt: string | null;
   error: string | null;
   version: number;
+  /** The render the user APPROVED (null while unapproved) — the picker marks
+   * this chip and the workspace anchors on it. */
+  approved_version?: number | null;
   image_versions?: { version: number; reference: string; reference_id?: string; prompt?: string }[];
   workflow?: string;
   model?: string;
@@ -1945,6 +2171,8 @@ export interface DirectorAssetResult {
   queued?: number;
   no_prompt?: string[];
   approved?: number;
+  /** Asset ids whose approved render was re-pointed by a version pin. */
+  pinned?: string[];
 }
 export const directorAssets = (id: string) =>
   get<DirectorAssetMap>(`/api/director/boards/${encodeURIComponent(id)}/assets`);
@@ -1957,9 +2185,18 @@ export const directorGenerateAssets = (id: string, body: { ids?: string[]; workf
 /** Re-render one asset from an explicit prompt (saved prompt is the model input). */
 export const directorRegenerateAsset = (id: string, assetId: string, prompt?: string, workflow?: string) =>
   directorAssetAction(id, "regenerate", { id: assetId, ...(prompt ? { prompt } : {}), ...(workflow ? { workflow } : {}) });
-/** Approve either every review-ready asset or an explicit id list. */
-export const directorApproveAssets = (id: string, ids?: string[]) =>
-  directorAssetAction(id, "approve", ids?.length ? { ids } : {});
+/** Approve either every review-ready asset or an explicit id list. A version
+ * map pins WHICH render is approved (the version picker's choice), so the
+ * project migration imports the approved image — never a newer regeneration. */
+export const directorApproveAssets = (
+  id: string,
+  ids?: string[],
+  versions?: Record<string, { version: number; reference: string }>,
+) =>
+  directorAssetAction(id, "approve", {
+    ...(ids?.length ? { ids } : {}),
+    ...(versions && Object.keys(versions).length ? { versions } : {}),
+  });
 /** Continue the pipeline without rendering assets (honest, explicit skip). */
 export const directorSkipAssets = (id: string) => directorAssetAction(id, "skip", {});
 /** Upload a user-provided reference image for one master asset (character/location/object). */
@@ -2016,6 +2253,25 @@ export const directorAddEntry = (id: string, kind: DirectorEntryKind, hint?: str
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ kind, ...(hint?.trim() ? { hint: hint.trim().slice(0, 300) } : {}) }),
   }).then(directorOk<DirectorBoard>("add failed"));
+
+// MANUAL add: the user authors the entry themselves (no LLM) — name +
+// generation prompt + optional reference image (data URL). The entry joins
+// the bible exactly like an AI-added one; an image becomes the asset's first
+// reference version (version auto-set server-side, status review).
+export const directorAddManualEntry = (
+  id: string,
+  kind: DirectorEntryKind,
+  body: { name: string; prompt: string; image?: string },
+) =>
+  fetch(`/api/director/boards/${encodeURIComponent(id)}/entries`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ kind, ...body }),
+  }).then(directorOk<{
+    board: DirectorBoard;
+    added: { kind: string; name: string; id: string; assetId: string };
+    upload: { assetId: string; reference: string; version: number } | null;
+  }>("manual add failed"));
 
 // AI rewrite: regenerate the selected bible entry (character | location |
 // object) in place — the server re-reads the master input + full bible and

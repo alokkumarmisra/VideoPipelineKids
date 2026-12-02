@@ -102,28 +102,35 @@ test("prompt assembly expands approved assets after planning and carries their r
   assert.ok(!scene.image_prompt.includes("APPROVED SHIVA DESIGN"));
 });
 
-test("version IDs resolve to their exact saved image and prompt", () => {
+test("an older versioned reference follows the asset's newly approved render", () => {
   const versioned = [{
-    ...assets[0], version: 2, reference_id: "SHIV_02",
+    ...assets[0],
+    version: 2,
+    reference: "board/characters/CHAR_001/shiva_v2.png",
+    reference_id: "SHIV_02",
+    prompt: "SHIVA V2 PROMPT",
     image_versions: [
       { version: 1, reference_id: "SHIV_01", reference: "board/characters/CHAR_001/shiva_v1.png", prompt: "SHIVA V1 PROMPT" },
       { version: 2, reference_id: "SHIV_02", reference: "board/characters/CHAR_001/shiva_v2.png", prompt: "SHIVA V2 PROMPT" },
     ],
   }];
   const scene = {
-    scene_number: 2, title: "Shiva v1", duration_seconds: 3, characters: ["shiv"],
+    scene_number: 2, title: "Shiva bound to the old render", duration_seconds: 3, characters: ["shiv"],
     asset_refs: { characters: ["SHIV_01"], locations: [], objects: [] },
     action: "Shiva watches", emotion: "calm", camera: { shot_type: "Medium Shot", angle: "Eye Level", movement: "Static" },
     image_prompt: "Composition: Shiva watches", video_prompt: "Animate: stillness", dialogue: [], shots: [],
   };
+  // The scene was planned while v1 was approved; the master has since been
+  // re-approved as v2. Resolution (and migration) follow the NEW approval.
   const resolved = resolveSceneAssetRefs(scene, { assets: versioned });
   assert.deepEqual(resolved.issues, []);
-  assert.deepEqual(scene.asset_refs.characters, ["SHIV_01"]);
+  assert.deepEqual(scene.asset_refs.characters, ["SHIV_02"]);
   const config = boardToScenario({
     input: { title: "Test", visualStyle: "3D Cinematic", sceneSeconds: 3 },
     blueprint, assetProduction: { assets: versioned }, scenes: [scene],
   });
-  assert.ok(config.sequence[0].image.includes("SHIVA V1 PROMPT"));
-  assert.equal(config.sequence[0].reference_images[0].path, "board/characters/CHAR_001/shiva_v1.png");
-  assert.equal(config.sequence[0].reference_images[0].reference_id, "SHIV_01");
+  const beat = config.sequence[0];
+  assert.ok(beat.image.includes("SHIVA V2 PROMPT"));
+  assert.equal(beat.reference_images[0].path, "board/characters/CHAR_001/shiva_v2.png");
+  assert.equal(beat.reference_images[0].reference_id, "SHIV_02");
 });

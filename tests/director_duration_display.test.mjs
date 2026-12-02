@@ -6,7 +6,8 @@ import path from "node:path";
 import { test } from "node:test";
 
 const ROOT = path.resolve(import.meta.dirname, "..");
-const page = fs.readFileSync(path.join(ROOT, "frontend/src/components/DirectorPage.tsx"), "utf8");
+// Normalize CRLF so the string slices match the file's actual content.
+const page = fs.readFileSync(path.join(ROOT, "frontend/src/components/DirectorPage.tsx"), "utf8").replace(/\r\n/g, "\n");
 
 const slice = (start, end, label) => {
   const a = page.indexOf(start);

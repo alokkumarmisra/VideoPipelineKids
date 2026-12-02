@@ -133,14 +133,14 @@ describe("methodLabel", () => {
 });
 
 // ---------------------------------------------------------------------------
-// Static wiring — the audit reaches the Audio Analysis tab over the REAL data.
+// Static wiring — the lyrics save route stays server-side; the audit UI was
+// removed together with the Audio Analysis tab (the synchronized timeline
+// tab owns the audio step now).
 // ---------------------------------------------------------------------------
-describe("Time-Aligned Lyrics & Discrepancy Audit wiring (static)", () => {
+describe("authoritative lyrics wiring (static)", () => {
   const serverSrc = fs.readFileSync(path.join(ROOT, "frontend", "server.mjs"), "utf8");
   const apiSrc = fs.readFileSync(path.join(ROOT, "frontend", "src", "api.ts"), "utf8");
-  const panelSrc = fs.readFileSync(path.join(ROOT, "frontend", "src", "components", "AudioIntelligencePanel.tsx"), "utf8");
   const pageSrc = fs.readFileSync(path.join(ROOT, "frontend", "src", "components", "DirectorPage.tsx"), "utf8");
-  const studioSrc = fs.readFileSync(path.join(ROOT, "frontend", "src", "components", "MasterTimelineStudio.tsx"), "utf8");
 
   it("server stores the authoritative lyrics on the board (no schema migration)", () => {
     assert.ok(
@@ -154,19 +154,8 @@ describe("Time-Aligned Lyrics & Discrepancy Audit wiring (static)", () => {
     assert.ok(apiSrc.includes("export const saveOriginalLyrics"), "saveOriginalLyrics is missing");
   });
 
-  it("the panel renders the audit over the master timeline's aligned lines", () => {
-    assert.ok(panelSrc.includes("LyricDiscrepancyAudit"), "the audit component is not rendered");
-    assert.ok(panelSrc.includes("masterTimeline?.timeline?.lines"), "the audit does not read the aligned lines");
-  });
-
-  it("the audit shares MasterTimelineStudio's authoritative audio clock for click-to-seek", () => {
-    assert.ok(studioSrc.includes("onSeekReady"), "MasterTimelineStudio does not expose its seek");
-    assert.ok(panelSrc.includes("onSeekReady={registerSeek}"), "the panel does not receive the seek");
-  });
-
-  it("DirectorPage passes the authoritative lyrics + save handler into the audio tab", () => {
-    assert.ok(pageSrc.includes("originalLyrics={originalLyrics}"), "original lyrics prop is missing");
-    assert.ok(pageSrc.includes("onSaveLyrics={handleSaveLyrics}"), "save handler prop is missing");
-    assert.ok(pageSrc.includes("handleSaveLyrics"), "the save handler is missing");
+  it("the removed Audio Analysis tab is really gone from the Director flow", () => {
+    assert.ok(!pageSrc.includes("AudioIntelligencePanel"), "the removed audio tab panel must not be imported");
+    assert.ok(pageSrc.includes('"Audio Upload"'), "the synchronized timeline tab replaced it (renamed Audio Upload)");
   });
 });

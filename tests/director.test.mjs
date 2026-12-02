@@ -41,6 +41,8 @@ import {
   anatomyLockFor,
   withAnatomyLock,
   validateBibleAnatomy,
+  lineNamesCharacter,
+  normalizeDirectorRead,
 } from "../lib/director.mjs";
 
 describe("sceneCountFor", () => {
@@ -1092,5 +1094,103 @@ describe("anatomy integrity (snake stays limbless, no extra parts)", () => {
       { minShotSeconds: 1.5, minSceneSeconds: 4 });
     assert.equal(many.duration_seconds, 7.5, "lengthens scene so every shot can meet the minimum");
     assert.ok(many.shots.every((x) => x.duration_seconds >= 1.5));
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Identity-reveal guard: the cast appears only where the story reveals it
+// ---------------------------------------------------------------------------
+describe("identity reveal guard", () => {
+  const lines = (texts) => texts.map((t, i) => ({ line_id: i + 1, lyric_text: t }));
+  const revealStory = () => lines([
+    "एक ऐसा नाम, जिसे सुनते ही मन में एक साथ कई भाव जाग उठते हैं।",
+    "शांति भी...",
+    "भय भी...",
+    "करुणा भी...",
+    "और अनंत शक्ति का एहसास भी।",
+    "वे देवों के देव हैं...",
+    "महादेव हैं।",
+  ]);
+
+  it("lineNamesCharacter matches the bible's own name forms", () => {
+    const cast = [{ character_id: "mahadev", name: "महादेव" }];
+    assert.equal(lineNamesCharacter("महादेव हैं।", cast), true);
+    assert.equal(lineNamesCharacter("शांति भी...", cast), false);
+    assert.equal(lineNamesCharacter("भय भी...", cast), false);
+    const latin = [{ character_id: "shiva", name: "Lord Krishna" }];
+    assert.equal(lineNamesCharacter("krishna saves the day", latin), true, "multi-word names match their distinctive word");
+    assert.equal(lineNamesCharacter("the boy runs", latin), false);
+  });
+
+  it("the batch guard keeps every pre-reveal line identity-free and pins the reveal line", () => {
+    const blueprint = { characters: [{ character_id: "mahadev", name: "महादेव" }], locations: [] };
+    const prompt = buildScenesPrompt({
+      input: { title: "T", sceneSeconds: 3 }, blueprint, beats: [], prevScene: null,
+      startNumber: 1, count: 3, lineRange: revealStory(),
+    });
+    assert.ok(prompt.includes("IDENTITY REVEAL GUARD"), "the guard is present");
+    assert.ok(prompt.includes("Lines 1–6 are build-up lines"), "build-up lines are listed");
+    assert.ok(prompt.includes('line 7 "महादेव हैं।" is the first line that names a character'));
+  });
+
+  it("the Director's Read is the reveal authority — it judges by meaning, not keywords", () => {
+    const blueprint = { characters: [{ character_id: "shiva", name: "Lord Shiva" }], locations: [] };
+    const read = normalizeDirectorRead({
+      arc: "build-up to a single late reveal",
+      tone: "reverent, awe-building",
+      pacing: "slow, meditative",
+      reveal_line_id: 6,
+      reveal_reason: "the epithet 'देवों के देव' reveals the subject",
+      lines: revealStory().map((l, i) => ({ line_id: i + 1, identity_free: i < 5, intent: "atmosphere only" })),
+    }, { lines: revealStory(), characters: blueprint.characters });
+    assert.equal(read.reveal_line_id, 6);
+    const prompt = buildScenesPrompt({
+      input: { title: "T", sceneSeconds: 3 }, blueprint, beats: [], prevScene: null,
+      startNumber: 1, count: 3, lineRange: revealStory(), directorRead: read,
+    });
+    assert.ok(prompt.includes("DIRECTOR'S READ"), "the read rides the prompt");
+    assert.ok(prompt.includes("Arc: build-up to a single late reveal"));
+    assert.ok(prompt.includes("Lines 1–5 are build-up lines"), "the read's boundary wins");
+    assert.ok(prompt.includes("the Director's Read places the reveal here"), "the reveal is credited to the read");
+    assert.ok(prompt.includes('line 6 "वे देवों के देव हैं..."'), "an epithet reveal is pinned by meaning, never a keyword match");
+  });
+
+  it("a batch that ends before the reveal is told every scene is build-up", () => {
+    const blueprint = { characters: [{ character_id: "shiva", name: "Lord Shiva" }], locations: [] };
+    const read = normalizeDirectorRead({
+      reveal_line_id: 6,
+      lines: revealStory().map((l, i) => ({ line_id: i + 1, identity_free: i < 5, intent: "" })),
+    }, { lines: revealStory(), characters: blueprint.characters });
+    const prompt = buildScenesPrompt({
+      input: { title: "T", sceneSeconds: 3 }, blueprint, beats: [], prevScene: null,
+      startNumber: 1, count: 3, lineRange: revealStory().slice(0, 4), directorRead: read,
+    });
+    assert.ok(prompt.includes("The reveal happens at line 6 — OUTSIDE this batch"));
+  });
+
+  it("normalizeDirectorRead never trusts a fake reveal or unknown ids", () => {
+    const read = normalizeDirectorRead({
+      reveal_line_id: 99,
+      lines: [
+        { line_id: 1, identity_free: true, intent: "ok" },
+        { line_id: 42, identity_free: false, intent: "not a real line" },
+      ],
+    }, { lines: revealStory() });
+    assert.equal(read.reveal_line_id, null, "a reveal on a non-existent line is ignored");
+    assert.ok(read.warnings.length === 1, "the ignored reveal is reported");
+    assert.equal(read.lines.filter((r) => r.identity_free === false).length, 0, "unknown line rows are dropped");
+    assert.equal(read.lines.length, revealStory().length, "every real line gets an honest row");
+    assert.equal(normalizeDirectorRead(null), null);
+    assert.equal(normalizeDirectorRead({}), null);
+  });
+
+  it("a board whose first line names the cast renders no guard", () => {
+    const blueprint = { characters: [{ character_id: "d", name: "Doggi" }], locations: [] };
+    const prompt = buildScenesPrompt({
+      input: { title: "T", sceneSeconds: 3 }, blueprint, beats: [], prevScene: null,
+      startNumber: 1, count: 3,
+      lineRange: lines(["Doggi runs to the child", "The child laughs"]),
+    });
+    assert.ok(!prompt.includes("IDENTITY REVEAL GUARD"), "no build-up lines, no guard");
   });
 });

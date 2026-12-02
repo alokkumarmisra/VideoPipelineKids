@@ -15,9 +15,11 @@ import {
 } from "../lib/asset_service.mjs";
 import {
   approveAssets,
+  approvedReferencePlan,
   assetStateForBoard,
   getBoardAssetState,
   isValidAssetId,
+  resolveSceneAssetRefs,
   skipAssets,
 } from "../lib/asset_endpoints.mjs";
 import { buildScenesPrompt } from "../lib/director.mjs";
@@ -99,6 +101,133 @@ test("approve only locks rendered stills; skip is an honest explicit bypass", ()
   assert.equal(skipped.status, "approved");
   assert.equal(skipped.skipped, true);
   assert.ok(skipped.assets.every((a) => a.status === "skipped"));
+});
+
+test("approval pins the version the user approved — never a newer regeneration", () => {
+  const state = buildBoardAssetState(blueprint());
+  state.assets[0] = {
+    ...state.assets[0],
+    status: "review",
+    reference: "b/characters/CHAR_001/reference_v3.png",
+    version: 3,
+  };
+  // A pin re-points the asset to the EXACT approved render before locking.
+  const pinned = approveAssets(state, ["CHAR_001"], {
+    CHAR_001: { reference: "b/characters/CHAR_001/reference_v1.png", version: 1 },
+  });
+  assert.equal(pinned.state.assets[0].status, "approved");
+  assert.equal(pinned.state.assets[0].reference, "b/characters/CHAR_001/reference_v1.png");
+  assert.equal(pinned.state.assets[0].version, 1);
+  // Without a pin the asset's current render is approved (unchanged default).
+  const unpinned = approveAssets(state, ["CHAR_001"]);
+  assert.equal(unpinned.state.assets[0].reference, "b/characters/CHAR_001/reference_v3.png");
+  assert.equal(unpinned.state.assets[0].version, 3);
+  // A pin for an unknown id is ignored, never invented.
+  const ignored = approveAssets(state, ["CHAR_001"], { CHAR_999: { reference: "x.png", version: 2 } });
+  assert.equal(ignored.state.assets[0].version, 3);
+});
+
+test("an approved asset can be re-pointed to another render at any time", () => {
+  const state = buildBoardAssetState(blueprint());
+  state.assets[0] = {
+    ...state.assets[0],
+    status: "approved",
+    reference: "b/characters/CHAR_001/reference_v1.png",
+    version: 1,
+    approvedAt: "t0",
+  };
+  const repointed = approveAssets(state, ["CHAR_001"], {
+    CHAR_001: { reference: "b/characters/CHAR_001/reference_v3.png", version: 3 },
+  });
+  assert.equal(repointed.state.assets[0].status, "approved");
+  assert.equal(repointed.state.assets[0].reference, "b/characters/CHAR_001/reference_v3.png");
+  assert.equal(repointed.state.assets[0].version, 3);
+  assert.notEqual(repointed.state.assets[0].approvedAt, "t0");
+  assert.equal(repointed.changed, 1);
+  // A pin on a pending (never rendered) asset is refused — nothing invented.
+  const refused = approveAssets(state, ["LOC_001"], {
+    LOC_001: { reference: "b/locations/LOC_001/reference_v1.png", version: 1 },
+  });
+  assert.equal(refused.state.assets[1].status, "pending");
+  assert.equal(refused.state.assets[1].reference, null);
+  assert.equal(refused.changed, 0);
+});
+
+test("generation runs re-resolve per-beat references from the CURRENT approved masters", () => {
+  const versioned = [{
+    id: "CHAR_001", type: "character", blueprint_id: "shiv", name: "Lord Shiva",
+    status: "approved", reference: "b1/characters/CHAR_001/shiva_v2.png",
+    version: 2, reference_id: "SHIV_02",
+    image_versions: [
+      { version: 1, reference_id: "SHIV_01", reference: "b1/characters/CHAR_001/shiva_v1.png" },
+      { version: 2, reference_id: "SHIV_02", reference: "b1/characters/CHAR_001/shiva_v2.png" },
+    ],
+  }];
+  const beats = [
+    // Bound to the OLD versioned id before the master was re-approved.
+    { scene_number: 1, asset_refs: { characters: ["SHIV_01"], locations: [], objects: [] }, characters: ["shiv"] },
+    // Planned before the asset was approved at all — bible-id fallback.
+    { scene_number: 2, characters: ["shiv"], location: "" },
+    // Identity-free beats never gain references.
+    { scene_number: 3, identity_free: true, characters: [] },
+    // No approved asset matches — the beat keeps its frozen data.
+    { scene_number: 4, characters: ["unknown"] },
+  ];
+  const plan = approvedReferencePlan(beats, versioned);
+  assert.deepEqual(plan[0], [{
+    asset_id: "CHAR_001", reference_id: "SHIV_02", version: 2, type: "character",
+    reference: "b1/characters/CHAR_001/shiva_v2.png",
+  }]);
+  assert.deepEqual(plan[1], plan[0]);
+  assert.equal(plan[2], null);
+  assert.equal(plan[3], null);
+});
+
+test("the server re-resolves reference paths before every generate run", () => {
+  const srv = read("frontend/server.mjs");
+  const runs = srv.slice(srv.indexOf('if (p === "/api/runs" && req.method === "POST")'), srv.indexOf('if (p === "/api/runs" && req.method === "GET")'));
+  assert.ok(runs.includes("refreshDirectorRunReferences(parsed)"), "POST /api/runs refreshes the frozen reference paths");
+  assert.ok(runs.indexOf("refreshDirectorRunReferences(parsed)") < runs.indexOf("startRun(body.scenario"), "the refresh happens BEFORE the run spawns");
+  assert.ok(runs.includes("promptsSlugFile(body.scenario)"), "the refreshed config is written to the prompts file the runner reads");
+  assert.ok(runs.includes("dbSaveScenario(body.scenario, cfg)"), "the catalog row is refreshed too");
+  assert.ok(runs.includes("references_refreshed"), "the response reports the refresh");
+  const helper = srv.slice(srv.indexOf("function refreshDirectorRunReferences"), srv.indexOf("async function directorAssetPumpJobs"));
+  assert.ok(helper.includes("approvedReferencePlan(next.sequence, versioned.assets)"), "the pure plan drives the binding");
+  assert.ok(helper.includes("fs.existsSync(absolute)"), "a reference is only used when its file exists");
+  assert.ok(helper.includes('absolute.startsWith(`${root}${path.sep}`)'), "paths stay inside the board storage root");
+  assert.ok(!helper.includes("image_prompt"), "prompts are never touched by the refresh");
+});
+
+test("the versioned view marks the approved render and the UI can change it", () => {
+  const srv = read("frontend/server.mjs");
+  assert.match(srv, /const approved_version = String\(asset\.status\) === "approved" \? currentVersion : null;/);
+  const page = read("frontend/src/components/DirectorPage.tsx");
+  assert.ok(page.includes("asset.approved_version"), "the picker marks the approved chip");
+  assert.ok(page.includes("Set as approved"), "the user can change the approved image anytime");
+  assert.ok(page.includes("is the APPROVED image"), "the approved chip is labelled");
+  const api = read("frontend/src/api.ts");
+  assert.match(api, /approved_version\?: number \| null;/);
+  assert.match(api, /pinned\?: string\[\];/);
+});
+
+test("the approve route accepts version pins and validates them against the board folder", () => {
+  const srv = read("frontend/server.mjs");
+  const approve = srv.slice(srv.indexOf('if (action === "approve")'), srv.indexOf('if (action === "skip")'));
+  assert.ok(approve.includes("body.versions"), "approve must read the version map");
+  assert.ok(approve.includes("directorAssetFileVersion(reference)"), "pin version falls back to the file name");
+  assert.ok(approve.includes("fs.existsSync(absolute)"), "a pin is only kept for a file that exists on disk");
+  assert.ok(approve.includes("parts[1] !== kind || parts[2] !== safeId"), "pins are bound to this board's asset folder");
+  assert.ok(approve.includes("directorAssetVersionsCache.delete(id)"), "the cached versioned view is refreshed after a pin");
+  assert.ok(approve.includes("resolveSceneAssetRefs(scene, versionedState)"), "approval re-binds planned scenes to the newly approved references");
+  assert.ok(approve.includes("scenes_rebound: rebound"), "the response reports how many scenes were re-bound");
+  assert.ok(approve.includes("asset.prompt = String(entry.prompt)"), "a pin adopts the approved version's recorded prompt");
+  assert.ok(/scene\.identity_free === true/.test(approve), "identity-free scenes never gain references");
+  assert.ok(approve.includes('["review", "approved"].includes(asset.status)'), "prompt adoption only touches rendered assets");
+  const api = read("frontend/src/api.ts");
+  assert.match(api, /directorApproveAssets = \(\s*id: string,\s*ids\?: string\[\],\s*versions\?: Record<string, \{ version: number; reference: string \}>/);
+  const page = read("frontend/src/components/DirectorPage.tsx");
+  assert.ok(page.includes("selectedAssetVersionPins()"), "bulk approve sends the shown versions");
+  assert.ok(page.includes("selectedImage?.reference"), "per-asset approve pins the shown version");
 });
 
 test("the read-only reference map reports real scene usage and honest issues", () => {

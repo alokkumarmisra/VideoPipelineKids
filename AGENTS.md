@@ -208,6 +208,61 @@ E2E `frontend/tests/master_timeline_smoke.mjs`):
   the module is not installed (preflight) — never a fabricated timeline; the
   manual WhisperX-JSON import persists at the exact seam the job feeds.
 
+### Sanskriti Story/Song — the Synchronized Audio Visual Timeline tab
+The old "Audio Analysis" Director tab (and its 19-track DAW,
+`MasterTimelineStudio` / `AudioIntelligencePanel` / `LyricDiscrepancyAudit`)
+was REMOVED. The tab order is now Brief → Characters & World →
+**Synchronized Audio Visual Timeline** (`frontend/src/components/
+SynchronizedAVTimeline.tsx`, between assets and scenes) → Generate Scenes →
+Media → Export. The timeline itself is a PORT of the Sanskriti AI Studio
+master AV timeline (`server/services/audio-visual-timeline-service.ts` +
+`src/lib/master-clock.ts` + `src/lib/av-segment-numbering.ts`) with the SAME
+engine logic:
+- PURE engine in `lib/av_timeline.mjs`: the original uploaded audio is the
+  ONLY authoritative clock; every event on every track carries the same
+  second/frame/sample position; a deterministic plan built from the board's
+  REAL analysis (WhisperX sections + lyric lines + word timings + blueprint
+  cast/locations/objects + song BPM/beats) is enriched by the local LLM in
+  4 validated batches (AI text is NEVER used as lyrics; dialogue always
+  binds the authoritative lyric lines; AI timings are clamped inside their
+  section). NO LIP-SYNC anywhere: 18 tracks (the reference's Lip-Sync track
+  15, its approval gate, its planning task and every lip-sync validation
+  check are gone).
+- Context adapter `buildAVContext(board)` maps the KIDS board onto the
+  engine; the WhisperX whisper segments carry the REAL instrumental flags.
+- Routes (`frontend/server.mjs`, timeline stored on the board JSON as
+  `board.av_timeline`): `GET|PUT .../av-timeline` (get / undo-redo snapshot
+  replace), `POST .../av-timeline/generate` (`{unlock:true}` to regenerate
+  over an approved timeline), `.../validate`, `.../approve` (freezes the
+  immutable `approvedPackage` AND mirrors the approval onto
+  `lyric_timeline.master` so Generate Scenes plans ON the approved windows),
+  `PUT .../gates/:id`, `PUT .../tracks/:id`, `PUT .../events/:id`,
+  `POST .../events/:id/split`, `POST .../events/merge`,
+  `POST .../events/delete`, `GET .../export/:format`
+  (json/csv/srt/vtt/ass/report — Sections A–F handoff contract).
+- Execution steps follow the tab flow: step 1 = upload audio + WhisperX
+  analysis (the step the removed tab owned, parent handlers reused),
+  step 2 = generate, step 3 = edit (drag/resize/split/merge/delete, undo/
+  redo, per-track segment numbers) → validate → approve (all gates +
+  acknowledged warnings required, honestly blocked otherwise).
+- The tab also carries the **Time-Aligned Lyrics & Discrepancy Audit**
+  (`LyricDiscrepancyAudit.tsx`, ported from the Sanskriti AI Studio
+  "Audio & Lyrics" section; engine `lib/lyric_discrepancy.mjs` — pure):
+  every aligned line shows its ORIGINAL text beside what ASR heard
+  (`lyric_text` vs `heard_text` from `board.lyric_timeline.lines`) with
+  confidence/ESTIMATED/MEASURED badges, a per-word timing table and flagged-
+  line chips; clicking anything seeks the tab's master audio. The tab reads
+  the lines via `GET .../lyric-timeline` (now also returns `original_lyrics`
+  = the board's saved `input.originalLyricsInput`). Saving the authoritative
+  lyrics (`PUT .../lyrics`) makes them the ALIGNMENT SOURCE of the next
+  WhisperX analysis (`lyricTimelineSourceLines` prefers them — Method B, a
+  real "Save & Re-Align"): originals are preserved verbatim, discrepancies
+  are flagged, never silently replaced.
+- Tests: `tests/av_timeline.test.mjs` (pure engine: 18-track plan without
+  lip-sync, context from real board data, event build, validation, handoff
+  package, exports, manual edits, approval/version freezing). The
+  WhisperX backend routes are untouched.
+
 ## Devotional Studio (canonical asset library)
 Devotional nav (`frontend/src/components/DevotionalPage.tsx`, client in
 `frontend/src/devotionalApi.ts`, pure helpers + `DEVOTIONAL_SCHEMA` in
@@ -501,6 +556,23 @@ server shrinks `sceneCount` to what was planned (`planProgress` paces it).
 within tolerance — never trusted blindly); a premature flag is logged and
 planning continues, and an early-finalized board reopens by extending the cap
 from the remaining seconds (close-enough `DONE_TOL` never spawns a filler scene).
+IDENTITY REVEAL GUARD + DIRECTOR'S READ: one narrative-structure pass per board
+(`directorReadForBoard` → `buildDirectorReadPrompt` → `normalizeDirectorRead`,
+cached on the board JSON keyed by a lines+cast hash) — the LLM reads the story
+like an experienced director (arc, tone, pacing, and where the reveal lands BY
+MEANING: an epithet ("देवों के देव"), a title, a pronoun that clearly refers
+to the cast — never a keyword match). The read rides every batch prompt as the
+DIRECTOR'S READ block (`directorReadBlock`) and is the reveal AUTHORITY in the
+IDENTITY REVEAL GUARD: the cast may appear ONLY from the first line the read
+marks revealed onward; scenes covering earlier build-up lines (qualities/
+emotions/cosmic states) are forced identity-free (`characters=[]`, empty
+asset_refs/location), so a late reveal can never land one scene early.
+`normalizeDirectorRead` never trusts the model blindly: line ids must be real,
+a fake reveal is dropped with a warning, every line gets an honest row. The
+deterministic `lineNamesCharacter` + bible-entity matching is only the offline
+fallback. A semantics row's `line_id` is the GLOBAL line id (`analyzeLine`
+accepts the caller's id) — batch-relative numbering collided across batches
+and never matched the planner's line ranges.
 Scene boxes show the covered lines (`L2–3: "…"`) + a `⏱ ~planned/~target` pill.
 DB shot linkage: `project_assets` carries `scene_number/shot_id/shot_number/
 start_time/end_time` per keyframe/clip row (NULL for legacy/FINAL), written

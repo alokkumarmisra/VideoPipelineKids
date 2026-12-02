@@ -186,20 +186,17 @@ test("virtualized window only selects intersecting events", () => {
   assert.ok(windowed.every((e) => e.end >= 8.5 && e.start <= 11.5));
 });
 
-test("UI wiring: DirectorPage feeds the SAME timeline object to the visual studio", () => {
+test("UI wiring: the timeline tab renders the synchronized timeline studio", () => {
   const director = read("frontend/src/components/DirectorPage.tsx");
-  const panel = read("frontend/src/components/AudioIntelligencePanel.tsx");
-  const studio = read("frontend/src/components/MasterTimelineStudio.tsx");
+  const studio = read("frontend/src/components/SynchronizedAVTimeline.tsx");
   const styles = read("frontend/src/styles.css");
 
-  assert.ok(director.includes("setMasterTimeline(mt)"), "the response is stored in the page state");
-  assert.ok((director.match(/masterTimeline=\{masterTimeline\}/g) || []).length >= 1, "the board mount gets it");
-  assert.ok(panel.includes("from \"./MasterTimelineStudio\""), "the panel delegates to the visual timeline");
-  assert.ok(panel.includes("masterTimeline={masterTimeline}"));
-  assert.ok(studio.includes("buildTimelineView(masterTimeline"), "the studio reads only that object through the adapter");
-  assert.ok(studio.includes("whisperx_audio_url"), "playback uses the original uploaded audio");
-  assert.ok(studio.includes("Analyze Audio &amp; Build 19-Track Timeline"));
-  assert.ok(studio.includes("Send Approved Timeline to AI Director"));
-  assert.ok(studio.includes("track.color"), "events inherit their lane category colour");
-  assert.ok(styles.includes(".daw-scroll") && styles.includes(".daw-ruler") && styles.includes(".daw-playhead"));
+  // The old "Audio Analysis" tab (and its 19-track DAW panel) is gone: the
+  // synchronized timeline lives in the "Audio Upload" tab (between Brief and
+  // Characters & World).
+  assert.ok(!director.includes("AudioIntelligencePanel"), "the removed audio tab panel must not be imported");
+  assert.ok(director.includes('"Audio Upload"'), "the timeline tab is present (renamed Audio Upload)");
+  assert.ok(director.includes("<SynchronizedAVTimeline"), "the tab mounts the timeline component");
+  assert.ok(studio.includes("No lip-sync") || studio.includes("lip-sync"), "the studio states the lip-sync policy");
+  assert.ok(styles.includes(".avt-editor") && styles.includes(".avt-issue") && styles.includes(".avt-playhead"));
 });

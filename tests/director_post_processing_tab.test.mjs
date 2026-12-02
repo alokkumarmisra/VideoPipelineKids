@@ -1,6 +1,10 @@
 // The Director flow lands on the next actionable tab after processing.
-// Audio Analysis is optional, so a finished Director pass opens
-// Characters & World (Tab 3) instead of leaving the user on Tab 2.
+// The tab order IS the execution order: Brief → Audio Upload → Characters &
+// World → Generate Scenes → Generate Media → Export. The old "Audio Analysis"
+// tab is gone: audio upload + WhisperX analysis live in the "Audio Upload" tab
+// (the renamed Synchronized Audio Visual Timeline), which sits between Brief
+// and Characters & World. A finished Director pass opens the next unprocessed
+// stage; the timeline tab's approval opens Characters & World.
 // Run: node --test tests/director_post_processing_tab.test.mjs
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -18,15 +22,19 @@ const slice = (start, end, label) => {
   return page.slice(a, b);
 };
 
-test("the tab order puts Characters & World immediately after Audio Analysis", () => {
+test("the tab order is the execution order with Audio Upload right after Brief", () => {
   const tabs = slice("const DIRECTOR_TABS", "function processedDirectorImports", "DIRECTOR_TABS");
   const ids = [...tabs.matchAll(/id: "([a-z]+)"/g)].map((m) => m[1]);
-  assert.deepEqual(ids, ["brief", "audio", "assets", "scenes", "media", "export"]);
+  assert.deepEqual(ids, ["brief", "av", "assets", "scenes", "media", "export"]);
+  // The old Audio Analysis tab is really gone.
+  assert.ok(!ids.includes("audio"));
+  // The tab carries the requested user-facing name.
+  assert.ok(tabs.includes("Audio Upload"));
 });
 
-test("a completed Director story analysis opens Characters & World", () => {
+test("a completed Director story analysis opens the next unprocessed stage", () => {
   const analyze = slice("const doAnalyze =", "// ----- Generate Assets stage", "doAnalyze");
-  assert.ok(analyze.includes('setActiveDirectorTab("assets")'));
+  assert.ok(analyze.includes('setActiveDirectorTab(firstPendingDirectorStage(b))'));
   assert.ok(!analyze.includes('setActiveDirectorTab("audio")'));
   assert.ok(!analyze.includes('setActiveDirectorTab("scenes")'));
   // The derived blueprint assets are loaded with the new board, so the tab
@@ -34,8 +42,35 @@ test("a completed Director story analysis opens Characters & World", () => {
   assert.ok(analyze.includes("void loadAssetProduction(b.id)"));
 });
 
-test("sending an approved timeline to the Director advances past Audio Analysis", () => {
-  const send = slice("const handleSendToDirector", "const doAnalyze =", "handleSendToDirector");
+test("firstPendingDirectorStage follows the execution order and skips Audio Upload for plain stories", () => {
+  const helper = slice("function firstPendingDirectorStage", "/** Clock label", "firstPendingDirectorStage");
+  const ids = [...helper.matchAll(/includes\("([a-z]+)"\)/g)].map((m) => m[1]);
+  // The stage order is walked in the tab order: brief → av → assets → scenes.
+  assert.ok(ids.includes("brief") && ids.includes("av") && ids.includes("assets"));
+  assert.ok(ids.indexOf("brief") < ids.indexOf("av") && ids.indexOf("av") < ids.indexOf("assets"));
+  // A plain story board (no song, no narration audio) never stops on Audio Upload.
+  assert.ok(helper.includes("input.song || input.whisperxAudio || input.sourceAudio"));
+});
+
+test("approving the synchronized timeline hands the flow to Characters & World", () => {
+  const send = slice("const handleAVApproved", "const doAnalyze =", "handleAVApproved");
   assert.ok(send.includes('setActiveDirectorTab("assets")'));
-  assert.ok(send.indexOf('setError("Timeline sent to AI Director successfully') < send.indexOf('setActiveDirectorTab("assets")'));
+  // The board is refreshed so the approved lyric-timeline master is visible.
+  assert.ok(send.includes("refreshTimelineFromServer"));
+  assert.ok(send.indexOf("setTimelineApproval(\"approved\")") < send.indexOf('setActiveDirectorTab("assets")'));
+});
+
+test("opening a saved board lands on the first stage that still needs work", () => {
+  const open = slice("const openBoard =", "requestedBoard?.nonce", "openBoard");
+  assert.ok(open.includes("setActiveDirectorTab(firstPendingDirectorStage(b))"));
+  assert.ok(!open.includes('setActiveDirectorTab("scenes");'), "the old unconditional scenes jump is gone");
+});
+
+test("the timeline tab is mounted in its own panel with the audio step wired in", () => {
+  assert.ok(page.includes('id="director-panel-av"'));
+  const panel = slice('id="director-panel-av"', 'id="director-panel-brief-board"', "av tab panel");
+  assert.ok(panel.includes("<SynchronizedAVTimeline"));
+  assert.ok(panel.includes("onUploadAudio={handleAudioUpload}"), "the audio upload step rides the timeline tab");
+  assert.ok(panel.includes("onAnalyzeAudio={handleAnalyzeTimeline}"), "re-analysis stays reachable");
+  assert.ok(panel.includes("onApproved={() => void handleAVApproved()}"), "approval advances the tab flow");
 });

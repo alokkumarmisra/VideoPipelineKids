@@ -169,7 +169,9 @@ describe("meaning-variation server wiring", () => {
   });
 
   it("the meaning rule no longer tells the model to copy ungrounded actions", () => {
-    assert.ok(semantics.includes("Use the concrete \"visible action\" verbatim"));
+    assert.ok(semantics.includes('use the concrete "visible action" verbatim'), "grounded lines keep the verbatim rule");
+    assert.ok(semantics.includes("A SYMBOLIC line"), "symbolic lines get their own staging rule");
+    assert.ok(semantics.includes("no text, subtitles, glowing letters, emblems"), "symbolic lines are never words on screen");
     assert.ok(semantics.includes("NEVER copy a placeholder such as \"performs the action described in the line\""));
   });
 });
