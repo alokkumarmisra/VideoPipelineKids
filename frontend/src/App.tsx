@@ -333,7 +333,7 @@ export default function App() {
 }
 
 function Studio({ user, onLogout, theme, onToggleTheme, draftBg, draftBtn, onDraftBg, onDraftBtn, onApplyThemeBox, canApplyThemeBox, onResetTheme }: {
-  user: string;
+  user?: string;
   onLogout: () => void;
   theme: Theme;
   onToggleTheme: () => void;
@@ -1803,9 +1803,9 @@ function Studio({ user, onLogout, theme, onToggleTheme, draftBg, draftBtn, onDra
               <IconRefresh size={13} aria-hidden="true" />
             </button>
           </div>
-          <div className="user-chip" title={`Signed in as ${user}`}>
-            <span className="user-avatar">{user.slice(0, 1).toUpperCase()}</span>
-            <span className="user-name">{user}</span>
+          <div className="user-chip" title={`Signed in as ${user ?? "Guest"}`}>
+            <span className="user-avatar">{(user ?? "Guest").slice(0, 1).toUpperCase()}</span>
+            <span className="user-name">{user ?? "Guest"}</span>
             <button className="icon-btn" onClick={onLogout} title="Sign out" aria-label="Sign out">
               <IconLogOut size={14} />
             </button>

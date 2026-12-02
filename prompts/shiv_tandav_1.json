@@ -1,0 +1,882 @@
+{
+  "description": "Shiv Tandav-1 — एक आध्यात्मिक यात्रा जहाँ शिव की विशालकाय, भयानक और करुणा से भरपूर मूर्ति, दर्शकों को शांति से लेकर अनंत शक्ति के एहसास तक ले जाती है।",
+  "directorPromptMode": "verbatim",
+  "duration": 3,
+  "referencePrompt": "ultra-detailed 8k uhd, highly clear, sharp focus, intricate details, professional cinematic lighting, no distortion, no distorted faces, no deformed faces, no extra limbs, no missing limbs, no blurry, no low quality, no watermark",
+  "chainContinuity": true,
+  "sourceAudio": {
+    "file": "wx_master_f4bf6844dbf947799cfde4d32eca42a1.wav",
+    "fileName": "शिव का तंडाव_[cut_34sec].wav",
+    "durationSeconds": 34.071
+  },
+  "sequence": [
+    {
+      "title": "a_presence_beyond_form_a",
+      "image": "Action: A faint celestial glow emerges from darkness as subtle patterns of light suggest the narration's abstract emotions and power.; Emotion: Reverent, Powerful; Expression: Serene; Body language: Standing tall, arms slightly open to embrace the energy.; Setting: Deep indigo-black cosmic space with restrained, shifting light; no identifiable physical location.; Lighting: A faint celestial glow slowly emerges from darkness, softly illuminating abstract drifting patterns.; Wide Shot, Eye Level, Slow Push-In",
+      "image_reference": "Action: A faint celestial glow emerges from darkness as subtle patterns of light suggest the narration's abstract emotions and power.; Emotion: Reverent, Powerful; Expression: Serene; Body language: Standing tall, arms slightly open to embrace the energy.; Setting: Deep indigo-black cosmic space with restrained, shifting light; no identifiable physical location.; Lighting: A faint celestial glow slowly emerges from darkness, softly illuminating abstract drifting patterns.; Wide Shot, Eye Level, Slow Push-In",
+      "motion": "Animate: The faint glow gradually emerges from darkness; subtle light patterns shift slowly. Slow gradual camera push. No figure or recognizable place appears.; Action: A faint celestial glow emerges from darkness as subtle patterns of light suggest the narration's abstract emotions and power.; Standing tall, arms slightly open to embrace the energy.; Serene; Slow Push-In camera move",
+      "duration": 10,
+      "emotion": "Reverent, Powerful",
+      "expression": "Serene",
+      "body_language": "Standing tall, arms slightly open to embrace the energy.",
+      "dialogue": [],
+      "location": "",
+      "identity_free": true,
+      "asset_refs": {
+        "characters": [],
+        "locations": [],
+        "objects": []
+      },
+      "reference_images": [],
+      "scene_number": 1,
+      "shot_id": "1-A",
+      "shot_number": 1,
+      "start_time": 0,
+      "end_time": 10,
+      "semantic_meaning": "The name awakens emotions in the mind.",
+      "song_start_time": 0,
+      "song_end_time": 10,
+      "continuity_required": false,
+      "reference_source": "NONE",
+      "scene_id": "SCN-001",
+      "audio_timeline_segment_ids": [
+        "gap-0-2.7",
+        "gap-2.7-2.727",
+        "lbl-1_o1"
+      ],
+      "segment_ids": [
+        "gap-0-2.7",
+        "gap-2.7-2.727",
+        "lbl-1_o1"
+      ],
+      "lyric_start_time": 0,
+      "lyric_end_time": 12.573,
+      "narrative_event_id": "narrative-lbl-1_o1",
+      "audio_type": "unknown",
+      "timing_source": "approved-master-timeline",
+      "next_scene_id": "SCN-002",
+      "lyric_segment": "एक ऐसा नाम, जिसे सुनते ही मन में एक साथ कई भाव जाग उठते हैं।"
+    },
+    {
+      "title": "coverage_02_a",
+      "image": "Visible action: एक ऐसा नाम, जिसे सुनते ही मन में एक साथ कई भाव जाग उठते हैं।. Look: Sharp, cool blue-white light highlighting the emblem., Deep indigo-black cosmic space with restrained, shifting light; no identifiable physical location.. Window 2.727s–12.573s.",
+      "image_reference": "Visible action: एक ऐसा नाम, जिसे सुनते ही मन में एक साथ कई भाव जाग उठते हैं।. Look: Sharp, cool blue-white light highlighting the emblem., Deep indigo-black cosmic space with restrained, shifting light; no identifiable physical location.. Window 2.727s–12.573s.",
+      "motion": "Animate only the approved action: एक ऐसा नाम, जिसे सुनते ही मन में एक साथ कई भाव जाग उठते हैं।. Camera: Close-Up, Eye Level, Static. Duration 9.846s.  Source lyric (timing reference only): \"एक ऐसा नाम, जिसे सुनते ही मन में एक साथ कई भाव जाग उठते हैं।\".",
+      "duration": 9.846,
+      "emotion": "Fear, Intense",
+      "expression": "N/A",
+      "body_language": "Tension",
+      "dialogue": [],
+      "location": "",
+      "identity_free": false,
+      "asset_refs": {
+        "characters": [],
+        "locations": [],
+        "objects": []
+      },
+      "reference_images": [],
+      "scene_number": 2,
+      "shot_id": "SCN-002-S01",
+      "shot_number": 1,
+      "start_time": 0,
+      "end_time": 9.846,
+      "lyric_line_id": 1,
+      "parent_line_id": 1,
+      "lyric_text": "एक ऐसा नाम, जिसे सुनते ही मन में एक साथ कई भाव जाग उठते हैं।",
+      "song_start_time": 2.7,
+      "song_end_time": 12.6,
+      "continuity_required": true,
+      "scene_id": "SCN-002",
+      "audio_timeline_segment_ids": [
+        "lbl-1_o1"
+      ],
+      "segment_ids": [
+        "lbl-1_o1"
+      ],
+      "lyric_start_time": 2.727,
+      "lyric_end_time": 12.573,
+      "audio_type": "LYRIC",
+      "timing_source": "approved-master-timeline",
+      "previous_scene_id": "SCN-001",
+      "next_scene_id": "SCN-003"
+    },
+    {
+      "title": "the_manifestation_of_peace_a",
+      "image": "Action: A soft pool of light shapes itself into 'शांति भी' at the centre of the frame.; Emotion: Calm, Serene; Expression: N/A; Body language: Stillness; Setting: Deep indigo-black cosmic space with restrained, shifting light; no identifiable physical location.; Lighting: Soft, warm golden glow originating from the center phrase.; Close-Up, Eye Level, Static",
+      "image_reference": "Action: A soft pool of light shapes itself into 'शांति भी' at the centre of the frame.; Emotion: Calm, Serene; Expression: N/A; Body language: Stillness; Setting: Deep indigo-black cosmic space with restrained, shifting light; no identifiable physical location.; Lighting: Soft, warm golden glow originating from the center phrase.; Close-Up, Eye Level, Static",
+      "motion": "Animate: The soft light pool gently expands from a point to fully form the phrase; the text materializes smoothly within the glow. The background remains still.; Action: A soft pool of light shapes itself into 'शांति भी' at the centre of the frame.; Stillness; N/A",
+      "duration": 6,
+      "emotion": "Calm, Serene",
+      "expression": "N/A",
+      "body_language": "Stillness",
+      "dialogue": [],
+      "location": "",
+      "identity_free": false,
+      "asset_refs": {
+        "characters": [
+          "MAHA_01"
+        ],
+        "locations": [
+          "CELE_01"
+        ],
+        "objects": []
+      },
+      "reference_images": [
+        {
+          "asset_id": "CHAR_001",
+          "reference_id": "MAHA_01",
+          "version": 1,
+          "type": "character",
+          "path": "E:\\AI\\Alok\\comfyui-video-pipelines-KIDS\\director_assets\\DIRECTOR_005\\characters\\CHAR_001\\reference.png"
+        },
+        {
+          "asset_id": "LOC_001",
+          "reference_id": "CELE_01",
+          "version": 1,
+          "type": "location",
+          "path": "E:\\AI\\Alok\\comfyui-video-pipelines-KIDS\\director_assets\\DIRECTOR_005\\locations\\LOC_001\\reference.png"
+        }
+      ],
+      "scene_number": 3,
+      "shot_id": "2-A",
+      "shot_number": 1,
+      "start_time": 0,
+      "end_time": 6,
+      "semantic_meaning": "The manifestation of peace as a visual entity.",
+      "song_start_time": 10,
+      "song_end_time": 16,
+      "continuity_required": false,
+      "reference_source": "NONE",
+      "scene_id": "SCN-002",
+      "audio_timeline_segment_ids": [
+        "lbl-2"
+      ],
+      "segment_ids": [
+        "lbl-2"
+      ],
+      "lyric_start_time": 12.633,
+      "lyric_end_time": 18.957,
+      "narrative_event_id": "narrative-lbl-2",
+      "audio_type": "singing",
+      "timing_source": "approved-master-timeline",
+      "previous_scene_id": "SCN-001",
+      "next_scene_id": "SCN-003",
+      "lyric_segment": "शांति भी...",
+      "reference_image_path": "E:\\AI\\Alok\\comfyui-video-pipelines-KIDS\\director_assets\\DIRECTOR_005\\characters\\CHAR_001\\reference.png"
+    },
+    {
+      "title": "coverage_04_a",
+      "image": "Visible action: शांति भी.... Look: A faint celestial glow slowly emerges from darkness, softly illuminating abstract drifting patterns., Deep indigo-black cosmic space with restrained, shifting light; no identifiable physical location.. Window 12.633s–18.957s.",
+      "image_reference": "Visible action: शांति भी.... Look: A faint celestial glow slowly emerges from darkness, softly illuminating abstract drifting patterns., Deep indigo-black cosmic space with restrained, shifting light; no identifiable physical location.. Window 12.633s–18.957s.",
+      "motion": "Animate only the approved action: शांति भी.... Camera: Wide Shot, Eye Level, Slow Push-In. Duration 6.324s.  Source lyric (timing reference only): \"शांति भी...\".",
+      "duration": 6.324,
+      "emotion": "Mysterious, Reverent, Awakening",
+      "expression": "Serene and Majestic (implied by silhouette)",
+      "body_language": "Stillness giving way to subtle emergence",
+      "dialogue": [],
+      "location": "",
+      "identity_free": false,
+      "asset_refs": {
+        "characters": [],
+        "locations": [],
+        "objects": []
+      },
+      "reference_images": [],
+      "scene_number": 4,
+      "shot_id": "SCN-004-S01",
+      "shot_number": 1,
+      "start_time": 0,
+      "end_time": 6.324,
+      "lyric_line_id": 2,
+      "parent_line_id": 2,
+      "lyric_text": "शांति भी...",
+      "song_start_time": 12.6,
+      "song_end_time": 19,
+      "continuity_required": true,
+      "scene_id": "SCN-004",
+      "audio_timeline_segment_ids": [
+        "lbl-2_o1"
+      ],
+      "segment_ids": [
+        "lbl-2_o1"
+      ],
+      "lyric_start_time": 12.633,
+      "lyric_end_time": 18.957,
+      "audio_type": "LYRIC",
+      "timing_source": "approved-master-timeline",
+      "previous_scene_id": "SCN-003",
+      "next_scene_id": "SCN-005"
+    },
+    {
+      "title": "the_manifestation_of_fear_a",
+      "image": "Action: The phrase 'भय भी' appears as a distinct moving emblem and comes to rest.; Emotion: Fear, Intense; Expression: N/A; Body language: Tension; Setting: Deep indigo-black cosmic space with restrained, shifting light; no identifiable physical location.; Lighting: Sharp, cool blue-white light highlighting the emblem.; Close-Up, Eye Level, Static",
+      "image_reference": "Action: The phrase 'भय भी' appears as a distinct moving emblem and comes to rest.; Emotion: Fear, Intense; Expression: N/A; Body language: Tension; Setting: Deep indigo-black cosmic space with restrained, shifting light; no identifiable physical location.; Lighting: Sharp, cool blue-white light highlighting the emblem.; Close-Up, Eye Level, Static",
+      "motion": "Animate: The text 'भय भी' materializes rapidly from darkness, floats slightly with a subtle trembling motion, then solidifies into place.; Action: The phrase 'भय भी' appears as a distinct moving emblem and comes to rest.; Tension; N/A",
+      "duration": 2,
+      "emotion": "Fear, Intense",
+      "expression": "N/A",
+      "body_language": "Tension",
+      "dialogue": [],
+      "location": "",
+      "identity_free": false,
+      "asset_refs": {
+        "characters": [
+          "MAHA_01"
+        ],
+        "locations": [
+          "CELE_01"
+        ],
+        "objects": []
+      },
+      "reference_images": [
+        {
+          "asset_id": "CHAR_001",
+          "reference_id": "MAHA_01",
+          "version": 1,
+          "type": "character",
+          "path": "E:\\AI\\Alok\\comfyui-video-pipelines-KIDS\\director_assets\\DIRECTOR_005\\characters\\CHAR_001\\reference.png"
+        },
+        {
+          "asset_id": "LOC_001",
+          "reference_id": "CELE_01",
+          "version": 1,
+          "type": "location",
+          "path": "E:\\AI\\Alok\\comfyui-video-pipelines-KIDS\\director_assets\\DIRECTOR_005\\locations\\LOC_001\\reference.png"
+        }
+      ],
+      "scene_number": 5,
+      "shot_id": "3-A",
+      "shot_number": 1,
+      "start_time": 0,
+      "end_time": 2,
+      "semantic_meaning": "The manifestation of fear as a visual entity.",
+      "song_start_time": 16,
+      "song_end_time": 18,
+      "continuity_required": false,
+      "reference_source": "NONE",
+      "scene_id": "SCN-003",
+      "audio_timeline_segment_ids": [
+        "lbl-3"
+      ],
+      "segment_ids": [
+        "lbl-3"
+      ],
+      "lyric_start_time": 19.037,
+      "lyric_end_time": 19.457,
+      "narrative_event_id": "narrative-lbl-3",
+      "audio_type": "singing",
+      "timing_source": "approved-master-timeline",
+      "previous_scene_id": "SCN-002",
+      "next_scene_id": "SCN-004",
+      "lyric_segment": "भय भी...",
+      "reference_image_path": "E:\\AI\\Alok\\comfyui-video-pipelines-KIDS\\director_assets\\DIRECTOR_005\\characters\\CHAR_001\\reference.png"
+    },
+    {
+      "title": "the_manifestation_of_compassion_a",
+      "image": "Action: A soft pool of light shapes itself into 'करुणा भी' at the centre of the frame.; Emotion: Compassionate, Warm; Expression: N/A; Body language: Softness; Setting: Deep indigo-black cosmic space with restrained, shifting light; no identifiable physical location.; Lighting: Warm, gentle amber light.; Medium Shot, Eye Level, Static",
+      "image_reference": "Action: A soft pool of light shapes itself into 'करुणा भी' at the centre of the frame.; Emotion: Compassionate, Warm; Expression: N/A; Body language: Softness; Setting: Deep indigo-black cosmic space with restrained, shifting light; no identifiable physical location.; Lighting: Warm, gentle amber light.; Medium Shot, Eye Level, Static",
+      "motion": "Animate: The text forms gently from a diffuse glow, radiating warmth without sharp edges.; Action: A soft pool of light shapes itself into 'करुणा भी' at the centre of the frame.; Softness; N/A",
+      "duration": 1,
+      "emotion": "Compassionate, Warm",
+      "expression": "N/A",
+      "body_language": "Softness",
+      "dialogue": [],
+      "location": "",
+      "identity_free": false,
+      "asset_refs": {
+        "characters": [
+          "MAHA_01"
+        ],
+        "locations": [
+          "CELE_01"
+        ],
+        "objects": []
+      },
+      "reference_images": [
+        {
+          "asset_id": "CHAR_001",
+          "reference_id": "MAHA_01",
+          "version": 1,
+          "type": "character",
+          "path": "E:\\AI\\Alok\\comfyui-video-pipelines-KIDS\\director_assets\\DIRECTOR_005\\characters\\CHAR_001\\reference.png"
+        },
+        {
+          "asset_id": "LOC_001",
+          "reference_id": "CELE_01",
+          "version": 1,
+          "type": "location",
+          "path": "E:\\AI\\Alok\\comfyui-video-pipelines-KIDS\\director_assets\\DIRECTOR_005\\locations\\LOC_001\\reference.png"
+        }
+      ],
+      "scene_number": 6,
+      "shot_id": "4-A",
+      "shot_number": 1,
+      "start_time": 0,
+      "end_time": 1,
+      "semantic_meaning": "The manifestation of compassion as a visual entity.",
+      "song_start_time": 18,
+      "song_end_time": 19,
+      "continuity_required": false,
+      "reference_source": "NONE",
+      "scene_id": "SCN-004",
+      "audio_timeline_segment_ids": [
+        "lbl-4"
+      ],
+      "segment_ids": [
+        "lbl-4"
+      ],
+      "lyric_start_time": 21.898,
+      "lyric_end_time": 22.639,
+      "narrative_event_id": "narrative-lbl-4",
+      "audio_type": "singing",
+      "timing_source": "approved-master-timeline",
+      "previous_scene_id": "SCN-003",
+      "next_scene_id": "SCN-005",
+      "lyric_segment": "करुणा भी...",
+      "reference_image_path": "E:\\AI\\Alok\\comfyui-video-pipelines-KIDS\\director_assets\\DIRECTOR_005\\characters\\CHAR_001\\reference.png"
+    },
+    {
+      "title": "the_arrival_of_fear_a",
+      "image": "Action: The phrase 'भय भी' appears as a distinct moving emblem and comes to rest.; Emotion: Intense Fear; Expression: N/A; Body language: Tension; Setting: Deep indigo-black cosmic space with restrained, shifting light; no identifiable physical location.; Lighting: Cold, sharp blue-white rim light.; Close-Up, Eye Level, Static",
+      "image_reference": "Action: The phrase 'भय भी' appears as a distinct moving emblem and comes to rest.; Emotion: Intense Fear; Expression: N/A; Body language: Tension; Setting: Deep indigo-black cosmic space with restrained, shifting light; no identifiable physical location.; Lighting: Cold, sharp blue-white rim light.; Close-Up, Eye Level, Static",
+      "motion": "Animate: Abstract text forms from darkness, gliding into the center of the frame and settling with a sharp, vibrating edge.; Action: The phrase 'भय भी' appears as a distinct moving emblem and comes to rest.; Tension; N/A",
+      "duration": 0.4,
+      "emotion": "Intense Fear",
+      "expression": "N/A",
+      "body_language": "Tension",
+      "dialogue": [],
+      "location": "",
+      "identity_free": false,
+      "asset_refs": {
+        "characters": [
+          "MAHA_01"
+        ],
+        "locations": [
+          "CELE_01"
+        ],
+        "objects": []
+      },
+      "reference_images": [
+        {
+          "asset_id": "CHAR_001",
+          "reference_id": "MAHA_01",
+          "version": 1,
+          "type": "character",
+          "path": "E:\\AI\\Alok\\comfyui-video-pipelines-KIDS\\director_assets\\DIRECTOR_005\\characters\\CHAR_001\\reference.png"
+        },
+        {
+          "asset_id": "LOC_001",
+          "reference_id": "CELE_01",
+          "version": 1,
+          "type": "location",
+          "path": "E:\\AI\\Alok\\comfyui-video-pipelines-KIDS\\director_assets\\DIRECTOR_005\\locations\\LOC_001\\reference.png"
+        }
+      ],
+      "scene_number": 7,
+      "shot_id": "5-A",
+      "shot_number": 1,
+      "start_time": 0,
+      "end_time": 0.4,
+      "semantic_meaning": "The manifestation of fear as a visual entity.",
+      "song_start_time": 19,
+      "song_end_time": 19.4,
+      "continuity_required": false,
+      "reference_source": "NONE",
+      "scene_id": "SCN-005",
+      "audio_timeline_segment_ids": [
+        "lbl-3"
+      ],
+      "segment_ids": [
+        "lbl-3"
+      ],
+      "lyric_start_time": 19.037,
+      "lyric_end_time": 19.457,
+      "narrative_event_id": "narrative-lbl-3",
+      "audio_type": "singing",
+      "timing_source": "approved-master-timeline",
+      "previous_scene_id": "SCN-004",
+      "next_scene_id": "SCN-006",
+      "lyric_segment": "भय भी...",
+      "reference_image_path": "E:\\AI\\Alok\\comfyui-video-pipelines-KIDS\\director_assets\\DIRECTOR_005\\characters\\CHAR_001\\reference.png"
+    },
+    {
+      "title": "coverage_08_a",
+      "image": "Visible action: भय भी.... Look: Warm, gentle amber light., Deep indigo-black cosmic space with restrained, shifting light; no identifiable physical location.. Window 19.037s–19.457s.",
+      "image_reference": "Visible action: भय भी.... Look: Warm, gentle amber light., Deep indigo-black cosmic space with restrained, shifting light; no identifiable physical location.. Window 19.037s–19.457s.",
+      "motion": "Animate only the approved action: भय भी.... Camera: Medium Shot, Eye Level, Static. Duration 0.42s.  Source lyric (timing reference only): \"भय भी...\".",
+      "duration": 0.42,
+      "emotion": "Compassionate, Warm",
+      "expression": "N/A",
+      "body_language": "Softness",
+      "dialogue": [],
+      "location": "",
+      "identity_free": false,
+      "asset_refs": {
+        "characters": [],
+        "locations": [],
+        "objects": []
+      },
+      "reference_images": [],
+      "scene_number": 8,
+      "shot_id": "SCN-008-S01",
+      "shot_number": 1,
+      "start_time": 0,
+      "end_time": 0.42,
+      "lyric_line_id": 3,
+      "parent_line_id": 3,
+      "lyric_text": "भय भी...",
+      "song_start_time": 19,
+      "song_end_time": 19.5,
+      "continuity_required": true,
+      "scene_id": "SCN-008",
+      "audio_timeline_segment_ids": [
+        "lbl-3_o1"
+      ],
+      "segment_ids": [
+        "lbl-3_o1"
+      ],
+      "lyric_start_time": 19.037,
+      "lyric_end_time": 19.457,
+      "audio_type": "LYRIC",
+      "timing_source": "approved-master-timeline",
+      "previous_scene_id": "SCN-007",
+      "next_scene_id": "SCN-009"
+    },
+    {
+      "title": "the_feeling_of_infinite_power_a",
+      "image": "Action: The phrase 'और अनंत शक्ति का एहसास भी' appears as a distinct moving emblem and comes to rest.; Emotion: Awe, Majestic; Expression: N/A; Body language: Grandeur; Setting: Deep indigo-black cosmic space with restrained, shifting light; no identifiable physical location.; Lighting: Bright, ethereal white-gold light.; Medium Shot, Eye Level, Static",
+      "image_reference": "Action: The phrase 'और अनंत शक्ति का एहसास भी' appears as a distinct moving emblem and comes to rest.; Emotion: Awe, Majestic; Expression: N/A; Body language: Grandeur; Setting: Deep indigo-black cosmic space with restrained, shifting light; no identifiable physical location.; Lighting: Bright, ethereal white-gold light.; Medium Shot, Eye Level, Static",
+      "motion": "Animate: Abstract text forms from darkness, gliding into the center of the frame and settling with a majestic, glowing radiance.; Action: The phrase 'और अनंत शक्ति का एहसास भी' appears as a distinct moving emblem and comes to rest.; Grandeur; N/A",
+      "duration": 5.5,
+      "emotion": "Awe, Majestic",
+      "expression": "N/A",
+      "body_language": "Grandeur",
+      "dialogue": [],
+      "location": "",
+      "identity_free": false,
+      "asset_refs": {
+        "characters": [
+          "MAHA_01"
+        ],
+        "locations": [
+          "CELE_01"
+        ],
+        "objects": []
+      },
+      "reference_images": [
+        {
+          "asset_id": "CHAR_001",
+          "reference_id": "MAHA_01",
+          "version": 1,
+          "type": "character",
+          "path": "E:\\AI\\Alok\\comfyui-video-pipelines-KIDS\\director_assets\\DIRECTOR_005\\characters\\CHAR_001\\reference.png"
+        },
+        {
+          "asset_id": "LOC_001",
+          "reference_id": "CELE_01",
+          "version": 1,
+          "type": "location",
+          "path": "E:\\AI\\Alok\\comfyui-video-pipelines-KIDS\\director_assets\\DIRECTOR_005\\locations\\LOC_001\\reference.png"
+        }
+      ],
+      "scene_number": 9,
+      "shot_id": "7-A",
+      "shot_number": 1,
+      "start_time": 0,
+      "end_time": 5.5,
+      "semantic_meaning": "The manifestation of infinite power as a visual entity.",
+      "song_start_time": 19.5,
+      "song_end_time": 25,
+      "continuity_required": false,
+      "reference_source": "NONE",
+      "scene_id": "SCN-007",
+      "audio_timeline_segment_ids": [
+        "lbl-5"
+      ],
+      "segment_ids": [
+        "lbl-5"
+      ],
+      "lyric_start_time": 24.98,
+      "lyric_end_time": 27.642,
+      "narrative_event_id": "narrative-lbl-5",
+      "audio_type": "singing",
+      "timing_source": "approved-master-timeline",
+      "previous_scene_id": "SCN-006",
+      "next_scene_id": "SCN-008",
+      "lyric_segment": "और अनंत शक्ति का एहसास भी।",
+      "reference_image_path": "E:\\AI\\Alok\\comfyui-video-pipelines-KIDS\\director_assets\\DIRECTOR_005\\characters\\CHAR_001\\reference.png"
+    },
+    {
+      "title": "coverage_10_a",
+      "image": "Visible action: करुणा भी.... Look: Cold, sharp blue-white rim light., Deep indigo-black cosmic space with restrained, shifting light; no identifiable physical location.. Window 21.898s–22.639s.",
+      "image_reference": "Visible action: करुणा भी.... Look: Cold, sharp blue-white rim light., Deep indigo-black cosmic space with restrained, shifting light; no identifiable physical location.. Window 21.898s–22.639s.",
+      "motion": "Animate only the approved action: करुणा भी.... Camera: Close-Up, Eye Level, Static. Duration 0.741s.  Source lyric (timing reference only): \"करुणा भी...\".",
+      "duration": 0.741,
+      "emotion": "Intense Fear",
+      "expression": "N/A",
+      "body_language": "Tension",
+      "dialogue": [],
+      "location": "",
+      "identity_free": false,
+      "asset_refs": {
+        "characters": [],
+        "locations": [],
+        "objects": []
+      },
+      "reference_images": [],
+      "scene_number": 10,
+      "shot_id": "SCN-010-S01",
+      "shot_number": 1,
+      "start_time": 0,
+      "end_time": 0.741,
+      "lyric_line_id": 4,
+      "parent_line_id": 4,
+      "lyric_text": "करुणा भी...",
+      "song_start_time": 21.9,
+      "song_end_time": 22.6,
+      "continuity_required": true,
+      "scene_id": "SCN-010",
+      "audio_timeline_segment_ids": [
+        "lbl-4_o1"
+      ],
+      "segment_ids": [
+        "lbl-4_o1"
+      ],
+      "lyric_start_time": 21.898,
+      "lyric_end_time": 22.639,
+      "audio_type": "LYRIC",
+      "timing_source": "approved-master-timeline",
+      "previous_scene_id": "SCN-009",
+      "next_scene_id": "SCN-011"
+    },
+    {
+      "title": "the_declaration_of_divinity_a",
+      "image": "Action: The source words 'वे देवों के देव हैं' rise into view as a readable symbol, then hold steady.; Emotion: Reverent, Powerful; Expression: N/A; Body language: Steadiness; Setting: Deep indigo-black cosmic space with restrained, shifting light; no identifiable physical location.; Lighting: Bright, ethereal white-gold light.; Medium Shot, Eye Level, Static",
+      "image_reference": "Action: The source words 'वे देवों के देव हैं' rise into view as a readable symbol, then hold steady.; Emotion: Reverent, Powerful; Expression: N/A; Body language: Steadiness; Setting: Deep indigo-black cosmic space with restrained, shifting light; no identifiable physical location.; Lighting: Bright, ethereal white-gold light.; Medium Shot, Eye Level, Static",
+      "motion": "Animate: Abstract text rises from the lower frame to the center, becoming fully legible and holding steady with a powerful, stable presence.; Action: The source words 'वे देवों के देव हैं' rise into view as a readable symbol, then hold steady.; Steadiness; N/A",
+      "duration": 4,
+      "emotion": "Reverent, Powerful",
+      "expression": "N/A",
+      "body_language": "Steadiness",
+      "dialogue": [],
+      "location": "",
+      "identity_free": false,
+      "asset_refs": {
+        "characters": [
+          "MAHA_01"
+        ],
+        "locations": [
+          "CELE_01"
+        ],
+        "objects": []
+      },
+      "reference_images": [
+        {
+          "asset_id": "CHAR_001",
+          "reference_id": "MAHA_01",
+          "version": 1,
+          "type": "character",
+          "path": "E:\\AI\\Alok\\comfyui-video-pipelines-KIDS\\director_assets\\DIRECTOR_005\\characters\\CHAR_001\\reference.png"
+        },
+        {
+          "asset_id": "LOC_001",
+          "reference_id": "CELE_01",
+          "version": 1,
+          "type": "location",
+          "path": "E:\\AI\\Alok\\comfyui-video-pipelines-KIDS\\director_assets\\DIRECTOR_005\\locations\\LOC_001\\reference.png"
+        }
+      ],
+      "scene_number": 11,
+      "shot_id": "8-A",
+      "shot_number": 1,
+      "start_time": 0,
+      "end_time": 4,
+      "semantic_meaning": "The declaration of divinity as a visual entity.",
+      "song_start_time": 24,
+      "song_end_time": 28,
+      "continuity_required": false,
+      "reference_source": "NONE",
+      "scene_id": "SCN-008",
+      "audio_timeline_segment_ids": [
+        "lbl-6"
+      ],
+      "segment_ids": [
+        "lbl-6"
+      ],
+      "lyric_start_time": 27.642,
+      "lyric_end_time": 32.067,
+      "narrative_event_id": "narrative-lbl-6",
+      "audio_type": "singing",
+      "timing_source": "approved-master-timeline",
+      "previous_scene_id": "SCN-007",
+      "next_scene_id": "SCN-008",
+      "lyric_segment": "वे देवों के देव हैं...",
+      "reference_image_path": "E:\\AI\\Alok\\comfyui-video-pipelines-KIDS\\director_assets\\DIRECTOR_005\\characters\\CHAR_001\\reference.png"
+    },
+    {
+      "title": "coverage_12_a",
+      "image": "Visible action: और अनंत शक्ति का एहसास भी।. Look: Bright, ethereal white-gold light., Deep indigo-black cosmic space with restrained, shifting light; no identifiable physical location.. Window 24.98s–27.642s.",
+      "image_reference": "Visible action: और अनंत शक्ति का एहसास भी।. Look: Bright, ethereal white-gold light., Deep indigo-black cosmic space with restrained, shifting light; no identifiable physical location.. Window 24.98s–27.642s.",
+      "motion": "Animate only the approved action: और अनंत शक्ति का एहसास भी।. Camera: Medium Shot, Eye Level, Static. Duration 2.662s.  Source lyric (timing reference only): \"और अनंत शक्ति का एहसास भी।\".",
+      "duration": 2.662,
+      "emotion": "Awe, Majestic",
+      "expression": "N/A",
+      "body_language": "Grandeur",
+      "dialogue": [],
+      "location": "",
+      "identity_free": false,
+      "asset_refs": {
+        "characters": [],
+        "locations": [],
+        "objects": []
+      },
+      "reference_images": [],
+      "scene_number": 12,
+      "shot_id": "SCN-012-S01",
+      "shot_number": 1,
+      "start_time": 0,
+      "end_time": 2.662,
+      "lyric_line_id": 5,
+      "parent_line_id": 5,
+      "lyric_text": "और अनंत शक्ति का एहसास भी।",
+      "song_start_time": 25,
+      "song_end_time": 27.6,
+      "continuity_required": true,
+      "scene_id": "SCN-012",
+      "audio_timeline_segment_ids": [
+        "lbl-5_o1"
+      ],
+      "segment_ids": [
+        "lbl-5_o1"
+      ],
+      "lyric_start_time": 24.98,
+      "lyric_end_time": 27.642,
+      "audio_type": "LYRIC",
+      "timing_source": "approved-master-timeline",
+      "previous_scene_id": "SCN-011",
+      "next_scene_id": "SCN-013"
+    },
+    {
+      "title": "coverage_13_a",
+      "image": "Visible action: वे देवों के देव हैं.... Look: Bright, ethereal white-gold light., Deep indigo-black cosmic space with restrained, shifting light; no identifiable physical location.. Window 27.642s–32.067s.",
+      "image_reference": "Visible action: वे देवों के देव हैं.... Look: Bright, ethereal white-gold light., Deep indigo-black cosmic space with restrained, shifting light; no identifiable physical location.. Window 27.642s–32.067s.",
+      "motion": "Animate only the approved action: वे देवों के देव हैं.... Camera: Medium Shot, Eye Level, Static. Duration 4.425s.  Source lyric (timing reference only): \"वे देवों के देव हैं...\".",
+      "duration": 4.425,
+      "emotion": "Awe, Majestic",
+      "expression": "N/A",
+      "body_language": "Grandeur",
+      "dialogue": [],
+      "location": "",
+      "identity_free": false,
+      "asset_refs": {
+        "characters": [],
+        "locations": [],
+        "objects": []
+      },
+      "reference_images": [],
+      "scene_number": 13,
+      "shot_id": "SCN-013-S01",
+      "shot_number": 1,
+      "start_time": 0,
+      "end_time": 4.425,
+      "lyric_line_id": 6,
+      "parent_line_id": 6,
+      "lyric_text": "वे देवों के देव हैं...",
+      "song_start_time": 27.6,
+      "song_end_time": 32.1,
+      "continuity_required": true,
+      "scene_id": "SCN-013",
+      "audio_timeline_segment_ids": [
+        "lbl-6_o1"
+      ],
+      "segment_ids": [
+        "lbl-6_o1"
+      ],
+      "lyric_start_time": 27.642,
+      "lyric_end_time": 32.067,
+      "audio_type": "LYRIC",
+      "timing_source": "approved-master-timeline",
+      "previous_scene_id": "SCN-012",
+      "next_scene_id": "SCN-014"
+    },
+    {
+      "title": "the_rise_of_divinity_a",
+      "image": "Action: The source words 'वे देवों के देव हैं' rise into view as a readable symbol, then hold steady.; Emotion: Reverent, Powerful; Expression: N/A; Body language: Steadiness; Setting: Deep indigo-black cosmic space with restrained, shifting light; no identifiable physical location.; Lighting: Bright, ethereal white-gold light.; Medium Shot, Eye Level, Static",
+      "image_reference": "Action: The source words 'वे देवों के देव हैं' rise into view as a readable symbol, then hold steady.; Emotion: Reverent, Powerful; Expression: N/A; Body language: Steadiness; Setting: Deep indigo-black cosmic space with restrained, shifting light; no identifiable physical location.; Lighting: Bright, ethereal white-gold light.; Medium Shot, Eye Level, Static",
+      "motion": "Animate: Abstract text rises from the lower frame to the center, becoming fully legible and holding steady with a powerful, stable presence.; Action: The source words 'वे देवों के देव हैं' rise into view as a readable symbol, then hold steady.; Steadiness; N/A",
+      "duration": 4.4,
+      "emotion": "Reverent, Powerful",
+      "expression": "N/A",
+      "body_language": "Steadiness",
+      "dialogue": [],
+      "location": "",
+      "identity_free": false,
+      "asset_refs": {
+        "characters": [
+          "MAHA_01"
+        ],
+        "locations": [
+          "CELE_01"
+        ],
+        "objects": []
+      },
+      "reference_images": [
+        {
+          "asset_id": "CHAR_001",
+          "reference_id": "MAHA_01",
+          "version": 1,
+          "type": "character",
+          "path": "E:\\AI\\Alok\\comfyui-video-pipelines-KIDS\\director_assets\\DIRECTOR_005\\characters\\CHAR_001\\reference.png"
+        },
+        {
+          "asset_id": "LOC_001",
+          "reference_id": "CELE_01",
+          "version": 1,
+          "type": "location",
+          "path": "E:\\AI\\Alok\\comfyui-video-pipelines-KIDS\\director_assets\\DIRECTOR_005\\locations\\LOC_001\\reference.png"
+        }
+      ],
+      "scene_number": 14,
+      "shot_id": "8-A",
+      "shot_number": 1,
+      "start_time": 0,
+      "end_time": 4.4,
+      "semantic_meaning": "The declaration of divinity as a visual entity.",
+      "song_start_time": 27.6,
+      "song_end_time": 32,
+      "continuity_required": false,
+      "reference_source": "NONE",
+      "scene_id": "SCN-008",
+      "audio_timeline_segment_ids": [
+        "lbl-6"
+      ],
+      "segment_ids": [
+        "lbl-6"
+      ],
+      "lyric_start_time": 27.642,
+      "lyric_end_time": 32.067,
+      "narrative_event_id": "narrative-lbl-6",
+      "audio_type": "singing",
+      "timing_source": "approved-master-timeline",
+      "previous_scene_id": "SCN-007",
+      "next_scene_id": "SCN-009",
+      "lyric_segment": "वे देवों के देव हैं...",
+      "reference_image_path": "E:\\AI\\Alok\\comfyui-video-pipelines-KIDS\\director_assets\\DIRECTOR_005\\characters\\CHAR_001\\reference.png"
+    },
+    {
+      "title": "coverage_15_a",
+      "image": "Visible action: महादेव हैं।. Look: Bright, ethereal white-gold light., Deep indigo-black cosmic space with restrained, shifting light; no identifiable physical location.. Window 32.067s–34.071s.",
+      "image_reference": "Visible action: महादेव हैं।. Look: Bright, ethereal white-gold light., Deep indigo-black cosmic space with restrained, shifting light; no identifiable physical location.. Window 32.067s–34.071s.",
+      "motion": "Animate only the approved action: महादेव हैं।. Camera: Medium Shot, Eye Level, Static. Duration 2.004s.  Source lyric (timing reference only): \"महादेव हैं।\".",
+      "duration": 2.004,
+      "emotion": "Reverent, Powerful",
+      "expression": "N/A",
+      "body_language": "Steadiness",
+      "dialogue": [],
+      "location": "",
+      "identity_free": false,
+      "asset_refs": {
+        "characters": [],
+        "locations": [],
+        "objects": []
+      },
+      "reference_images": [],
+      "scene_number": 15,
+      "shot_id": "SCN-015-S01",
+      "shot_number": 1,
+      "start_time": 0,
+      "end_time": 2.004,
+      "lyric_line_id": 7,
+      "parent_line_id": 7,
+      "lyric_text": "महादेव हैं।",
+      "song_start_time": 32.1,
+      "song_end_time": 34.1,
+      "continuity_required": true,
+      "scene_id": "SCN-015",
+      "audio_timeline_segment_ids": [
+        "lbl-7_o1"
+      ],
+      "segment_ids": [
+        "lbl-7_o1"
+      ],
+      "lyric_start_time": 32.067,
+      "lyric_end_time": 34.071,
+      "audio_type": "LYRIC",
+      "timing_source": "approved-master-timeline",
+      "previous_scene_id": "SCN-014",
+      "next_scene_id": "SCN-016"
+    },
+    {
+      "title": "the_name_of_the_lord_a",
+      "image": "Action: \"महादेव हैं\" becomes a slowly brightening visual motif in the frame.; Emotion: Awe-Inspiring, Majestic; Expression: N/A; Body language: Radiance; Setting: Deep indigo-black cosmic space with restrained, shifting light; no identifiable physical location.; Lighting: Intense, radiating white-gold light.; Medium Shot, Eye Level, Static",
+      "image_reference": "Action: \"महादेव हैं\" becomes a slowly brightening visual motif in the frame.; Emotion: Awe-Inspiring, Majestic; Expression: N/A; Body language: Radiance; Setting: Deep indigo-black cosmic space with restrained, shifting light; no identifiable physical location.; Lighting: Intense, radiating white-gold light.; Medium Shot, Eye Level, Static",
+      "motion": "Animate: The text glows with increasing intensity, shifting from steady white to radiant gold.; Action: \"महादेव हैं\" becomes a slowly brightening visual motif in the frame.; Radiance; N/A",
+      "duration": 2,
+      "emotion": "Awe-Inspiring, Majestic",
+      "expression": "N/A",
+      "body_language": "Radiance",
+      "dialogue": [],
+      "location": "",
+      "identity_free": false,
+      "asset_refs": {
+        "characters": [
+          "MAHA_01"
+        ],
+        "locations": [
+          "CELE_01"
+        ],
+        "objects": []
+      },
+      "reference_images": [
+        {
+          "asset_id": "CHAR_001",
+          "reference_id": "MAHA_01",
+          "version": 1,
+          "type": "character",
+          "path": "E:\\AI\\Alok\\comfyui-video-pipelines-KIDS\\director_assets\\DIRECTOR_005\\characters\\CHAR_001\\reference.png"
+        },
+        {
+          "asset_id": "LOC_001",
+          "reference_id": "CELE_01",
+          "version": 1,
+          "type": "location",
+          "path": "E:\\AI\\Alok\\comfyui-video-pipelines-KIDS\\director_assets\\DIRECTOR_005\\locations\\LOC_001\\reference.png"
+        }
+      ],
+      "scene_number": 16,
+      "shot_id": "9-A",
+      "shot_number": 1,
+      "start_time": 0,
+      "end_time": 2,
+      "semantic_meaning": "The declaration of the supreme name as a visual entity.",
+      "song_start_time": 32.1,
+      "song_end_time": 34.1,
+      "continuity_required": false,
+      "reference_source": "NONE",
+      "scene_id": "SCN-009",
+      "audio_timeline_segment_ids": [
+        "lbl-7"
+      ],
+      "segment_ids": [
+        "lbl-7"
+      ],
+      "lyric_start_time": 32.067,
+      "lyric_end_time": 34.071,
+      "narrative_event_id": "narrative-lbl-7",
+      "audio_type": "singing",
+      "timing_source": "approved-master-timeline",
+      "previous_scene_id": "SCN-008",
+      "lyric_segment": "महादेव हैं।",
+      "reference_image_path": "E:\\AI\\Alok\\comfyui-video-pipelines-KIDS\\director_assets\\DIRECTOR_005\\characters\\CHAR_001\\reference.png"
+    }
+  ],
+  "tts": {
+    "language": "Hindi",
+    "defaultVoice": "hi-IN-SwaraNeural",
+    "voices": {}
+  },
+  "display_name": "Shiv Tandav-1",
+  "internal_project_id": "PROJECT_006",
+  "director_board_id": "DIRECTOR_005",
+  "folder_name": "shiv_tandav_1_8f0316dd8997"
+}

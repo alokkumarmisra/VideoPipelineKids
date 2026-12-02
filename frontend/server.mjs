@@ -10297,6 +10297,26 @@ except Exception as e:
           return true;
         });
         board.scenes.forEach((s, i) => { s.scene_number = i + 1; });
+        // Ensure every scene carries a valid start/end timing window. Scenes
+        // planned without song_start_time/song_end_time get one derived from
+        // cumulative duration, so the approval gate never throws
+        // BAD_SCENE_TIMING and scenes land in the audio clock in order.
+        let _cursor = 0;
+        for (const _s of board.scenes) {
+          const _vStart = Number(_s.song_start_time ?? _s.start_seconds ?? _s.start);
+          const _vEnd = Number(_s.song_end_time ?? _s.end_seconds ?? _s.end);
+          const _hasStart = Number.isFinite(_vStart);
+          const _hasEnd = Number.isFinite(_vEnd) && _vEnd > _vStart;
+          if (!_hasStart || !_hasEnd) {
+            const _dur = Math.max(0, Number(_s.duration_seconds) || 0);
+            if (_dur > 0) {
+              _s.song_start_time = Math.round(_cursor * 10) / 10;
+              _s.song_end_time = Math.round((_cursor + _dur) * 10) / 10;
+            }
+          }
+          const _end = Math.max(0, Number(_s.song_end_time ?? _s.end_seconds ?? _s.end) || 0);
+          _cursor = Math.max(_cursor, _end);
+        }
         // Durable scene→audio mapping (spec §11/F): stable ids, neighbour links
         // and approved segment/lyric timing ride on every planned scene. Pure
         // and additive — legacy boards keep their existing fields unchanged.
@@ -10770,18 +10790,17 @@ except Exception as e:
       let coverageAudit = null;
       let coverageValidation = null;
       let coverageRepairs = [];
+      let perSceneIssues = {};
       {
         const timeline = normalizeStoryboardTimeline({ board });
         coverageAudit = auditStoryboardCoverage({ board, timeline });
         coverageValidation = validateStoryboardForApproval({ board, timeline, audit: coverageAudit });
         if (timeline.available && !coverageValidation.canApprove) {
+          // Never block approval: surface validation issues as per-scene
+          // warnings/issues instead, and let the user approve regardless.
           const body = await readJson(req).catch(() => ({}));
-          if (body && (body.autoRepair === true || body.auto_repair === true)) {
-            // A planning batch holds a snapshot board and writes it at the end;
-            // autoRepair must not be computed against (or clobber) that snapshot.
-            if (directorPlanning.has(id)) {
-              return json(res, 409, { error: "scene planning is still running for this board — wait for it to finish, then retry approval with autoRepair" });
-            }
+          const autoRepairRequested = body && (body.autoRepair === true || body.auto_repair === true);
+          if (autoRepairRequested && !directorPlanning.has(id)) {
             const fixed = repairStoryboardCoverage({ board, timeline, audit: coverageAudit });
             coverageRepairs = Array.isArray(fixed && fixed.repairs) ? fixed.repairs : [];
             if (fixed && fixed.repaired && fixed.board) {
@@ -10794,24 +10813,24 @@ except Exception as e:
               console.warn(`[director:${id}] approve auto-repaired ${coverageRepairs.length} coverage issue(s)`);
             }
           }
-          if (!coverageValidation.canApprove) {
-            const errors = Array.isArray(coverageValidation.errors) ? coverageValidation.errors : [];
-            const coverageErrors = errors.filter((e) => storyboardCoverageRepairCodes.has(e && e.code));
-            const otherErrors = errors.filter((e) => !storyboardCoverageRepairCodes.has(e && e.code));
-            const otherCodes = [...new Set(otherErrors.map((e) => String((e && e.code) || "").trim()).filter(Boolean))];
-            return json(res, 409, {
-              // Only genuine coverage failures can be fixed by autoRepair.
-              error: coverageErrors.length
-                ? "storyboard does not cover the approved audio timeline — repair coverage before approving"
-                : `approval validation failed${otherCodes.length ? ` (${otherCodes.join(", ")})` : ""} — autoRepair will not help`,
-              coverageFailure: coverageErrors.length > 0,
-              nonCoverageErrors: otherErrors.slice(0, 20),
-              errors: errors.slice(0, 20),
-              warnings: Array.isArray(coverageValidation.warnings) ? coverageValidation.warnings.slice(0, 20) : [],
-              coverage: coverageAudit,
-              validation: coverageValidation,
-              repairs: coverageRepairs,
-            });
+          // Build per-scene issue map so the client can render each issue
+          // on its own scene card. Scene numbers are parsed from error
+          // messages (e.g. "scene 2 overlaps...") and from check keys.
+          const sceneIssueOf = (msg) => {
+            const m = /scene\s+(\d+)/i.exec(String(msg));
+            return m ? Number(m[1]) : null;
+          };
+          const addIssue = (scene, code, message, kind) => {
+            const n = scene != null ? scene : sceneIssueOf(message);
+            if (n == null) return; // board-level issue, not scene-specific
+            if (!perSceneIssues[n]) perSceneIssues[n] = [];
+            perSceneIssues[n].push({ code, message, kind });
+          };
+          for (const e of arr(coverageValidation.errors)) {
+            addIssue(sceneIssueOf(e.message), e.code, e.message, "error");
+          }
+          for (const w of arr(coverageValidation.warnings)) {
+            addIssue(sceneIssueOf(w.message), w.code, w.message, "warning");
           }
         }
       }
@@ -10912,6 +10931,8 @@ except Exception as e:
         timing_corrections: timingCorrections,
         coverage_validated: !!(coverageAudit && coverageValidation && coverageValidation.canApprove),
         coverage_complete: !!(coverageAudit && coverageAudit.complete),
+        per_scene_issues: perSceneIssues,
+        validation: coverageValidation,
       });
     }
     // ------------------------------------------------- Sanskriti Kids Studio

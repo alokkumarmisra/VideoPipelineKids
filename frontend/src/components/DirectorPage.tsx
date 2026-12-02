@@ -2443,17 +2443,17 @@ export default function DirectorPage({ onOpenProject, onProjectsChanged, onPlann
     }
   };
 
-  // Pre-approval gate: FAIL CLOSED. Only a fresh, successful server validation
-  // that explicitly says canApprove=true with no errors may open Approve.
-  // Missing/pending checks, a failed audit, or an in-progress repair all block.
-  // The server remains the authority — this is only a UI gate.
+  // Pre-approval gate: NEVER CLOSED on coverage/validation errors. The server
+  // now always allows approval and returns per-scene issues instead. The UI
+  // gate only blocks on missing state or an in-flight repair/check — never on
+  // validation findings. Those findings are shown per-scene so the user can
+  // review and still approve.
   const checkForBoard = storyboardCheck?.boardId === board?.id ? storyboardCheck : null;
   const approvalErrors: DirectorApprovalIssue[] = checkForBoard?.validation?.errors ?? [];
+  const approvalWarnings: DirectorApprovalIssue[] = checkForBoard?.validation?.warnings ?? [];
+  const hasIssues = approvalErrors.length > 0 || approvalWarnings.length > 0;
   const approveBlocked = !board || !checkForBoard || checkForBoard.checking ||
-    checkForBoard.validation == null || checkForBoard.repairing || checkForBoard.repairFailed === true ||
-    // canApprove === false (or any non-true value) blocks; never trust a
-    // partial/malformed validation as a green light.
-    checkForBoard.validation.canApprove !== true || approvalErrors.length > 0;
+    checkForBoard.validation == null || checkForBoard.repairing || checkForBoard.repairFailed === true;
 
   // Explicit coverage repair ONLY. The POST persists a repaired board, so the
   // board is reloaded and BOTH read-only audits re-run before Approve reopens.
@@ -2488,9 +2488,10 @@ export default function DirectorPage({ onOpenProject, onProjectsChanged, onPlann
   const doApprove = async () => {
     if (!board || busy || !board.scenes.length) return;
     if (approveBlocked) {
-      setError("Resolve the coverage/validation errors above before approving. You can edit the scenes manually or run Auto-fix coverage.");
+      setError("Cannot approve while a check or repair is in flight. Wait for it to finish.");
       return;
     }
+    const hasIssues = approvalErrors.length > 0 || approvalWarnings.length > 0;
     const songNote = board.input.song
       ? ` The uploaded song ("${board.input.song.fileName}", ~${board.input.song.durationSeconds}s) travels with the project — after the final cut is stitched, mix it over the video from the project workspace.`
       : "";
@@ -2503,11 +2504,22 @@ export default function DirectorPage({ onOpenProject, onProjectsChanged, onPlann
     const beats = boardBeats(board.scenes);
     const total = boardBeatsTotal(board.scenes, directorSceneCap(board));
     const shotNote = ` Multi-shot scenes flatten to ${beats} timed clips (one image + video per shot) — shots generate as scenes.`
-    const ok = await dialog.confirm(
-      `Creates project "${board.input.title}" with ${board.scenes.length} scenes (${beats}/${total} shots), then opens it in the workspace for generation (images → videos → final cut).${shotNote}${songNote}${dlgNote}${chainNote}`,
-      { title: `Approve storyboard for "${board.input.title}"?`, tone: "info", okText: "Approve", cancelText: "Keep editing" }
-    );
-    if (!ok) return;
+    // When validation issues exist, warn first — then still allow approval.
+    if (hasIssues) {
+      const issueLines = [...approvalErrors, ...approvalWarnings].map((i) => `• ${i.code}: ${i.message}`).slice(0, 8).join("\n");
+      const proceed = await dialog.confirm(
+        `This storyboard has validation issues:\n\n${issueLines}\n\nApprove anyway? Issues are shown per-scene in the workspace and will not block generation.` +
+        `\n\nCreates project "${board.input.title}" with ${board.scenes.length} scenes (${beats}/${total} shots), then opens it in the workspace for generation.${shotNote}${songNote}${dlgNote}${chainNote}`,
+        { title: "Approval issues — proceed anyway?", tone: "warn", okText: "Approve Anyway", cancelText: "Keep editing" }
+      );
+      if (!proceed) return;
+    } else {
+      const ok = await dialog.confirm(
+        `Creates project "${board.input.title}" with ${board.scenes.length} scenes (${beats}/${total} shots), then opens it in the workspace for generation (images → videos → final cut).${shotNote}${songNote}${dlgNote}${chainNote}`,
+        { title: `Approve storyboard for "${board.input.title}"?`, tone: "info", okText: "Approve", cancelText: "Keep editing" }
+      );
+      if (!ok) return;
+    }
     setBusy({ label: "Approving storyboard…", since: Date.now() });
     setError("");
     try {
@@ -2531,24 +2543,34 @@ export default function DirectorPage({ onOpenProject, onProjectsChanged, onPlann
   const doMigratePartial = async () => {
     if (!board || busy || !board.scenes.length || board.scenes.length >= board.sceneCount) return;
     if (approveBlocked) {
-      setError("Resolve the coverage/validation errors above before migrating to a project.");
+      setError("Cannot migrate while a check or repair is in flight. Wait for it to finish.");
       return;
     }
+    const hasIssues = approvalErrors.length > 0 || approvalWarnings.length > 0;
     const migrated = board.migratedScenes ?? (board.scenarioName ? board.scenes.length : 0);
     const fresh = Math.max(0, board.scenes.length - (board.scenarioName ? migrated : 0));
     const songNote = board.input.song
       ? ` The uploaded song ("${board.input.song.fileName}", ~${board.input.song.durationSeconds}s) travels with the project.`
       : "";
-    const ok = board.scenarioName
-      ? await dialog.confirm(
-        `Appends ${fresh} new scene${fresh === 1 ? "" : "s"} (1–${board.scenes.length} planned so far, 🎞 ${boardBeats(board.scenes)} shots) into existing project "${board.scenarioName}" (updates its scenario). Already-generated images/videos are kept — only new scenes generate.${songNote}`,
-        { title: `Migrate remaining scenes into "${board.scenarioName}"?`, tone: "info", okText: fresh ? "Migrate remaining" : "Re-migrate", cancelText: "Keep planning" }
-      )
-      : await dialog.confirm(
-        `Migrates scenes 1–${board.scenes.length} of ${board.sceneCount} planned (🎞 ${boardBeats(board.scenes)}/${boardBeatsTotal(board.scenes, board.sceneCount)} shots) into project "${board.input.title}" now and opens it for generation (images → videos → final cut). Keep planning here — Continue plans the rest, then Migrate remaining appends them to the same project.${songNote}`,
-        { title: `Migrate partial project (${board.scenes.length}/${board.sceneCount} scenes · 🎞 ${boardBeats(board.scenes)} shots)?`, tone: "info", okText: "Migrate partial", cancelText: "Keep planning" }
+    if (hasIssues) {
+      const issueLines = [...approvalErrors, ...approvalWarnings].map((i) => `• ${i.code}: ${i.message}`).slice(0, 8).join("\n");
+      const proceed = await dialog.confirm(
+        `This storyboard has validation issues:\n\n${issueLines}\n\nMigrate anyway?`,
+        { title: "Migration issues — proceed anyway?", tone: "warn", okText: "Migrate Anyway", cancelText: "Keep editing" }
       );
-    if (!ok) return;
+      if (!proceed) return;
+    } else {
+      const ok = board.scenarioName
+        ? await dialog.confirm(
+          `Appends ${fresh} new scene${fresh === 1 ? "" : "s"} (1–${board.scenes.length} planned so far, 🎞 ${boardBeats(board.scenes)} shots) into existing project "${board.scenarioName}" (updates its scenario). Already-generated images/videos are kept — only new scenes generate.${songNote}`,
+          { title: `Migrate remaining scenes into "${board.scenarioName}"?`, tone: "info", okText: fresh ? "Migrate remaining" : "Re-migrate", cancelText: "Keep planning" }
+        )
+        : await dialog.confirm(
+          `Migrates scenes 1–${board.scenes.length} of ${board.sceneCount} planned (🎞 ${boardBeats(board.scenes)}/${boardBeatsTotal(board.scenes, board.sceneCount)} shots) into project "${board.input.title}" now and opens it for generation (images → videos → final cut). Keep planning here — Continue plans the rest, then Migrate remaining appends them to the same project.${songNote}`,
+          { title: `Migrate partial project (${board.scenes.length}/${board.sceneCount} scenes · 🎞 ${boardBeats(board.scenes)} shots)?`, tone: "info", okText: "Migrate partial", cancelText: "Keep planning" }
+        );
+      if (!ok) return;
+    }
     setBusy({ label: "Migrating partial project…", since: Date.now() });
     setError("");
     try {
@@ -3886,20 +3908,27 @@ export default function DirectorPage({ onOpenProject, onProjectsChanged, onPlann
                 <div className="dir-saved-brief-field"><span>Gaps</span><b>{approvalCoverage ? `${approvalGaps.length} · ${fmtT(approvalGapSeconds)} total` : "—"}</b></div>
                 <div className="dir-saved-brief-field"><span>Overlaps</span><b>{approvalCoverage ? approvalOverlaps.length : "—"}</b></div>
               </div>
-              {approvalErrors.length ? (
+              {approvalErrors.length || approvalWarnings.length ? (
                 <ul className="dir-approval-errors" style={{ margin: "6px 0", paddingLeft: 18 }}>
                   {approvalErrors.map((issue, i) => (
-                    <li key={`${issue.code}-${i}`} className="warn-text"><b>{issue.code}</b> — {issue.message}</li>
+                    <li key={`err-${issue.code}-${i}`} className="warn-text"><b>{issue.code}</b> — {issue.message}</li>
+                  ))}
+                  {approvalWarnings.map((issue, i) => (
+                    <li key={`warn-${issue.code}-${i}`} className="hint"><b>{issue.code}</b> — {issue.message}</li>
                   ))}
                 </ul>
               ) : (
                 <p className="hint" style={{ margin: "6px 0" }}>
                   {approvalValidation && !checkForBoard?.checking
-                    ? "No blocking validation errors reported by the server."
-                    : "Validation not available — nothing is approved automatically."}
+                    ? "No validation issues reported by the server."
+                    : "Validation not available."}
                 </p>
               )}
-              {approveBlocked ? <p className="hint warn-text" style={{ margin: "4px 0" }}>Approve is disabled until a fresh server validation permits it. Manual scene editing stays available.</p> : null}
+              {hasIssues && checkForBoard?.validation?.per_scene_issues && (
+                <p className="hint" style={{ margin: "4px 0", fontSize: "0.85em" }}>
+                  Issues above are mapped to their scenes (per_scene_issues) — you can still approve; generation uses your scenes as authored.
+                </p>
+              )}
               <div className="row" style={{ margin: "6px 0 0" }}>
                 <button
                   className="ghost"
@@ -3916,7 +3945,7 @@ export default function DirectorPage({ onOpenProject, onProjectsChanged, onPlann
                     type="button"
                     disabled={busy != null || checkForBoard?.repairing === true || checkForBoard?.checking === true || !board}
                     onClick={() => { if (board) void refreshApprovalCheck(board.id); }}
-                    title="Re-run the read-only coverage and validation checks for this board — approval stays blocked until they succeed"
+                    title="Re-run the read-only coverage and validation checks for this board — issues are shown per-scene and do not block approval"
                   >
                     Re-check
                   </button>
@@ -3950,22 +3979,26 @@ export default function DirectorPage({ onOpenProject, onProjectsChanged, onPlann
                       : "Generate scenes"}
                 </button>
               ) : (
-                <button className="btn-green" onClick={() => void doApprove()} disabled={busy != null || approveBlocked} title={approveBlocked
-                  ? "Resolve the coverage/validation errors above (manual edits or Auto-fix coverage) before approving"
-                  : "Create a standard project from these scenes and open it in the workspace for generation"}>
+                <button className="btn-green" onClick={() => void doApprove()} disabled={busy != null} title={busy
+                  ? "Approval is in flight — wait for it to finish"
+                  : hasIssues
+                    ? "Validation issues are shown per-scene below — approve anyway to create the project"
+                    : "Create a standard project from these scenes and open it in the workspace for generation"}>
                   {busy ? <Spinner size={13} /> : <IconCheck size={13} />}
-                  {busy ? "Approving…" : "Approve Storyboard"}
+                  {busy ? "Approving…" : hasIssues ? "Approve Storyboard (issues found)" : "Approve Storyboard"}
                 </button>
               )}
               {!busy && timelineOpen && board.scenes.length >= sceneCap && (
                 <button
                   className="ghost"
                   onClick={() => void doApprove()}
-                  disabled={approveBlocked}
-                  title={approveBlocked
-                    ? "Resolve the coverage/validation errors above before approving"
-                    : `Approve anyway with only ~${boardPlanned}s of ~${Math.round(boardTarget)}s planned — the rest of the story stays unplanned`}
-                >
+                  disabled={busy != null}
+                  title={busy
+                    ? "Approval is in flight — wait for it to finish"
+                    : hasIssues
+                      ? "Validation issues are shown per-scene below — approve anyway to create the project"
+                      : `Approve anyway with only ~${boardPlanned}s of ~${Math.round(boardTarget)}s planned — the rest of the story stays unplanned`}>
+                  <IconCheck size={13} />
                   Approve short plan
                 </button>
               )}
@@ -3977,10 +4010,12 @@ export default function DirectorPage({ onOpenProject, onProjectsChanged, onPlann
                     <button
                       className="ghost"
                       onClick={() => void doMigratePartial()}
-                      disabled={busy != null || approveBlocked}
-                      title={approveBlocked
-                        ? "Resolve the coverage/validation errors above before migrating scenes into a project"
-                        : fresh
+                      disabled={busy != null}
+                      title={busy
+                        ? "Migration is in flight — wait for it to finish"
+                        : hasIssues
+                          ? "Validation issues are shown per-scene below — migrate anyway"
+                          : fresh
                           ? `Append the ${fresh} new scene${fresh === 1 ? "" : "s"} into existing project "${board.scenarioName}" — the rest can follow later the same way`
                           : `Re-migrate all ${board.scenes.length} planned scenes into "${board.scenarioName}"`}
                     >
@@ -3990,10 +4025,12 @@ export default function DirectorPage({ onOpenProject, onProjectsChanged, onPlann
                     <button
                       className="ghost"
                       onClick={() => void doMigratePartial()}
-                      disabled={busy != null || approveBlocked}
-                      title={approveBlocked
-                        ? "Resolve the coverage/validation errors above before migrating scenes into a project"
-                        : `Migrate scenes 1–${board.scenes.length} of ${board.sceneCount} (🎞 ${boardBeats(board.scenes)} shots) into a project now — Continue plans the rest, Migrate remaining appends them later`}
+                      disabled={busy != null}
+                      title={busy
+                        ? "Migration is in flight — wait for it to finish"
+                        : hasIssues
+                          ? "Validation issues are shown per-scene below — migrate anyway"
+                          : `Migrate scenes 1–${board.scenes.length} of ${board.sceneCount} (🎞 ${boardBeats(board.scenes)} shots) into a project now — Continue plans the rest, Migrate remaining appends them later`}
                     >
                       Migrate partial ({board.scenes.length}/{board.sceneCount} · 🎞 {boardBeats(board.scenes)})
                     </button>

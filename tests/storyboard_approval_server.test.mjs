@@ -47,15 +47,23 @@ describe("complete audio coverage — server approval gate", () => {
     assert.ok(scenario > gate, "coverage gate must run before boardToScenario");
     assert.ok(serverSrc.includes("coverage_validated:"));
     assert.ok(serverSrc.includes("coverage_complete:"));
+    assert.ok(serverSrc.includes("per_scene_issues:"));
   });
 
-  test("approve refuses an incomplete board unless an explicit autoRepair succeeds", () => {
+  test("approve never refuses an incomplete board — issues are shown per-scene instead", () => {
     assert.ok(serverSrc.includes('body.autoRepair === true || body.auto_repair === true'));
     assert.ok(serverSrc.includes("repairStoryboardCoverage({ board, timeline, audit: coverageAudit })"));
-    assert.ok(serverSrc.includes("storyboard does not cover the approved audio timeline — repair coverage before approving"));
+    // Approval must NOT return 409 for coverage issues — the old 409 blocking block is removed.
     const gate = serverSrc.indexOf("Complete audio coverage gate (spec §11)");
-    const refuse = serverSrc.indexOf("return json(res, 409, {", gate);
-    assert.ok(refuse > gate && refuse < serverSrc.indexOf("const generationBoard = {", gate));
+    const endGate = serverSrc.indexOf("const generationBoard = {", gate);
+    const gateText = serverSrc.slice(gate, endGate);
+    assert.ok(!gateText.includes("return json(res, 409"), "approve coverage gate must not return 409");
+    assert.ok(serverSrc.includes("per_scene_issues"), "approve response must include per_scene_issues");
+    assert.ok(serverSrc.includes("per_scene_issues: perSceneIssues"), "per_scene_issues must be in the response");
+    assert.ok(serverSrc.includes("validation: coverageValidation"), "approve response must include validation");
+    assert.ok(serverSrc.indexOf("const generationBoard = {") > gate, "coverage gate must run before boardToScenario");
+    assert.ok(serverSrc.includes("coverage_validated:"));
+    assert.ok(serverSrc.includes("coverage_complete:"));
   });
 
   test("storyboard repair is a POST write route OUTSIDE the read-only block", () => {
@@ -97,11 +105,12 @@ describe("storyboard repair — audited server fixes", () => {
       approveSrc.indexOf("const repairedTimeline = normalizeStoryboardTimeline({ board });"),
     );
     assert.ok(auto.includes("directorPlanning.has(id)"));
-    assert.match(auto, /retry approval with autoRepair/);
+    // AutoRepair is optional and never blocks approval — no "retry approval with autoRepair" error.
+    assert.ok(!auto.includes("retry approval with autoRepair"), "autoRepair must not block approval");
     assert.ok(auto.indexOf("directorPlanning.has(id)") < auto.indexOf("repairStoryboardCoverage({"));
   });
 
-  test("409 names non-coverage validation errors instead of blaming audio coverage", () => {
+  test("409 naming of non-coverage validation errors is removed — approval never blocks", () => {
     assert.ok(helpersSrc.includes("const storyboardCoverageRepairCodes = new Set(["));
     for (const code of [
       "FIRST_SCENE_NOT_AT_ZERO", "LAST_SCENE_NOT_AT_DURATION", "UNPLANNED_GAP",
@@ -109,21 +118,18 @@ describe("storyboard repair — audited server fixes", () => {
       "OUTSIDE_AUDIO_CLOCK", "LYRIC_UNCOVERED", "NARRATIVE_UNCOVERED",
       "INSTRUMENTAL_UNPLANNED", "APPROVED_TIMING_CHANGED", "MISSING_SCENE_PROMPT",
     ]) assert.ok(helpersSrc.includes(`"${code}"`), `${code} must classify as coverage`);
-    assert.ok(approveSrc.includes("const coverageErrors = errors.filter((e) => storyboardCoverageRepairCodes.has(e && e.code));"));
-    assert.ok(approveSrc.includes("const otherErrors = errors.filter((e) => !storyboardCoverageRepairCodes.has(e && e.code));"));
-    assert.ok(approveSrc.includes("coverageFailure: coverageErrors.length > 0"));
+    // The old 409 error filtering is removed — approval never blocks on coverage errors.
     const gate = approveSrc.slice(
-      approveSrc.indexOf("if (!coverageValidation.canApprove) {"),
+      approveSrc.indexOf("if (timeline.available && !coverageValidation.canApprove) {"),
       approveSrc.indexOf("const generationBoard = {"),
     );
-    assert.ok(gate.includes("storyboard does not cover the approved audio timeline — repair coverage before approving"));
-    assert.ok(gate.includes("approval validation failed"));
-    assert.ok(gate.includes("autoRepair will not help"));
-    for (const shape of [
-      "errors: errors.slice(0, 20)", "validation: coverageValidation",
-      "coverage: coverageAudit", "repairs: coverageRepairs",
-    ]) assert.ok(gate.includes(shape), `409 payload lost ${shape}`);
-    assert.ok(gate.includes("warnings: Array.isArray(coverageValidation.warnings) ? coverageValidation.warnings.slice(0, 20) : []"));
+    assert.ok(!gate.includes("return json(res, 409"), "approve coverage gate must not return 409");
+    assert.ok(approveSrc.includes("per_scene_issues: perSceneIssues"), "per_scene_issues must be in the response");
+    assert.ok(approveSrc.includes("validation: coverageValidation"), "validation must be in the response");
+    assert.ok(!approveSrc.includes("coverageFailure: coverageErrors.length > 0"), "coverageFailure must not be in the response");
+    // The old "storyboard does not cover" error message must not be in the gate.
+    assert.ok(!gate.includes("storyboard does not cover the approved audio timeline"), "old blocking message must be removed");
+    assert.ok(!gate.includes("approval validation failed"), "old approval failed message must be removed");
   });
 
   test("connected-board handoffs are filled after repair, before persistence", () => {
