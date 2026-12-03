@@ -4,6 +4,7 @@ import type { Beat, Scenario, ScenarioInfo, ComfyStatus, AssetKind, DashboardPro
 import ScenarioEditor from "./components/ScenarioEditor";
 import GenerateReference from "./components/GenerateReference";
 import DirectorProjectAssets from "./components/DirectorProjectAssets";
+import ReferenceImagesPage from "./components/ReferenceImagesPage";
 import ShotList, { summarizeBoard, type BoardSummary } from "./components/ShotList";
 import RunPanel from "./components/RunPanel";
 import GenerationProgressBar, { emptyProgress, loadPace, loadSongPace, formatDuration, type GenerationProgress } from "./components/GenerationProgressBar";
@@ -25,7 +26,7 @@ import ViewBoundary from "./components/ViewBoundary";
 import Login from "./components/Login";
 import { DialogProvider, useDialog } from "./components/Dialog";
 import { installGlobalDialogDrag } from "./components/draggableDialogs";
-import { IconCheck, IconChevronDown, IconBlocks, IconClapper, IconClipboard, IconDatabase, IconFilm, IconFolder, IconLogOut, IconMic, IconMoon, IconMusic, IconPanel, IconRefresh, IconSearch, IconSparkles, IconStar, IconSun, IconTrash, IconUser, Spinner } from "./components/Icons";
+import { IconCheck, IconChevronDown, IconBlocks, IconClapper, IconClipboard, IconDatabase, IconFilm, IconFolder, IconImage, IconLogOut, IconMic, IconMoon, IconMusic, IconPanel, IconRefresh, IconSearch, IconSparkles, IconStar, IconSun, IconTrash, IconUser, Spinner } from "./components/Icons";
 
 export type Theme = "dark" | "light";
 
@@ -1889,6 +1890,15 @@ function Studio({ user, onLogout, theme, onToggleTheme, draftBg, draftBtn, onDra
               <span className="sidenav-label">Documentary</span>
             </button>
             <button
+              className={`sidenav-btn nav-reference ${view === "reference" ? "on" : ""}`}
+              onClick={() => setView("reference")}
+              aria-current={view === "reference" ? "page" : undefined}
+              title="Open the Reference Images test page"
+            >
+              <span className="sidenav-icon"><IconImage size={16} aria-hidden="true" /></span>
+              <span className="sidenav-label">Reference Images</span>
+            </button>
+            <button
               className={`sidenav-btn nav-components ${view === "components" ? "on" : ""}`}
               onClick={() => setView("components")}
               aria-current={view === "components" ? "page" : undefined}
@@ -2030,6 +2040,11 @@ function Studio({ user, onLogout, theme, onToggleTheme, draftBg, draftBtn, onDra
                 refresh();
               }}
             />
+          </ViewBoundary>
+        </div>
+        <div className="col" style={view !== "reference" ? { display: "none" } : undefined}>
+          <ViewBoundary name="Reference">
+            <ReferenceImagesPage />
           </ViewBoundary>
         </div>
         <div className="col" style={view !== "components" ? { display: "none" } : undefined}>
