@@ -1122,6 +1122,37 @@ describe("identity reveal guard", () => {
     assert.equal(lineNamesCharacter("the boy runs", latin), false);
   });
 
+  it("lineNamesCharacter bridges the script gap (Devanagari story, Latin-script imported cast)", () => {
+    // The imported-project regression: the bible was authored in Latin
+    // ("Mahadev") while the new story text is Devanagari ("महादेव हैं").
+    // Literal substring matching never met, so the reveal boundary never
+    // landed and every scene stayed identity-free.
+    const cast = [
+      { character_id: "mahadev", name: "Mahadev" },
+      { character_id: "vasuki", name: "VASUKI" },
+      { character_id: "ganga", name: "GANGA" },
+      { character_id: "nandi", name: "NANDI" },
+    ];
+    assert.equal(lineNamesCharacter("महादेव हैं।", cast), true, "महादेव names Mahadev");
+    assert.equal(lineNamesCharacter("वासुकि फन फैलाता है", cast), true, "वासुकि names VASUKI");
+    assert.equal(lineNamesCharacter("जब गंगा उतरी", cast), true, "गंगा names GANGA");
+    assert.equal(lineNamesCharacter("नंदी डर गया", cast), true, "नंदी names NANDI");
+    assert.equal(lineNamesCharacter("शांति भी... भय भी...", cast), false, "build-up still names nobody");
+    assert.equal(lineNamesCharacter("mahadev meditates", cast), true, "same-script matching is unchanged");
+  });
+
+  it("the reveal guard finds the reveal in a Devanagari story with a Latin-script cast", () => {
+    const blueprint = { characters: [{ character_id: "mahadev", name: "Mahadev" }], locations: [] };
+    const prompt = buildScenesPrompt({
+      input: { title: "T", sceneSeconds: 3 }, blueprint, beats: [], prevScene: null,
+      startNumber: 1, count: 3, lineRange: revealStory(),
+    });
+    assert.ok(prompt.includes("IDENTITY REVEAL GUARD"), "the guard is present");
+    assert.ok(prompt.includes("Lines 1–6 are build-up lines"), "build-up lines are listed");
+    assert.ok(prompt.includes('line 7 "महादेव हैं।" is the first line that names a character'),
+      "the reveal lands on the transliterated name, never on a build-up line");
+  });
+
   it("the batch guard keeps every pre-reveal line identity-free and pins the reveal line", () => {
     const blueprint = { characters: [{ character_id: "mahadev", name: "महादेव" }], locations: [] };
     const prompt = buildScenesPrompt({

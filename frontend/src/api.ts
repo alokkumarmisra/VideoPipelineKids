@@ -1109,6 +1109,70 @@ export interface DirectorShot {
   continuity_required?: boolean;
   reference_source?: string;
   continuity_refs?: string[];
+  // --- KVP-based Prompt Architecture (Sanskriti AI Studio) ---
+  // Image generation KVP (7 keys). Stored on the shot so each beat carries
+  // its own authored keyframe specification alongside the legacy string prompt.
+  image_kvp?: ImageKVP;
+  // Video generation KVP (6 keys). Motion-only: never restates looks/style.
+  video_kvp?: VideoKVP;
+  // Conflict report between image & video KVP (computed server-side, stored on approve).
+  kvp_conflict_report?: KVPConflictReport;
+}
+
+/** Image Generation KVP — 7 keys describing the keyframe (static image). */
+export interface ImageKVP {
+  action: string;
+  emotion: string;
+  expression: string;
+  bodyLanguage: string;
+  setting: string;
+  lighting: string;
+  camera: string;
+}
+
+/** Video Generation KVP — 6 keys describing motion over time (i2v clip). */
+export interface VideoKVP {
+  characterMotion: string;
+  environmentMotion: string;
+  lightingAnimation: string;
+  facialAnimation: string;
+  bodyMotion: string;
+  cameraMotion: string;
+}
+
+/** Conflict detection result between image and video KVP. */
+export interface KVPConflictReport {
+  conflicts: string[];
+  severity: "low" | "medium" | "high";
+  resolved: boolean;
+}
+
+/** KVP key labels for the UI. */
+export const IMAGE_KVP_LABELS: Record<string, string> = {
+  action: "Action",
+  emotion: "Emotion",
+  expression: "Expression",
+  bodyLanguage: "Body Language",
+  setting: "Setting",
+  lighting: "Lighting",
+  camera: "Camera",
+};
+
+export const VIDEO_KVP_LABELS: Record<string, string> = {
+  characterMotion: "Character Motion",
+  environmentMotion: "Environment Motion",
+  lightingAnimation: "Lighting Animation",
+  facialAnimation: "Facial Animation",
+  bodyMotion: "Body Motion",
+  cameraMotion: "Camera Motion",
+};
+
+export function emptyImageKVP(): ImageKVP {
+  return { action: "", emotion: "", expression: "", bodyLanguage: "", setting: "", lighting: "", camera: "" };
+}
+
+export function emptyVideoKVP(): VideoKVP {
+  return { characterMotion: "", environmentMotion: "", lightingAnimation: "", facialAnimation: "", bodyMotion: "", cameraMotion: "" };
 }
 
 export interface DirectorBoard {

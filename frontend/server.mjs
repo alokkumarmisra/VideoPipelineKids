@@ -3702,6 +3702,28 @@ function analyzeLinesDeterministic(lines, { language = "auto", bible = null, gen
 }
 
 /**
+ * The lyric lines the CURRENT board would align against: the bible's own
+ * lyric lines when analyzed, else the pasted story. The import, the stale
+ * check, the scene planner and the Director's Read all read this ONE list so
+ * they can never disagree about which lines the timeline is supposed to
+ * cover. MODULE scope: `directorReadForBoard` runs outside the request
+ * handler, where the handler-scoped copy was invisible (a silent
+ * ReferenceError kept the Director's Read from ever running).
+ */
+const lyricTimelineSourceLines = (board) => {
+  // Method B: the user's SAVED authoritative lyrics win over the brief's
+  // story/lyrics — they are what the discrepancy audit compares the ASR
+  // text against, so the analysis must align against the SAME text.
+  const saved = String((board && board.input && board.input.originalLyricsInput) ?? "").trim();
+  if (saved) {
+    const parsed = parseLyricLines(saved);
+    if (parsed.length) return parsed;
+  }
+  const lines = boardLyricLines(board);
+  return lines.length ? lines : parseLyricLines((board && board.input && board.input.story) || "");
+};
+
+/**
  * The Director's Read: ONE narrative-structure pass per board. The LLM reads
  * the story like an experienced director — arc, tone, pacing, and where the
  * reveal lands BY MEANING (epithets, titles, build-up) — and the scene
@@ -7878,22 +7900,6 @@ const server = http.createServer(async (req, res) => {
         || Number(board && board.input && board.input.targetSeconds) || 0;
       return d > 0 ? d : 0;
     };
-    // The lyric lines the CURRENT board would align against: the bible's own
-    // lyric lines when analyzed, else the pasted story. The import, the stale
-    // check and the scene planner all read this ONE list so they can never
-    // disagree about which lines the timeline is supposed to cover.
-    const lyricTimelineSourceLines = (board) => {
-      // Method B: the user's SAVED authoritative lyrics win over the brief's
-      // story/lyrics — they are what the discrepancy audit compares the ASR
-      // text against, so the analysis must align against the SAME text.
-      const saved = mstr(board.input && board.input.originalLyricsInput);
-      if (saved) {
-        const parsed = parseLyricLines(saved);
-        if (parsed.length) return parsed;
-      }
-      const lines = boardLyricLines(board);
-      return lines.length ? lines : parseLyricLines((board.input && board.input.story) || "");
-    };
     const wavAnalysisSlug = (board) => configSlug(
       board.wav_analysis_project_slug || board.scenarioName || board.input?.title || board.id || "project",
     ) || "project";
@@ -8027,7 +8033,7 @@ const server = http.createServer(async (req, res) => {
         if (seen.has(lineId)) continue;
         seen.add(lineId);
         const confidence = Number(m.confidence);
-        if (!Number.isInteger(startWord) || !Number.isInteger(endWord) || startWord < 0 || endWord < startWord || endWord >= words.length || !Number.isFinite(confidence) || confidence < 0.82) {
+        if (!Number.isInteger(startWord) || !Number.isInteger(endWord) || startWord < 0 || endWord < startWord || endWord >= words.length || !Number.isFinite(confidence) || confidence < 0.5) {
           needsReview.push({ line_id: lineId, occurrence: line.occurrence, reason: "AI confidence or word span was not strong enough" }); continue;
         }
         const span = words.slice(startWord, endWord + 1), source = lyricTokens(line.lyric_text), heard = span.map((w) => token(w.word)).filter(Boolean);
@@ -11138,7 +11144,7 @@ except Exception as e:
           approvedAssets: approvedSceneAssets,
           promptAddons: directorPromptAddons(readDirectorPromptSettings()),
         }),
-        maxTokens: 4000,
+        maxTokens: 8000,
         temperature: 0.6,
         timeoutMs: REQUEST_TIMEOUT_MS,
         rawTag: `_raw_${id}_regen_${scene.scene_number}.log`,

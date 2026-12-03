@@ -1,0 +1,1884 @@
+{
+ "lines": [
+  {
+   "line_id": 1,
+   "quality": "measured",
+   "window": [
+    2.727,
+    15.764
+   ],
+   "hits": 15,
+   "toks": 15
+  },
+  {
+   "line_id": 2,
+   "quality": "measured",
+   "window": [
+    15.764,
+    18.371
+   ],
+   "hits": 2,
+   "toks": 2
+  },
+  {
+   "line_id": 3,
+   "quality": "measured",
+   "window": [
+    18.371,
+    19.82
+   ],
+   "hits": 2,
+   "toks": 2
+  },
+  {
+   "line_id": 4,
+   "quality": "measured",
+   "window": [
+    19.82,
+    21.848
+   ],
+   "hits": 2,
+   "toks": 2
+  },
+  {
+   "line_id": 5,
+   "quality": "measured",
+   "window": [
+    21.848,
+    27.642
+   ],
+   "hits": 6,
+   "toks": 6
+  },
+  {
+   "line_id": 6,
+   "quality": "estimated",
+   "window": [
+    27.642,
+    36.857
+   ],
+   "hits": 0,
+   "toks": 5
+  },
+  {
+   "line_id": 7,
+   "quality": "estimated",
+   "window": [
+    36.857,
+    40.543
+   ],
+   "hits": 0,
+   "toks": 2
+  },
+  {
+   "line_id": 8,
+   "quality": "measured",
+   "window": [
+    40.543,
+    45.539
+   ],
+   "hits": 7,
+   "toks": 7
+  },
+  {
+   "line_id": 9,
+   "quality": "measured",
+   "window": [
+    45.539,
+    47.494
+   ],
+   "hits": 3,
+   "toks": 3
+  },
+  {
+   "line_id": 10,
+   "quality": "measured",
+   "window": [
+    47.494,
+    53.576
+   ],
+   "hits": 6,
+   "toks": 7
+  },
+  {
+   "line_id": 11,
+   "quality": "measured",
+   "window": [
+    53.576,
+    59.224
+   ],
+   "hits": 8,
+   "toks": 8
+  },
+  {
+   "line_id": 12,
+   "quality": "measured",
+   "window": [
+    59.224,
+    63.785
+   ],
+   "hits": 6,
+   "toks": 6
+  },
+  {
+   "line_id": 13,
+   "quality": "measured",
+   "window": [
+    63.785,
+    65.523
+   ],
+   "hits": 2,
+   "toks": 3
+  },
+  {
+   "line_id": 14,
+   "quality": "measured",
+   "window": [
+    69.713,
+    79.193
+   ],
+   "hits": 13,
+   "toks": 13
+  },
+  {
+   "line_id": 15,
+   "quality": "measured",
+   "window": [
+    79.193,
+    88.308
+   ],
+   "hits": 13,
+   "toks": 13
+  },
+  {
+   "line_id": 16,
+   "quality": "measured",
+   "window": [
+    88.308,
+    91.043
+   ],
+   "hits": 5,
+   "toks": 5
+  },
+  {
+   "line_id": 17,
+   "quality": "measured",
+   "window": [
+    91.043,
+    93.048
+   ],
+   "hits": 3,
+   "toks": 3
+  },
+  {
+   "line_id": 18,
+   "quality": "measured",
+   "window": [
+    99.062,
+    103.745
+   ],
+   "hits": 5,
+   "toks": 5
+  },
+  {
+   "line_id": 19,
+   "quality": "measured",
+   "window": [
+    103.745,
+    109.918
+   ],
+   "hits": 6,
+   "toks": 6
+  },
+  {
+   "line_id": 20,
+   "quality": "measured",
+   "window": [
+    109.918,
+    117.155
+   ],
+   "hits": 9,
+   "toks": 9
+  },
+  {
+   "line_id": 21,
+   "quality": "measured",
+   "window": [
+    117.155,
+    120.135
+   ],
+   "hits": 3,
+   "toks": 3
+  },
+  {
+   "line_id": 22,
+   "quality": "measured",
+   "window": [
+    120.135,
+    121.838
+   ],
+   "hits": 2,
+   "toks": 2
+  },
+  {
+   "line_id": 23,
+   "quality": "measured",
+   "window": [
+    126.598,
+    131.034
+   ],
+   "hits": 6,
+   "toks": 6
+  },
+  {
+   "line_id": 24,
+   "quality": "measured",
+   "window": [
+    131.034,
+    134.731
+   ],
+   "hits": 6,
+   "toks": 6
+  },
+  {
+   "line_id": 25,
+   "quality": "measured",
+   "window": [
+    134.731,
+    138.798
+   ],
+   "hits": 7,
+   "toks": 7
+  },
+  {
+   "line_id": 26,
+   "quality": "measured",
+   "window": [
+    138.798,
+    144.343
+   ],
+   "hits": 8,
+   "toks": 8
+  },
+  {
+   "line_id": 27,
+   "quality": "measured",
+   "window": [
+    144.343,
+    150.813
+   ],
+   "hits": 9,
+   "toks": 9
+  },
+  {
+   "line_id": 28,
+   "quality": "measured",
+   "window": [
+    154.393,
+    163.64
+   ],
+   "hits": 10,
+   "toks": 10
+  },
+  {
+   "line_id": 29,
+   "quality": "measured",
+   "window": [
+    164.02,
+    166.814
+   ],
+   "hits": 3,
+   "toks": 3
+  },
+  {
+   "line_id": 30,
+   "quality": "measured",
+   "window": [
+    166.814,
+    174.964
+   ],
+   "hits": 10,
+   "toks": 10
+  },
+  {
+   "line_id": 31,
+   "quality": "measured",
+   "window": [
+    174.964,
+    180.552
+   ],
+   "hits": 6,
+   "toks": 6
+  },
+  {
+   "line_id": 32,
+   "quality": "measured",
+   "window": [
+    184.061,
+    187.283
+   ],
+   "hits": 5,
+   "toks": 5
+  },
+  {
+   "line_id": 33,
+   "quality": "measured",
+   "window": [
+    187.283,
+    190.365
+   ],
+   "hits": 6,
+   "toks": 6
+  },
+  {
+   "line_id": 34,
+   "quality": "measured",
+   "window": [
+    190.365,
+    194.989
+   ],
+   "hits": 7,
+   "toks": 8
+  },
+  {
+   "line_id": 35,
+   "quality": "measured",
+   "window": [
+    198.438,
+    201.716
+   ],
+   "hits": 4,
+   "toks": 4
+  },
+  {
+   "line_id": 36,
+   "quality": "measured",
+   "window": [
+    202.991,
+    205.176
+   ],
+   "hits": 2,
+   "toks": 3
+  },
+  {
+   "line_id": 37,
+   "quality": "measured",
+   "window": [
+    205.176,
+    210.457
+   ],
+   "hits": 9,
+   "toks": 9
+  },
+  {
+   "line_id": 38,
+   "quality": "measured",
+   "window": [
+    210.457,
+    218.106
+   ],
+   "hits": 11,
+   "toks": 11
+  },
+  {
+   "line_id": 39,
+   "quality": "estimated",
+   "window": [
+    218.106,
+    226.982
+   ],
+   "hits": 0,
+   "toks": 2
+  },
+  {
+   "line_id": 40,
+   "quality": "measured",
+   "window": [
+    226.982,
+    231.132
+   ],
+   "hits": 6,
+   "toks": 6
+  },
+  {
+   "line_id": 41,
+   "quality": "measured",
+   "window": [
+    231.132,
+    235.282
+   ],
+   "hits": 6,
+   "toks": 6
+  },
+  {
+   "line_id": 42,
+   "quality": "measured",
+   "window": [
+    235.282,
+    237.923
+   ],
+   "hits": 3,
+   "toks": 3
+  },
+  {
+   "line_id": 43,
+   "quality": "measured",
+   "window": [
+    237.923,
+    240.752
+   ],
+   "hits": 4,
+   "toks": 4
+  },
+  {
+   "line_id": 44,
+   "quality": "measured",
+   "window": [
+    240.752,
+    246.411
+   ],
+   "hits": 6,
+   "toks": 7
+  },
+  {
+   "line_id": 45,
+   "quality": "measured",
+   "window": [
+    246.977,
+    249.052
+   ],
+   "hits": 4,
+   "toks": 5
+  },
+  {
+   "line_id": 46,
+   "quality": "measured",
+   "window": [
+    254.551,
+    262.043
+   ],
+   "hits": 8,
+   "toks": 9
+  },
+  {
+   "line_id": 47,
+   "quality": "measured",
+   "window": [
+    262.043,
+    265.15
+   ],
+   "hits": 5,
+   "toks": 5
+  },
+  {
+   "line_id": 48,
+   "quality": "measured",
+   "window": [
+    265.15,
+    271.728
+   ],
+   "hits": 9,
+   "toks": 9
+  },
+  {
+   "line_id": 49,
+   "quality": "measured",
+   "window": [
+    271.728,
+    275.565
+   ],
+   "hits": 6,
+   "toks": 6
+  },
+  {
+   "line_id": 50,
+   "quality": "measured",
+   "window": [
+    275.565,
+    283.423
+   ],
+   "hits": 11,
+   "toks": 11
+  },
+  {
+   "line_id": 51,
+   "quality": "measured",
+   "window": [
+    286.335,
+    291.273
+   ],
+   "hits": 6,
+   "toks": 6
+  },
+  {
+   "line_id": 52,
+   "quality": "measured",
+   "window": [
+    291.273,
+    292.188
+   ],
+   "hits": 1,
+   "toks": 1
+  },
+  {
+   "line_id": 53,
+   "quality": "measured",
+   "window": [
+    292.188,
+    292.919
+   ],
+   "hits": 1,
+   "toks": 1
+  },
+  {
+   "line_id": 54,
+   "quality": "measured",
+   "window": [
+    292.919,
+    294.931
+   ],
+   "hits": 2,
+   "toks": 2
+  },
+  {
+   "line_id": 55,
+   "quality": "measured",
+   "window": [
+    294.931,
+    301.882
+   ],
+   "hits": 10,
+   "toks": 10
+  },
+  {
+   "line_id": 56,
+   "quality": "measured",
+   "window": [
+    301.882,
+    303.894
+   ],
+   "hits": 3,
+   "toks": 3
+  },
+  {
+   "line_id": 57,
+   "quality": "measured",
+   "window": [
+    303.894,
+    304.625
+   ],
+   "hits": 1,
+   "toks": 1
+  },
+  {
+   "line_id": 58,
+   "quality": "measured",
+   "window": [
+    304.625,
+    305.54
+   ],
+   "hits": 1,
+   "toks": 1
+  },
+  {
+   "line_id": 59,
+   "quality": "measured",
+   "window": [
+    305.54,
+    307.552
+   ],
+   "hits": 4,
+   "toks": 5
+  },
+  {
+   "line_id": 60,
+   "quality": "measured",
+   "window": [
+    320.253,
+    322.259
+   ],
+   "hits": 2,
+   "toks": 5
+  },
+  {
+   "line_id": 61,
+   "quality": "measured",
+   "window": [
+    322.259,
+    323.764
+   ],
+   "hits": 2,
+   "toks": 2
+  },
+  {
+   "line_id": 62,
+   "quality": "measured",
+   "window": [
+    323.764,
+    329.617
+   ],
+   "hits": 8,
+   "toks": 9
+  },
+  {
+   "line_id": 63,
+   "quality": "measured",
+   "window": [
+    329.617,
+    348.271
+   ],
+   "hits": 5,
+   "toks": 8
+  },
+  {
+   "line_id": 64,
+   "quality": "estimated",
+   "window": [
+    348.271,
+    348.271
+   ],
+   "hits": 0,
+   "toks": 8
+  },
+  {
+   "line_id": 65,
+   "quality": "measured",
+   "window": [
+    348.271,
+    352.923
+   ],
+   "hits": 7,
+   "toks": 8
+  },
+  {
+   "line_id": 66,
+   "quality": "measured",
+   "window": [
+    352.923,
+    356.412
+   ],
+   "hits": 5,
+   "toks": 6
+  },
+  {
+   "line_id": 67,
+   "quality": "measured",
+   "window": [
+    356.412,
+    360.289
+   ],
+   "hits": 5,
+   "toks": 5
+  },
+  {
+   "line_id": 68,
+   "quality": "measured",
+   "window": [
+    360.289,
+    364.748
+   ],
+   "hits": 5,
+   "toks": 6
+  },
+  {
+   "line_id": 69,
+   "quality": "measured",
+   "window": [
+    364.748,
+    367.849
+   ],
+   "hits": 5,
+   "toks": 5
+  },
+  {
+   "line_id": 70,
+   "quality": "measured",
+   "window": [
+    367.849,
+    372.501
+   ],
+   "hits": 5,
+   "toks": 9
+  },
+  {
+   "line_id": 71,
+   "quality": "estimated",
+   "window": [
+    372.501,
+    374.2598888888889
+   ],
+   "hits": 0,
+   "toks": 1
+  },
+  {
+   "line_id": 72,
+   "quality": "estimated",
+   "window": [
+    374.2598888888889,
+    381.29544444444446
+   ],
+   "hits": 1,
+   "toks": 4
+  },
+  {
+   "line_id": 73,
+   "quality": "estimated",
+   "window": [
+    381.29544444444446,
+    386.57211111111116
+   ],
+   "hits": 0,
+   "toks": 3
+  },
+  {
+   "line_id": 74,
+   "quality": "estimated",
+   "window": [
+    386.57211111111116,
+    388.3310000000001
+   ],
+   "hits": 0,
+   "toks": 1
+  },
+  {
+   "line_id": 75,
+   "quality": "measured",
+   "window": [
+    388.331,
+    391.848
+   ],
+   "hits": 10,
+   "toks": 10
+  },
+  {
+   "line_id": 76,
+   "quality": "estimated",
+   "window": [
+    391.848,
+    402.5076285714286
+   ],
+   "hits": 2,
+   "toks": 11
+  },
+  {
+   "line_id": 77,
+   "quality": "estimated",
+   "window": [
+    402.5076285714286,
+    405.4148
+   ],
+   "hits": 0,
+   "toks": 3
+  },
+  {
+   "line_id": 78,
+   "quality": "estimated",
+   "window": [
+    405.4148,
+    411.22914285714285
+   ],
+   "hits": 0,
+   "toks": 6
+  },
+  {
+   "line_id": 79,
+   "quality": "estimated",
+   "window": [
+    411.22914285714285,
+    420.9197142857143
+   ],
+   "hits": 3,
+   "toks": 10
+  },
+  {
+   "line_id": 80,
+   "quality": "estimated",
+   "window": [
+    420.9197142857143,
+    423.8268857142857
+   ],
+   "hits": 0,
+   "toks": 3
+  },
+  {
+   "line_id": 81,
+   "quality": "estimated",
+   "window": [
+    423.8268857142857,
+    424.79594285714285
+   ],
+   "hits": 0,
+   "toks": 1
+  },
+  {
+   "line_id": 82,
+   "quality": "estimated",
+   "window": [
+    424.79594285714285,
+    425.765
+   ],
+   "hits": 0,
+   "toks": 1
+  },
+  {
+   "line_id": 83,
+   "quality": "measured",
+   "window": [
+    425.765,
+    427.141
+   ],
+   "hits": 1,
+   "toks": 1
+  },
+  {
+   "line_id": 84,
+   "quality": "measured",
+   "window": [
+    427.141,
+    431.729
+   ],
+   "hits": 8,
+   "toks": 8
+  },
+  {
+   "line_id": 85,
+   "quality": "measured",
+   "window": [
+    434.17,
+    437.281
+   ],
+   "hits": 4,
+   "toks": 4
+  },
+  {
+   "line_id": 86,
+   "quality": "measured",
+   "window": [
+    437.281,
+    442.955
+   ],
+   "hits": 8,
+   "toks": 8
+  },
+  {
+   "line_id": 87,
+   "quality": "measured",
+   "window": [
+    442.975,
+    444.587
+   ],
+   "hits": 5,
+   "toks": 6
+  },
+  {
+   "line_id": 88,
+   "quality": "estimated",
+   "window": [
+    444.587,
+    444.59178634361234
+   ],
+   "hits": 0,
+   "toks": 1
+  },
+  {
+   "line_id": 89,
+   "quality": "estimated",
+   "window": [
+    444.59178634361234,
+    444.62050440528634
+   ],
+   "hits": 0,
+   "toks": 6
+  },
+  {
+   "line_id": 90,
+   "quality": "estimated",
+   "window": [
+    444.62050440528634,
+    444.6540088105727
+   ],
+   "hits": 0,
+   "toks": 7
+  },
+  {
+   "line_id": 91,
+   "quality": "estimated",
+   "window": [
+    444.6540088105727,
+    444.65879515418504
+   ],
+   "hits": 0,
+   "toks": 1
+  },
+  {
+   "line_id": 92,
+   "quality": "estimated",
+   "window": [
+    444.65879515418504,
+    444.6635814977974
+   ],
+   "hits": 0,
+   "toks": 1
+  },
+  {
+   "line_id": 93,
+   "quality": "estimated",
+   "window": [
+    444.6635814977974,
+    444.67315418502204
+   ],
+   "hits": 0,
+   "toks": 2
+  },
+  {
+   "line_id": 94,
+   "quality": "estimated",
+   "window": [
+    444.67315418502204,
+    444.70187224669604
+   ],
+   "hits": 0,
+   "toks": 6
+  },
+  {
+   "line_id": 95,
+   "quality": "estimated",
+   "window": [
+    444.70187224669604,
+    444.7066585903084
+   ],
+   "hits": 0,
+   "toks": 1
+  },
+  {
+   "line_id": 96,
+   "quality": "estimated",
+   "window": [
+    444.7066585903084,
+    444.73059030837004
+   ],
+   "hits": 0,
+   "toks": 5
+  },
+  {
+   "line_id": 97,
+   "quality": "estimated",
+   "window": [
+    444.73059030837004,
+    444.7640947136564
+   ],
+   "hits": 0,
+   "toks": 7
+  },
+  {
+   "line_id": 98,
+   "quality": "estimated",
+   "window": [
+    444.7640947136564,
+    444.8071718061674
+   ],
+   "hits": 0,
+   "toks": 9
+  },
+  {
+   "line_id": 99,
+   "quality": "estimated",
+   "window": [
+    444.8071718061674,
+    444.8215308370044
+   ],
+   "hits": 0,
+   "toks": 3
+  },
+  {
+   "line_id": 100,
+   "quality": "estimated",
+   "window": [
+    444.8215308370044,
+    444.8358898678414
+   ],
+   "hits": 0,
+   "toks": 3
+  },
+  {
+   "line_id": 101,
+   "quality": "estimated",
+   "window": [
+    444.8358898678414,
+    444.8502488986784
+   ],
+   "hits": 0,
+   "toks": 3
+  },
+  {
+   "line_id": 102,
+   "quality": "estimated",
+   "window": [
+    444.8502488986784,
+    444.8646079295154
+   ],
+   "hits": 0,
+   "toks": 3
+  },
+  {
+   "line_id": 103,
+   "quality": "estimated",
+   "window": [
+    444.8646079295154,
+    444.88853964757703
+   ],
+   "hits": 0,
+   "toks": 5
+  },
+  {
+   "line_id": 104,
+   "quality": "estimated",
+   "window": [
+    444.88853964757703,
+    444.8933259911894
+   ],
+   "hits": 0,
+   "toks": 1
+  },
+  {
+   "line_id": 105,
+   "quality": "estimated",
+   "window": [
+    444.8933259911894,
+    444.9220440528634
+   ],
+   "hits": 0,
+   "toks": 6
+  },
+  {
+   "line_id": 106,
+   "quality": "estimated",
+   "window": [
+    444.9220440528634,
+    444.93161674008803
+   ],
+   "hits": 0,
+   "toks": 2
+  },
+  {
+   "line_id": 107,
+   "quality": "estimated",
+   "window": [
+    444.93161674008803,
+    444.9555484581497
+   ],
+   "hits": 0,
+   "toks": 5
+  },
+  {
+   "line_id": 108,
+   "quality": "estimated",
+   "window": [
+    444.9555484581497,
+    444.96033480176203
+   ],
+   "hits": 0,
+   "toks": 1
+  },
+  {
+   "line_id": 109,
+   "quality": "estimated",
+   "window": [
+    444.96033480176203,
+    444.97469383259903
+   ],
+   "hits": 0,
+   "toks": 3
+  },
+  {
+   "line_id": 110,
+   "quality": "estimated",
+   "window": [
+    444.97469383259903,
+    444.9938392070484
+   ],
+   "hits": 0,
+   "toks": 4
+  },
+  {
+   "line_id": 111,
+   "quality": "estimated",
+   "window": [
+    444.9938392070484,
+    445.0081982378854
+   ],
+   "hits": 0,
+   "toks": 3
+  },
+  {
+   "line_id": 112,
+   "quality": "estimated",
+   "window": [
+    445.0081982378854,
+    445.0464889867841
+   ],
+   "hits": 0,
+   "toks": 8
+  },
+  {
+   "line_id": 113,
+   "quality": "estimated",
+   "window": [
+    445.0464889867841,
+    445.07042070484573
+   ],
+   "hits": 0,
+   "toks": 5
+  },
+  {
+   "line_id": 114,
+   "quality": "estimated",
+   "window": [
+    445.07042070484573,
+    445.0895660792951
+   ],
+   "hits": 0,
+   "toks": 4
+  },
+  {
+   "line_id": 115,
+   "quality": "estimated",
+   "window": [
+    445.0895660792951,
+    445.10871145374443
+   ],
+   "hits": 0,
+   "toks": 4
+  },
+  {
+   "line_id": 116,
+   "quality": "estimated",
+   "window": [
+    445.10871145374443,
+    445.12307048458143
+   ],
+   "hits": 0,
+   "toks": 3
+  },
+  {
+   "line_id": 117,
+   "quality": "estimated",
+   "window": [
+    445.12307048458143,
+    445.1326431718061
+   ],
+   "hits": 0,
+   "toks": 2
+  },
+  {
+   "line_id": 118,
+   "quality": "estimated",
+   "window": [
+    445.1326431718061,
+    445.16614757709243
+   ],
+   "hits": 0,
+   "toks": 7
+  },
+  {
+   "line_id": 119,
+   "quality": "estimated",
+   "window": [
+    445.16614757709243,
+    445.18050660792943
+   ],
+   "hits": 0,
+   "toks": 3
+  },
+  {
+   "line_id": 120,
+   "quality": "estimated",
+   "window": [
+    445.18050660792943,
+    445.2140110132158
+   ],
+   "hits": 0,
+   "toks": 7
+  },
+  {
+   "line_id": 121,
+   "quality": "estimated",
+   "window": [
+    445.2140110132158,
+    445.23315638766513
+   ],
+   "hits": 0,
+   "toks": 4
+  },
+  {
+   "line_id": 122,
+   "quality": "estimated",
+   "window": [
+    445.23315638766513,
+    445.2523017621145
+   ],
+   "hits": 0,
+   "toks": 4
+  },
+  {
+   "line_id": 123,
+   "quality": "estimated",
+   "window": [
+    445.2523017621145,
+    445.27144713656384
+   ],
+   "hits": 0,
+   "toks": 4
+  },
+  {
+   "line_id": 124,
+   "quality": "estimated",
+   "window": [
+    445.27144713656384,
+    445.2953788546255
+   ],
+   "hits": 0,
+   "toks": 5
+  },
+  {
+   "line_id": 125,
+   "quality": "estimated",
+   "window": [
+    445.2953788546255,
+    445.31452422907483
+   ],
+   "hits": 0,
+   "toks": 4
+  },
+  {
+   "line_id": 126,
+   "quality": "estimated",
+   "window": [
+    445.31452422907483,
+    445.3240969162995
+   ],
+   "hits": 0,
+   "toks": 2
+  },
+  {
+   "line_id": 127,
+   "quality": "estimated",
+   "window": [
+    445.3240969162995,
+    445.34324229074883
+   ],
+   "hits": 0,
+   "toks": 4
+  },
+  {
+   "line_id": 128,
+   "quality": "estimated",
+   "window": [
+    445.34324229074883,
+    445.3528149779735
+   ],
+   "hits": 0,
+   "toks": 2
+  },
+  {
+   "line_id": 129,
+   "quality": "estimated",
+   "window": [
+    445.3528149779735,
+    445.3671740088105
+   ],
+   "hits": 0,
+   "toks": 3
+  },
+  {
+   "line_id": 130,
+   "quality": "estimated",
+   "window": [
+    445.3671740088105,
+    445.3767466960351
+   ],
+   "hits": 0,
+   "toks": 2
+  },
+  {
+   "line_id": 131,
+   "quality": "estimated",
+   "window": [
+    445.3767466960351,
+    445.3911057268721
+   ],
+   "hits": 0,
+   "toks": 3
+  },
+  {
+   "line_id": 132,
+   "quality": "estimated",
+   "window": [
+    445.3911057268721,
+    445.4006784140968
+   ],
+   "hits": 0,
+   "toks": 2
+  },
+  {
+   "line_id": 133,
+   "quality": "estimated",
+   "window": [
+    445.4006784140968,
+    445.4150374449338
+   ],
+   "hits": 0,
+   "toks": 3
+  },
+  {
+   "line_id": 134,
+   "quality": "estimated",
+   "window": [
+    445.4150374449338,
+    445.4341828193831
+   ],
+   "hits": 0,
+   "toks": 4
+  },
+  {
+   "line_id": 135,
+   "quality": "estimated",
+   "window": [
+    445.4341828193831,
+    445.4437555066078
+   ],
+   "hits": 0,
+   "toks": 2
+  },
+  {
+   "line_id": 136,
+   "quality": "estimated",
+   "window": [
+    445.4437555066078,
+    445.45811453744477
+   ],
+   "hits": 0,
+   "toks": 3
+  },
+  {
+   "line_id": 137,
+   "quality": "estimated",
+   "window": [
+    445.45811453744477,
+    445.4820462555064
+   ],
+   "hits": 0,
+   "toks": 5
+  },
+  {
+   "line_id": 138,
+   "quality": "estimated",
+   "window": [
+    445.4820462555064,
+    445.5251233480174
+   ],
+   "hits": 0,
+   "toks": 9
+  },
+  {
+   "line_id": 139,
+   "quality": "estimated",
+   "window": [
+    445.5251233480174,
+    445.5538414096914
+   ],
+   "hits": 0,
+   "toks": 6
+  },
+  {
+   "line_id": 140,
+   "quality": "estimated",
+   "window": [
+    445.5538414096914,
+    445.5921321585901
+   ],
+   "hits": 0,
+   "toks": 8
+  },
+  {
+   "line_id": 141,
+   "quality": "estimated",
+   "window": [
+    445.5921321585901,
+    445.6352092511011
+   ],
+   "hits": 0,
+   "toks": 9
+  },
+  {
+   "line_id": 142,
+   "quality": "estimated",
+   "window": [
+    445.6352092511011,
+    445.66871365638747
+   ],
+   "hits": 0,
+   "toks": 7
+  },
+  {
+   "line_id": 143,
+   "quality": "estimated",
+   "window": [
+    445.66871365638747,
+    445.71179074889847
+   ],
+   "hits": 0,
+   "toks": 9
+  },
+  {
+   "line_id": 144,
+   "quality": "estimated",
+   "window": [
+    445.71179074889847,
+    445.7596541850218
+   ],
+   "hits": 0,
+   "toks": 10
+  },
+  {
+   "line_id": 145,
+   "quality": "estimated",
+   "window": [
+    445.7596541850218,
+    445.78358590308346
+   ],
+   "hits": 0,
+   "toks": 5
+  },
+  {
+   "line_id": 146,
+   "quality": "estimated",
+   "window": [
+    445.78358590308346,
+    445.8075176211451
+   ],
+   "hits": 0,
+   "toks": 5
+  },
+  {
+   "line_id": 147,
+   "quality": "estimated",
+   "window": [
+    445.8075176211451,
+    445.82666299559446
+   ],
+   "hits": 0,
+   "toks": 4
+  },
+  {
+   "line_id": 148,
+   "quality": "estimated",
+   "window": [
+    445.82666299559446,
+    445.85538105726846
+   ],
+   "hits": 0,
+   "toks": 6
+  },
+  {
+   "line_id": 149,
+   "quality": "estimated",
+   "window": [
+    445.85538105726846,
+    445.8793127753301
+   ],
+   "hits": 0,
+   "toks": 5
+  },
+  {
+   "line_id": 150,
+   "quality": "estimated",
+   "window": [
+    445.8793127753301,
+    445.9223898678411
+   ],
+   "hits": 0,
+   "toks": 9
+  },
+  {
+   "line_id": 151,
+   "quality": "estimated",
+   "window": [
+    445.9223898678411,
+    445.93196255506575
+   ],
+   "hits": 0,
+   "toks": 2
+  },
+  {
+   "line_id": 152,
+   "quality": "estimated",
+   "window": [
+    445.93196255506575,
+    445.9367488986781
+   ],
+   "hits": 0,
+   "toks": 1
+  },
+  {
+   "line_id": 153,
+   "quality": "estimated",
+   "window": [
+    445.9367488986781,
+    445.9511079295151
+   ],
+   "hits": 0,
+   "toks": 3
+  },
+  {
+   "line_id": 154,
+   "quality": "estimated",
+   "window": [
+    445.9511079295151,
+    445.9654669603521
+   ],
+   "hits": 0,
+   "toks": 3
+  },
+  {
+   "line_id": 155,
+   "quality": "estimated",
+   "window": [
+    445.9654669603521,
+    446.0037577092508
+   ],
+   "hits": 0,
+   "toks": 8
+  },
+  {
+   "line_id": 156,
+   "quality": "estimated",
+   "window": [
+    446.0037577092508,
+    446.0420484581495
+   ],
+   "hits": 0,
+   "toks": 8
+  },
+  {
+   "line_id": 157,
+   "quality": "estimated",
+   "window": [
+    446.0420484581495,
+    446.06598017621116
+   ],
+   "hits": 0,
+   "toks": 5
+  },
+  {
+   "line_id": 158,
+   "quality": "estimated",
+   "window": [
+    446.06598017621116,
+    446.0851255506605
+   ],
+   "hits": 0,
+   "toks": 4
+  },
+  {
+   "line_id": 159,
+   "quality": "estimated",
+   "window": [
+    446.0851255506605,
+    446.10905726872215
+   ],
+   "hits": 0,
+   "toks": 5
+  },
+  {
+   "line_id": 160,
+   "quality": "estimated",
+   "window": [
+    446.10905726872215,
+    446.1282026431715
+   ],
+   "hits": 0,
+   "toks": 4
+  },
+  {
+   "line_id": 161,
+   "quality": "estimated",
+   "window": [
+    446.1282026431715,
+    446.14734801762086
+   ],
+   "hits": 0,
+   "toks": 4
+  },
+  {
+   "line_id": 162,
+   "quality": "estimated",
+   "window": [
+    446.14734801762086,
+    446.1664933920702
+   ],
+   "hits": 0,
+   "toks": 4
+  },
+  {
+   "line_id": 163,
+   "quality": "estimated",
+   "window": [
+    446.1664933920702,
+    446.19999779735656
+   ],
+   "hits": 0,
+   "toks": 7
+  },
+  {
+   "line_id": 164,
+   "quality": "estimated",
+   "window": [
+    446.19999779735656,
+    446.23828854625526
+   ],
+   "hits": 0,
+   "toks": 8
+  },
+  {
+   "line_id": 165,
+   "quality": "estimated",
+   "window": [
+    446.23828854625526,
+    446.2622202643169
+   ],
+   "hits": 0,
+   "toks": 5
+  },
+  {
+   "line_id": 166,
+   "quality": "estimated",
+   "window": [
+    446.2622202643169,
+    446.27179295154156
+   ],
+   "hits": 0,
+   "toks": 2
+  },
+  {
+   "line_id": 167,
+   "quality": "estimated",
+   "window": [
+    446.27179295154156,
+    446.2909383259909
+   ],
+   "hits": 0,
+   "toks": 4
+  },
+  {
+   "line_id": 168,
+   "quality": "estimated",
+   "window": [
+    446.2909383259909,
+    446.31008370044026
+   ],
+   "hits": 0,
+   "toks": 4
+  },
+  {
+   "line_id": 169,
+   "quality": "estimated",
+   "window": [
+    446.31008370044026,
+    446.3340154185019
+   ],
+   "hits": 0,
+   "toks": 5
+  },
+  {
+   "line_id": 170,
+   "quality": "estimated",
+   "window": [
+    446.3340154185019,
+    446.36751982378826
+   ],
+   "hits": 0,
+   "toks": 7
+  },
+  {
+   "line_id": 171,
+   "quality": "estimated",
+   "window": [
+    446.36751982378826,
+    446.39623788546226
+   ],
+   "hits": 0,
+   "toks": 6
+  },
+  {
+   "line_id": 172,
+   "quality": "estimated",
+   "window": [
+    446.39623788546226,
+    446.4201696035239
+   ],
+   "hits": 0,
+   "toks": 5
+  },
+  {
+   "line_id": 173,
+   "quality": "estimated",
+   "window": [
+    446.4201696035239,
+    446.42974229074855
+   ],
+   "hits": 0,
+   "toks": 2
+  },
+  {
+   "line_id": 174,
+   "quality": "estimated",
+   "window": [
+    446.42974229074855,
+    446.44410132158555
+   ],
+   "hits": 0,
+   "toks": 3
+  },
+  {
+   "line_id": 175,
+   "quality": "estimated",
+   "window": [
+    446.44410132158555,
+    446.45846035242255
+   ],
+   "hits": 0,
+   "toks": 3
+  },
+  {
+   "line_id": 176,
+   "quality": "estimated",
+   "window": [
+    446.45846035242255,
+    446.48717841409655
+   ],
+   "hits": 0,
+   "toks": 6
+  },
+  {
+   "line_id": 177,
+   "quality": "estimated",
+   "window": [
+    446.48717841409655,
+    446.51589647577055
+   ],
+   "hits": 0,
+   "toks": 6
+  },
+  {
+   "line_id": 178,
+   "quality": "estimated",
+   "window": [
+    446.51589647577055,
+    446.5254691629952
+   ],
+   "hits": 0,
+   "toks": 2
+  },
+  {
+   "line_id": 179,
+   "quality": "estimated",
+   "window": [
+    446.5254691629952,
+    446.53025550660755
+   ],
+   "hits": 0,
+   "toks": 1
+  },
+  {
+   "line_id": 180,
+   "quality": "estimated",
+   "window": [
+    446.53025550660755,
+    446.55897356828154
+   ],
+   "hits": 0,
+   "toks": 6
+  },
+  {
+   "line_id": 181,
+   "quality": "estimated",
+   "window": [
+    446.55897356828154,
+    446.5781189427309
+   ],
+   "hits": 0,
+   "toks": 4
+  },
+  {
+   "line_id": 182,
+   "quality": "estimated",
+   "window": [
+    446.5781189427309,
+    446.58290528634325
+   ],
+   "hits": 0,
+   "toks": 1
+  },
+  {
+   "line_id": 183,
+   "quality": "estimated",
+   "window": [
+    446.58290528634325,
+    446.6068370044049
+   ],
+   "hits": 0,
+   "toks": 5
+  },
+  {
+   "line_id": 184,
+   "quality": "estimated",
+   "window": [
+    446.6068370044049,
+    446.64034140969125
+   ],
+   "hits": 0,
+   "toks": 7
+  },
+  {
+   "line_id": 185,
+   "quality": "estimated",
+   "window": [
+    446.64034140969125,
+    446.68341850220224
+   ],
+   "hits": 0,
+   "toks": 9
+  },
+  {
+   "line_id": 186,
+   "quality": "estimated",
+   "window": [
+    446.68341850220224,
+    446.69777753303924
+   ],
+   "hits": 0,
+   "toks": 3
+  },
+  {
+   "line_id": 187,
+   "quality": "estimated",
+   "window": [
+    446.69777753303924,
+    446.72649559471324
+   ],
+   "hits": 1,
+   "toks": 6
+  },
+  {
+   "line_id": 188,
+   "quality": "estimated",
+   "window": [
+    446.72649559471324,
+    446.7599999999996
+   ],
+   "hits": 0,
+   "toks": 7
+  }
+ ]
+}

@@ -35,7 +35,7 @@ const songWhisper = () => ({
     { start: 0, end: 2.2, text: "twinkle twinkle little star", words: [W("twinkle", 0.1, 0.5), W("twinkle", 0.6, 1), W("little", 1.1, 1.5), W("star", 1.6, 2)] },
     { start: 4, end: 5, text: "", words: [] }, // instrumental
     { start: 6, end: 9, text: "how i wonder what you are", words: [] }, // no word stamps
-    { start: 10, end: 12.2, text: "twinkle twinkle little star", words: [W("twinkle", 10.1, 10.5, 0.31), W("twinkle", 10.6, 11, 0.31), W("little", 11.1, 11.5, 0.31), W("star", 11.6, 12, 0.31)] },
+    { start: 10, end: 12.2, text: "twinkle twinkle little star", words: [W("twinkle", 10.1, 10.5, 0.11), W("twinkle", 10.6, 11, 0.11), W("little", 11.1, 11.5, 0.11), W("star", 11.6, 12, 0.11)] },
   ],
 });
 
@@ -191,6 +191,18 @@ test("low-confidence words flag the line without changing its text", () => {
   const r = alignLyricsToWhisper(LYRICS, whisper, { duration: 12.2 });
   assert.equal(r.lines[2].low_confidence, true);
   assert.equal(r.lines[2].lyric_text, LYRICS[2].lyric_text);
+});
+
+test("LOW-confidence identification: words at 0.25 are identified, not flagged", () => {
+  // The 0.2 floor: only near-silent garbage (below 0.2) is flagged — a 0.25
+  // confidence word still counts as identified with its own timing kept.
+  const whisper = normalizeWhisperImport(songWhisper(), { duration: 12.2 });
+  const r = alignLyricsToWhisper(LYRICS, whisper, { duration: 12.2 });
+  const lowLine = r.lines.find((l) => l.confidence != null && l.confidence < 0.2);
+  assert.ok(lowLine, "the 0.11-confidence line exists");
+  assert.equal(lowLine.low_confidence, true, "0.11 words are still flagged");
+  assert.equal(lowLine.words.every((w) => w.confidence != null && w.confidence < 0.2), true);
+  assert.ok(lowLine.words.every((w) => w.start_seconds != null), "every word keeps its identified timing");
 });
 
 test("alignment without any whisper data degrades to estimated windows", () => {

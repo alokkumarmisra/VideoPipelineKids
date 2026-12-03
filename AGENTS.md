@@ -546,6 +546,23 @@ resolve to ids, bible objects parked in `location` OR `characters` move to
 `continuity_refs` (lossless — server-logged in `notes`, never warned),
 truly-unknown cast and exact-duplicate scenes are skipped) and reports losses
 in `board.warn` (⚠️ hint in the storyboard header, cleared by manual edits).
+REFERENCE BINDING IS A UNION, not either/or: the planner contract keeps the
+bible id in `characters`/`location`/`objects` BESIDE the approved asset id for
+the SAME entity, so both `resolvedRefs` (approve-time flatten,
+`boardToScenario`) and `resolveSceneAssetRefs` (storyboard resolver) read BOTH
+slots and dedupe by resolved reference id — a scene that named a depicted
+entity by bible id but forgot the asset id (or the reverse) still binds its
+approved reference. Unresolvable bible ids drop silently and bind once their
+asset is approved. Name text inside image_prompt NEVER binds a reference
+(image references attach by id only). `validateStoryBoard` no longer replays
+stored `asset_reference_issues` verbatim (stale strings blocked approval on
+already-repaired refs — current refs are re-derived instead) and carries an
+ADVISORY `flagUnboundNamed` warning: a row whose source text names an approved
+asset that no slot binds (symbolic scenes legitimately skip it — never an
+error, actionable text tells the user to regenerate or attach). `withCastAndLock`
+grounds an asset-id cast entry from its bible row via `asset.blueprint_id` and
+SKIPS identity-less assets instead of crashing (`approved.prompt` empty + no
+bible row was a latent `boardToScenario` crash on prompt-less approved assets).
 Dynamic planning: Generate Scenes is duration-driven, not count-driven —
 each batch gets numbered source lines sliced to its time window
 (`linesForTimeWindow`), a seconds budget, and planned-so-far context; the AI

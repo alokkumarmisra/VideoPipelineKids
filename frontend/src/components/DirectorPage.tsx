@@ -5,7 +5,7 @@ import {
   uploadLyricAudio, startWhisperXAnalysis, getWhisperXJobStatus, directorMasterTimeline, listScenarios,
   directorGenerateAssets, directorApproveAssets, directorSkipAssets, directorRegenerateAsset, directorUploadAsset, directorAssetFileUrl,
   directorStoryboardCoverage, directorStoryboardValidate, directorStoryboardRepair,
-  type DirectorAssetProduction, type DirectorApprovalIssue, type DirectorBoard, type DirectorBoardMeta, type DirectorMasterAsset, type DirectorEntryKind, type DirectorInput, type DirectorLive, type DirectorPromptOptimizeFull, type DirectorPromptPreview, type DirectorScene, type DirectorShot, type DirectorStoryboardCoverage, type DirectorStoryboardRepairResponse, type DirectorStoryboardValidation, type ImageMode, type MasterTimelineResponse,
+  type DirectorAssetProduction, type DirectorApprovalIssue, type DirectorBoard, type DirectorBoardMeta, type DirectorMasterAsset, type DirectorEntryKind, type DirectorInput, type DirectorLive, type DirectorPromptOptimizeFull, type DirectorPromptPreview, type DirectorScene, type DirectorShot, type DirectorStoryboardCoverage, type DirectorStoryboardRepairResponse, type DirectorStoryboardValidation, type ImageMode, type MasterTimelineResponse, type ImageKVP, type VideoKVP, type KVPConflictReport, IMAGE_KVP_LABELS, VIDEO_KVP_LABELS, emptyImageKVP, emptyVideoKVP,
 } from "../api";
 import type { ScenarioInfo } from "../types";
 import type { Scenario } from "../types";
@@ -1773,6 +1773,10 @@ export default function DirectorPage({ onOpenProject, onProjectsChanged, onPlann
   // nothing planned or saved. Read-only, so it works even mid-planning.
   const [promptPreview, setPromptPreview] = useState<DirectorPromptPreview | null>(null);
   const [promptLoading, setPromptLoading] = useState(false);
+  // Shot image/video prompt editor popup (80% height, wide).
+  const [promptEditor, setPromptEditor] = useState<{ shot: DirectorShot; scene: DirectorScene; sceneIndex: number; shotIndex: number } | null>(null);
+  const [promptEditorImage, setPromptEditorImage] = useState("");
+  const [promptEditorVideo, setPromptEditorVideo] = useState("");
   // Optimize the full Director prompt (system + user + master prompt) as a
   // dry-run preview — nothing is saved or sent to the planner.
   const [promptOptimizing, setPromptOptimizing] = useState(false);
@@ -2226,6 +2230,36 @@ export default function DirectorPage({ onOpenProject, onProjectsChanged, onPlann
     setSceneModal(null);
     setEditingScene(null);
     setShotDlgDrafts({});
+  };
+
+  // Close the shot prompt editor popup.
+  const closePromptEditor = () => {
+    setPromptEditor(null);
+  };
+
+  // Save the edited image/video prompts for a shot.
+  const saveShotPrompts = async () => {
+    if (!promptEditor || !board) return;
+    const { sceneIndex, shotIndex } = promptEditor;
+    const scene = board.scenes[sceneIndex];
+    if (!scene) return;
+    const shots = Array.isArray(scene.shots) ? [...scene.shots] : [];
+    const target = shots[shotIndex] ?? scene;
+    const next = {
+      ...target,
+      image_prompt: promptEditorImage,
+      video_prompt: promptEditorVideo,
+    };
+    shots[shotIndex] = next;
+    try {
+      const b = await directorUpdateBoard(board.id, { scenes: board.scenes.map((s, idx) => (idx === sceneIndex ? { ...s, shots } : s)) });
+      setCurrentBoard(b, board.id);
+      setPromptEditor(null);
+      setPromptEditorImage("");
+      setPromptEditorVideo("");
+    } catch (e) {
+      reportError(e, "");
+    }
   };
 
   const startEditChar = (index: number) => {
@@ -2749,105 +2783,273 @@ export default function DirectorPage({ onOpenProject, onProjectsChanged, onPlann
       shot: !nextShots.length ? null : (dir > 0 ? 0 : nextShots.length - 1),
     });
   };
+  // Resolve character / location / object chips for a single shot, used by the
+  // assets row below Details/Edit in the shot strip.
+  const shotAssetsRow = (sh: DirectorShot) => {
+    const approvedAssets = assetProduction?.assets ?? [];
+    const assetForRef = (type: DirectorMasterAsset["type"], id: string, blueprintId = "") =>
+      approvedAssets.find((asset) => asset.type === type && (
+        asset.id === id
+        || asset.reference_id === id
+        || asset.image_versions?.some((version) => version.reference_id === id)
+        || (blueprintId && asset.blueprint_id === blueprintId)
+      ));
+
+    const charRows = (sh.characters ?? []).map((id, index) => {
+      const entry = (board?.blueprint?.characters ?? []).find((c) => String(c.character_id ?? c.id ?? "") === id);
+      const assetId = sh.asset_refs?.characters?.[index] || "";
+      const asset = assetForRef("character", assetId, id);
+      const name = String(asset?.name || entry?.name || id);
+      const mappedId = assetId || asset?.reference_id || asset?.id || "";
+      return { id, name, mappedId, reference: asset?.reference || null, type: "character" as const };
+    });
+
+    const locationId = sh.asset_refs?.locations?.[0] || "";
+    const locationEntry = (board?.blueprint?.locations ?? []).find((item) =>
+      String(item.location_id ?? item.id ?? "") === String(sh.location || ""));
+    const locationAsset = assetForRef("location", locationId, String(sh.location || ""));
+    const locationRow = locationAsset || locationEntry || sh.location
+      ? {
+        id: locationId,
+        name: String(locationAsset?.name || locationEntry?.name || sh.location || ""),
+        mappedId: locationId || (locationAsset?.reference_id || locationAsset?.id) || "",
+        reference: locationAsset?.reference || null,
+        type: "location" as const,
+      }
+      : null;
+
+    const objectRows = [...new Map([...new Set([...(sh.objects ?? []), ...(sh.asset_refs?.objects ?? [])])].map((id) => {
+      const bibleObject = (board?.blueprint?.objects ?? []).find((item) =>
+        String(item.object_id ?? item.id ?? "") === id);
+      const asset = assetForRef("object", id, id);
+      const name = String(asset?.name || bibleObject?.name || id);
+      const mappedId = asset?.reference_id || asset?.id || id;
+      return [mappedId, { id, name, mappedId, reference: asset?.reference || null, type: "object" as const }] as const;
+    })).values()];
+
+    const allAssets = [...charRows, ...(locationRow ? [locationRow] : []), ...objectRows].filter(Boolean);
+
+    if (!allAssets.length) return null;
+
+    return (
+      <div className="dir-shot-assets-row" style={{ marginTop: 4, fontSize: 11 }}>
+        {allAssets.map((a) => {
+          const src = a.reference ? directorAssetFileUrl(a.reference) : null;
+          return (
+            <span key={a.mappedId || a.id} className="dir-shot-asset-chip" title={`${a.type}: ${a.name} · ${a.id}`}>
+              {src ? (
+                <img src={src} alt="" className="dir-shot-asset-thumb" loading="lazy" decoding="async" />
+              ) : (
+                <span className="dir-shot-asset-fallback">{String(a.name || a.id).charAt(0).toUpperCase()}</span>
+              )}
+              <span>{a.name}{a.mappedId ? ` [${a.mappedId}]` : ""}</span>
+            </span>
+          );
+        })}
+      </div>
+    );
+  };
+
   // One shot's read-only breakdown (shared by the scene popup's shot list
   // and the shot-focused popup). Includes Details/Edit jump buttons unless
   // already inside that shot's own popup (hideSelf).
-  const renderShotDetails = (d: DirectorScene, i: number, k: number, sh: DirectorShot, hideSelf = false) => (
-    <div key={str(sh.shot_id) || k} className="shot-detail-card" style={{ borderLeft: "2px solid var(--line-2)", paddingLeft: 8, marginBottom: 8 }}>
-      <p className="shot-detail-title" style={{ margin: "2px 0" }}>
-        <b>{d.scene_number}.{k + 1}{sh.shot_id ? ` (${sh.shot_id})` : ""}</b>
-        {` · ${fmtRange(sh.start_time, sh.end_time)} · ${fmtT(sh.duration_seconds)}`}
-        {sh.camera?.shot_type ? ` · ${sh.camera.shot_type}` : ""}
-        {sh.camera?.movement ? ` · ${sh.camera.movement}` : ""}
-        {(sh as DirectorShot & { lighting?: string }).lighting ? ` · 💡 ${str((sh as DirectorShot & { lighting?: string }).lighting).slice(0, 40)}` : ""}
-      </p>
-      <p className="shot-detail-seg" style={{ margin: "2px 0" }}>
-        {(str(sh.lyric_segment) || str(sh.action) || "—")}
-        {sh.semantic_meaning ? ` → ${sh.semantic_meaning}` : ""}
-      </p>
-      {str((sh as DirectorShot & { dramatic_purpose?: string }).dramatic_purpose) && (
-        <p className="muted shot-detail-line" style={{ margin: "2px 0", fontSize: 12 }} title="Why this shot exists">
-          🎯 {str((sh as DirectorShot & { dramatic_purpose?: string }).dramatic_purpose)}
-        </p>
-      )}
-      {((sh as DirectorShot & { characters_detailed?: { character_id: string; role?: string; emotion?: string; gaze_target?: string; action?: string }[] }).characters_detailed ?? []).length > 0 && (
-        <p className="muted shot-detail-line" style={{ margin: "2px 0", fontSize: 12 }} title="Per-character action, gaze and role (Notice → Orient → Approach → Act → React → Resolve)">
-          {(sh as DirectorShot & { characters_detailed?: { character_id: string; role?: string; emotion?: string; gaze_target?: string; action?: string }[] }).characters_detailed!.map((c) =>
-            `🧍 ${c.character_id}${c.role ? ` (${c.role})` : ""}${c.action ? `: ${c.action}` : ""}${c.gaze_target ? ` 👀 ${c.gaze_target}` : ""}${c.emotion ? ` · ${c.emotion}` : ""}`,
-          ).join("  |  ")}
-        </p>
-      )}
-      <p className="muted shot-detail-line" style={{ margin: "2px 0", fontSize: 12 }}>
-        {(() => {
-          const approvedAssets = assetProduction?.assets ?? [];
-          const assetForRef = (type: DirectorMasterAsset["type"], id: string, blueprintId = "") =>
-            approvedAssets.find((asset) => asset.type === type && (
-              asset.id === id
-              || asset.reference_id === id
-              || asset.image_versions?.some((version) => version.reference_id === id)
-              || (blueprintId && asset.blueprint_id === blueprintId)
-            ));
-          const names = (sh.characters ?? []).map((id, index) => {
-            const entry = (board?.blueprint?.characters ?? []).find((c) => String(c.character_id ?? c.id ?? "") === id);
-            const assetId = sh.asset_refs?.characters?.[index] || "";
-            const asset = assetForRef("character", assetId, id);
-            const name = String(asset?.name || entry?.name || id);
-            const mappedId = assetId || asset?.reference_id || asset?.id || "";
-            return `${name}${mappedId ? ` [${mappedId}]` : ""}`;
-          });
-          const locationId = sh.asset_refs?.locations?.[0] || "";
-          const locationEntry = (board?.blueprint?.locations ?? []).find((item) =>
-            String(item.location_id ?? item.id ?? "") === String(sh.location || ""));
-          const locationAsset = assetForRef("location", locationId, String(sh.location || ""));
-          const locationName = locationAsset?.name || String(locationEntry?.name || sh.location || "");
-          const mappedLocationId = locationId || (locationAsset?.reference_id || locationAsset?.id) || "";
-          const objectIds = sh.asset_refs?.objects ?? [];
-          const objectRows = [...new Map([...new Set([...(sh.objects ?? []), ...objectIds])].map((id) => {
-            const bibleObject = (board?.blueprint?.objects ?? []).find((item) =>
-              String(item.object_id ?? item.id ?? "") === id);
-            const asset = assetForRef("object", id, id);
-            const name = String(asset?.name || bibleObject?.name || id);
-            const mappedId = asset?.reference_id || asset?.id || id;
-            return [mappedId, `${name}${mappedId ? ` [${mappedId}]` : ""}`] as const;
-          })).values()];
-          return [
-            `Characters: ${names.join(", ") || "—"}`,
-            locationName ? `Location: ${locationName}${mappedLocationId ? ` [${mappedLocationId}]` : ""}` : null,
-            objectRows.length ? `Objects: ${objectRows.join(", ")}` : null,
-          ].filter(Boolean).join(" · ");
-        })()}
-        {(sh.dialogue ?? []).length ? ` · 🎙 ${(sh.dialogue ?? []).map((x) => `${x.speaker || "voice"}: ${x.line}`).join(" / ")}` : ""}
-      </p>
-      <p className="muted shot-detail-line" style={{ margin: "2px 0", fontSize: 12 }} title="Physical movement over the duration of this shot">
-        ↗ Motion: {str(sh.motion) || (str(sh.body_language) ? `from body language — ${str(sh.body_language)}` : str(sh.action) ? `from action — ${str(sh.action)}` : "—")}
-      </p>
-      <p className="muted shot-detail-line shot-detail-prompt" style={{ margin: "2px 0", fontSize: 12 }} title={sh.image_prompt || ""}>
-        🖼 {str(sh.image_prompt).slice(0, 2000) || "—"}{str(sh.image_prompt).length > 2000 ? "…" : ""}
-      </p>
-      <p className="muted shot-detail-line shot-detail-prompt" style={{ margin: "2px 0", fontSize: 12 }} title={sh.video_prompt || ""}>
-        🎬 {str(sh.video_prompt).slice(0, 2000) || "—"}{str(sh.video_prompt).length > 2000 ? "…" : ""}
-      </p>
-      {!hideSelf && (
-        <div className="row" style={{ marginTop: 4, gap: 4 }}>
-          <button
-            className="ghost shotlist-btn"
-            onClick={() => openShotDetails(i, k)}
-            title={`Open the full breakdown of Shot ${d.scene_number}.${k + 1} in a popup`}
-          >
-            Details
-          </button>
-          <button
-            className="ghost shotlist-btn"
-            onClick={() => openShotEdit(i, k)}
-            disabled={busy != null}
-            title={`Edit Shot ${d.scene_number}.${k + 1} in a popup`}
-          >
-            Edit
-          </button>
+  const renderShotDetails = (d: DirectorScene, i: number, k: number, sh: DirectorShot, hideSelf = false) => {
+    const isMultiShot = sh.shot_id != null;
+    const camBits = [sh.camera?.shot_type, sh.camera?.movement].filter(Boolean);
+    const lighting = str((sh as DirectorShot & { lighting?: string }).lighting);
+    const dramaticPurpose = str((sh as DirectorShot & { dramatic_purpose?: string }).dramatic_purpose);
+    const charsDetailed = (sh as DirectorShot & { characters_detailed?: { character_id: string; role?: string; emotion?: string; gaze_target?: string; action?: string }[] }).characters_detailed ?? [];
+    const dialogue = sh.dialogue ?? [];
+    const motion = str(sh.motion) || (str(sh.body_language) ? `from body language — ${str(sh.body_language)}` : str(sh.action) ? `from action — ${str(sh.action)}` : "—");
+
+    return (
+      <div key={str(sh.shot_id) || k} className="shot-detail-card">
+        {/* Header: shot badge + timing + camera */}
+        <div className="shot-detail-head">
+          <span className="shot-badge">
+            Shot {d.scene_number}.{k + 1}{isMultiShot ? ` · ${sh.shot_id}` : ""}
+          </span>
+          <div className="shot-detail-meta">
+            <span className="shot-chip">⏱ {fmtRange(sh.start_time, sh.end_time)}</span>
+            <span className="shot-chip">⏳ {fmtT(sh.duration_seconds)}</span>
+            {camBits.length > 0 && <span className="shot-chip">🎥 {camBits.join(" · ")}</span>}
+            {lighting && <span className="shot-chip">💡 {lighting.slice(0, 30)}</span>}
+          </div>
         </div>
-      )}
-    </div>
-  );
+
+        {/* Segment / lyric */}
+        <div className="shot-detail-seg-block">
+          <span className="shot-detail-label">Segment</span>
+          <p className="shot-detail-seg-text">{str(sh.lyric_segment) || str(sh.action) || "—"}</p>
+          {sh.semantic_meaning && (
+            <p className="shot-detail-meaning">→ {sh.semantic_meaning}</p>
+          )}
+        </div>
+
+        {/* Dramatic purpose */}
+        {dramaticPurpose && (
+          <div className="shot-detail-purpose">
+            <span className="shot-detail-label">Dramatic purpose</span>
+            <p>{dramaticPurpose}</p>
+          </div>
+        )}
+
+        {/* Assets thumbnails */}
+        {shotAssetsRow(sh)}
+
+        {/* Per-character direction */}
+        {charsDetailed.length > 0 && (
+          <div className="shot-detail-chars">
+            <span className="shot-detail-label">Per-character direction</span>
+            <div className="shot-char-dir-list">
+              {charsDetailed.map((c) => (
+                <span key={c.character_id} className="shot-char-dir-chip" title={`${c.character_id} · ${[c.role, c.emotion, c.gaze_target, c.action].filter(Boolean).join(" · ")}`}>
+                  🧍 {c.character_id}
+                  {c.role && <span className="shot-char-dir-role">({c.role})</span>}
+                  {c.action && <span className="shot-char-dir-action">: {c.action}</span>}
+                  {c.gaze_target && <span className="shot-char-dir-gaze">👀 {c.gaze_target}</span>}
+                  {c.emotion && <span className="shot-char-dir-emotion">· {c.emotion}</span>}
+                </span>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* Dialogue */}
+        {dialogue.length > 0 && (
+          <div className="shot-detail-dialogue">
+            <span className="shot-detail-label">Dialogue</span>
+            {dialogue.map((x, li) => (
+              <p key={li} className="shot-dialogue-line">
+                <b>{x.speaker || "voice"}:</b> {x.line}
+              </p>
+            ))}
+          </div>
+        )}
+
+        {/* Motion */}
+        <div className="shot-detail-motion">
+          <span className="shot-detail-label">Motion</span>
+          <p>{motion}</p>
+        </div>
+
+        {/* --- KVP-based Prompt Architecture (Image Generation) --- */}
+        {(sh.image_kvp || sh.video_kvp) && (
+          <>
+            {/* Image KVP */}
+            <div className="shot-detail-kvp-section">
+              <span className="shot-detail-label">Image Generation KVP</span>
+              <div className="shot-kvp-grid">
+                {Object.entries(IMAGE_KVP_LABELS).map(([key, label]) => {
+                  const value = str((sh as DirectorShot & { image_kvp?: ImageKVP }).image_kvp?.[key as keyof ImageKVP]);
+                  return (
+                    <div key={key} className="shot-kvp-item">
+                      <span className="shot-kvp-key">{label}</span>
+                      <span className="shot-kvp-value">{value || "—"}</span>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Video KVP */}
+            <div className="shot-detail-kvp-section">
+              <span className="shot-detail-label">Video Generation KVP</span>
+              <div className="shot-kvp-grid">
+                {Object.entries(VIDEO_KVP_LABELS).map(([key, label]) => {
+                  const value = str((sh as DirectorShot & { video_kvp?: VideoKVP }).video_kvp?.[key as keyof VideoKVP]);
+                  return (
+                    <div key={key} className="shot-kvp-item">
+                      <span className="shot-kvp-key">{label}</span>
+                      <span className="shot-kvp-value">{value || "—"}</span>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* KVP Conflict Report */}
+            {((sh as DirectorShot & { kvp_conflict_report?: KVPConflictReport }).kvp_conflict_report?.conflicts?.length) && (
+              <div className="shot-detail-kvp-conflict">
+                <span className="shot-detail-label">⚠️ Image ↔ Video KVP Conflicts</span>
+                <ul className="shot-kvp-conflict-list">
+                  {(((sh as DirectorShot & { kvp_conflict_report?: KVPConflictReport }).kvp_conflict_report as KVPConflictReport).conflicts as string[]).map((c: string, idx: number) => (
+                    <li key={idx} className="shot-kvp-conflict-item">{c}</li>
+                  ))}
+                </ul>
+              </div>
+            )}
+          </>
+        )}
+
+        {/* Image & video prompts */}
+        {(str(sh.image_prompt) || str(sh.video_prompt)) && (
+          <div className="shot-detail-prompts">
+            {str(sh.image_prompt) && (
+              <div className="shot-prompt-block" title={sh.image_prompt}>
+                <div className="shot-prompt-kv">
+                  <span className="shot-prompt-key">🖼 Image prompt</span>
+                  <pre className="shot-prompt-value">{str(sh.image_prompt)}</pre>
+                </div>
+                <button
+                  className="ghost shot-prompt-open-btn"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setPromptEditorImage(str(sh.image_prompt));
+                    setPromptEditorVideo(str(sh.video_prompt));
+                    setPromptEditor({ shot: sh, scene: d, sceneIndex: i, shotIndex: k });
+                  }}
+                  title="Open image prompt in editor"
+                >
+                  ✎ Open in editor
+                </button>
+              </div>
+            )}
+            {str(sh.video_prompt) && (
+              <div className="shot-prompt-block" title={sh.video_prompt}>
+                <div className="shot-prompt-kv">
+                  <span className="shot-prompt-key">🎬 Video prompt</span>
+                  <pre className="shot-prompt-value">{str(sh.video_prompt)}</pre>
+                </div>
+                <button
+                  className="ghost shot-prompt-open-btn"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setPromptEditorImage(str(sh.image_prompt));
+                    setPromptEditorVideo(str(sh.video_prompt));
+                    setPromptEditor({ shot: sh, scene: d, sceneIndex: i, shotIndex: k });
+                  }}
+                  title="Open video prompt in editor"
+                >
+                  ✎ Open in editor
+                </button>
+              </div>
+            )}
+          </div>
+        )}
+
+        {!hideSelf && (
+          <div className="shot-detail-actions">
+            <button
+              className="ghost shotlist-btn"
+              onClick={() => openShotDetails(i, k)}
+              title={`Open the full breakdown of Shot ${d.scene_number}.${k + 1} in a popup`}
+            >
+              Details
+            </button>
+            <button
+              className="ghost shotlist-btn"
+              onClick={() => openShotEdit(i, k)}
+              disabled={busy != null}
+              title={`Edit Shot ${d.scene_number}.${k + 1} in a popup`}
+            >
+              Edit
+            </button>
+          </div>
+        )}
+      </div>
+    );
+  };
   // One shot's edit form (shared by the scene popup's shot list and the
   // shot-focused popup). Writes into sceneDraft/shots + shotDlgDrafts; the
   // existing Save persists the whole scene (timings re-tiled server-side).
@@ -2923,6 +3125,67 @@ export default function DirectorPage({ onOpenProject, onProjectsChanged, onPlann
           onChange={(e) => setShotDlgDrafts((m) => ({ ...m, [k]: e.target.value }))}
         />
       </label>
+      {/* --- KVP-based Prompt Architecture Editor --- */}
+      <label style={{ marginTop: 10, display: "block", fontWeight: 800, fontSize: 11, textTransform: "uppercase", letterSpacing: "0.08em", color: "var(--text-3)" }}>
+        Image Generation KVP (keyframe specification)
+      </label>
+      <div className="shot-kvp-edit-grid">
+        {Object.entries(IMAGE_KVP_LABELS).map(([key, label]) => {
+          const current = str((sh as DirectorShot & { image_kvp?: ImageKVP }).image_kvp?.[key as keyof ImageKVP]);
+          return (
+            <div key={key} className="shot-kvp-edit-item">
+              <span className="shot-kvp-edit-key">{label}</span>
+              <input
+                className="shot-kvp-edit-input"
+                value={current}
+                placeholder={label}
+                onChange={(e) => setSceneDraft((x) => {
+                  const cur = sceneShots({ ...d, ...x } as DirectorScene);
+                  return {
+                    ...x,
+                    shots: cur.map((y, j) => {
+                      if (j !== k) return y;
+                      const shot = y as DirectorShot & { image_kvp?: ImageKVP };
+                      const nextKvp = { ...(shot.image_kvp || emptyImageKVP()), [key]: e.target.value };
+                      return { ...y, image_kvp: nextKvp };
+                    }),
+                  };
+                })}
+              />
+            </div>
+          );
+        })}
+      </div>
+      <label style={{ marginTop: 10, display: "block", fontWeight: 800, fontSize: 11, textTransform: "uppercase", letterSpacing: "0.08em", color: "var(--text-3)" }}>
+        Video Generation KVP (motion specification)
+      </label>
+      <div className="shot-kvp-edit-grid">
+        {Object.entries(VIDEO_KVP_LABELS).map(([key, label]) => {
+          const current = str((sh as DirectorShot & { video_kvp?: VideoKVP }).video_kvp?.[key as keyof VideoKVP]);
+          return (
+            <div key={key} className="shot-kvp-edit-item">
+              <span className="shot-kvp-edit-key">{label}</span>
+              <input
+                className="shot-kvp-edit-input"
+                value={current}
+                placeholder={label}
+                onChange={(e) => setSceneDraft((x) => {
+                  const cur = sceneShots({ ...d, ...x } as DirectorScene);
+                  return {
+                    ...x,
+                    shots: cur.map((y, j) => {
+                      if (j !== k) return y;
+                      const shot = y as DirectorShot & { video_kvp?: VideoKVP };
+                      const nextKvp = { ...(shot.video_kvp || emptyVideoKVP()), [key]: e.target.value };
+                      return { ...y, video_kvp: nextKvp };
+                    }),
+                  };
+                })}
+              />
+            </div>
+          );
+        })}
+      </div>
       <label style={{ marginTop: 6 }}>Shot image prompt</label>
       <textarea
         rows={3}
