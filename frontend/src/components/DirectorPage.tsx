@@ -2183,6 +2183,25 @@ export default function DirectorPage({ onOpenProject, onProjectsChanged, onPlann
     }
   };
 
+  const doDeleteCreature = async (index: number) => {
+    if (!board?.blueprint) return;
+    const list = (board.blueprint.creatures ?? []) as Record<string, unknown>[];
+    const cr = list[index] as Record<string, unknown> | undefined;
+    const ok = await dialog.confirm("Scenes showing this creature keep its name as plain text — update them before approving.", {
+      title: `Delete creature "${str(cr?.name) || `Creature ${index + 1}`}"?`,
+      tone: "error", okText: "Delete", cancelText: "Keep",
+    });
+    if (!ok) return;
+    try {
+      const b = await directorUpdateBoard(board.id, { creatures: list.filter((_, i) => i !== index) });
+      setCurrentBoard(b, board.id);
+      void loadAssetProduction(board.id);
+      await refreshBoards();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    }
+  };
+
   // Per-shot dialogue drafts for the scene edit popup (keyed by shot index).
   const [shotDlgDrafts, setShotDlgDrafts] = useState<Record<number, string>>({});
   const startEditScene = (index: number) => {
@@ -3455,6 +3474,7 @@ export default function DirectorPage({ onOpenProject, onProjectsChanged, onPlann
   }, [planPhase, planBoardId, planDoneCount, planCount, dirNow]);
   const locs = (board?.blueprint?.locations ?? []) as Record<string, unknown>[];
   const objs = (board?.blueprint?.objects ?? []) as Record<string, unknown>[];
+  const crs = (board?.blueprint?.creatures ?? []) as Record<string, unknown>[];
   const objectLabel = (id: string) => str(objs.find((o) => str(o.object_id) === id)?.name) || id;
   const analysis = (board?.blueprint?.analysis ?? {}) as Record<string, unknown>;
   // Timeline still open: an early-finalized board (scenes == sceneCount,
@@ -4600,7 +4620,7 @@ export default function DirectorPage({ onOpenProject, onProjectsChanged, onPlann
               <div hidden={activeDirectorTab !== "assets"}>
               <>
                 <div className="row" style={{ alignItems: "center", marginTop: 8 }}>
-                  <div className="section-label" style={{ margin: 0 }}>World · {locs.length} location{locs.length === 1 ? "" : "s"} · {objs.length} object{objs.length === 1 ? "" : "s"}</div>
+                  <div className="section-label" style={{ margin: 0 }}>World · {locs.length} location{locs.length === 1 ? "" : "s"} · {objs.length} object{objs.length === 1 ? "" : "s"} · {crs.length} creature{crs.length === 1 ? "" : "s"}</div>
                   <span className="spacer" />
                   <button
                     className="ghost shotlist-btn"
@@ -4636,10 +4656,27 @@ export default function DirectorPage({ onOpenProject, onProjectsChanged, onPlann
                   >
                     <span aria-hidden="true">＋</span> Add Object
                   </button>
+                  <button
+                    className="ghost shotlist-btn"
+                    onClick={() => void doAddEntry("creature")}
+                    disabled={addingEntry != null || busy != null}
+                    title="AI reads the story/lyrics + master settings + existing bible, then appends one new creature"
+                  >
+                    {addingEntry === "creature" ? <Spinner size={11} /> : <span aria-hidden="true">＋</span>}
+                    {addingEntry === "creature" ? "Adding…" : "Add AI Creature"}
+                  </button>
+                  <button
+                    className="ghost shotlist-btn"
+                    onClick={() => openManualEntry("creature")}
+                    disabled={manualSaving || manualEntry != null}
+                    title="Add a creature yourself — name + generation prompt + optional reference image (no AI call)"
+                  >
+                    <span aria-hidden="true">＋</span> Add Creature
+                  </button>
                 </div>
                 <div
                   className="grid grid-bible"
-                  style={{ gridTemplateColumns: `repeat(${Math.min(Math.max(locs.length + objs.length, 1), 4)}, minmax(0, 1fr))` }}
+                  style={{ gridTemplateColumns: `repeat(${Math.min(Math.max(locs.length + objs.length + crs.length, 1), 4)}, minmax(0, 1fr))` }}
                 >
                   {locs.map((l, i) => (
                     <div className={`shot dir-bible-asset-card${masterAssetRendering(masterAssetFor("location", str(l.location_id))) ? " is-generating" : ""}`} key={String(l.location_id ?? `l${i}`)}>
@@ -4693,6 +4730,33 @@ export default function DirectorPage({ onOpenProject, onProjectsChanged, onPlann
                       </div>
                       <p className="hint" style={{ margin: 0 }}>{str(o.visual_identity_prompt) || str(o.description) || "—"}</p>
                       {renderMasterAssetDetails(masterAssetFor("object", str(o.object_id)))}
+                    </div>
+                  ))}
+                  {crs.map((cr, i) => (
+                    <div className={`shot dir-bible-asset-card${masterAssetRendering(masterAssetFor("creature", str(cr.creature_id))) ? " is-generating" : ""}`} key={String(cr.creature_id ?? `cr${i}`)}>
+                      <div className="shot-head" style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                        <span aria-hidden="true" style={{ flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis" }}>🐉 {str(cr.name) || `Creature ${i + 1}`} · {str(cr.type) || "mythical"}</span>
+                        <button
+                          className="icon-btn"
+                          onClick={() => void doRegenEntry("creature", i)}
+                          disabled={busy != null || addingEntry != null || regenEntry != null}
+                          title={`Regenerate ${str(cr.name) || `Creature ${i + 1}`} with AI`}
+                          aria-label={`Regenerate ${str(cr.name) || `Creature ${i + 1}`} with AI`}
+                        >
+                          {regenEntry?.kind === "creature" && regenEntry.index === i ? <Spinner size={12} /> : <IconRefresh size={12} />}
+                        </button>
+                        <button
+                          className="icon-btn danger"
+                          onClick={() => void doDeleteCreature(i)}
+                          disabled={busy != null || addingEntry != null}
+                          title={`Delete ${str(cr.name) || `Creature ${i + 1}`}`}
+                          aria-label={`Delete ${str(cr.name) || `Creature ${i + 1}`}`}
+                        >
+                          <IconTrash size={12} />
+                        </button>
+                      </div>
+                      <p className="hint" style={{ margin: 0 }}>{str(cr.visual_identity_prompt) || [str(cr.species), str(cr.type)].filter(Boolean).join(" · ") || "—"}</p>
+                      {renderMasterAssetDetails(masterAssetFor("creature", str(cr.creature_id)))}
                     </div>
                   ))}
                 </div>

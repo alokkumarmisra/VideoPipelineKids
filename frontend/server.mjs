@@ -135,6 +135,9 @@ import {
 import {
   getBoardAssetState, assetStateForBoard, findAsset, isValidAssetId, approveAssets, skipAssets, compactIndex, resolveSceneAssetRefs, approvedReferencePlan,
 } from "../lib/asset_endpoints.mjs";
+import {
+  selectSceneReferences, auditSequenceReferences, normalizeReferenceOverrides, classifyAsset,
+} from "../lib/scene_reference_intelligence.mjs";
 import { buildAudioTimeline, audioTimelineDuration, validateAudioTimeline, syncAudioTimelineToScenes } from "../lib/audio_timeline.mjs";
 import {
   SEMANTIC_SYSTEM,
@@ -4601,7 +4604,7 @@ function serveKids(res, rel) {
 const DIRECTOR_ASSETS_DIR = process.env.DIRECTOR_ASSETS_DIR
   ? path.resolve(process.env.DIRECTOR_ASSETS_DIR)
   : path.join(ROOT, "director_assets");
-const DIRECTOR_ASSET_KIND_DIR = { character: "characters", location: "locations", object: "objects" };
+const DIRECTOR_ASSET_KIND_DIR = { character: "characters", location: "locations", object: "objects", creature: "creatures" };
 let directorAssetPumping = false;
 const directorAssetProcs = new Map();
 
@@ -4808,9 +4811,57 @@ function bindApprovedSceneAssetRefs(scene, approvedAssets = []) {
 // keep ids and direction; the existing generation scenario receives the
 // approved prompts plus safe local reference paths as ephemeral generation
 // data. The sequence runner can pixel-anchor those references in Flux 2 mode.
-function attachDirectorAssetGenerationData(config) {
+// Scene-level Reference Intelligence (lib/scene_reference_intelligence).
+// Audits ONE beat against the approved masters, stores the audit on the beat
+// (reproducibility) and keeps ONLY the references that are required — or that
+// the user approved explicitly. Optional and rejected references stay in the
+// audit for review; they never reach ComfyUI. Prompts, action and camera are
+// read, never written.
+function applySceneReferenceIntelligence(beat, index, assets) {
+  if (!beat || typeof beat !== "object" || beat.identity_free === true) return;
+  let selection;
+  try {
+    selection = selectSceneReferences(beat, assets || [], beat.reference_overrides);
+  } catch (e) {
+    console.warn(`[director] reference audit skipped for beat ${index + 1}: ${e && e.message ? e.message : e}`);
+    return;
+  }
+  const audited = new Map(selection.references.map((row) => [String(row.asset_id), row]));
+  // A reference the audit never evaluated is kept: nothing is dropped without
+  // a recorded reason.
+  const kept = (Array.isArray(beat.reference_images) ? beat.reference_images : [])
+    .filter((file) => {
+      const row = audited.get(String(file?.asset_id || ""));
+      return !row || row.status === "REQUIRED";
+    });
+  beat.reference_images = kept;
+  const preferred = kept.find((x) => x.type === "character")
+    || kept.find((x) => x.type === "location") || kept.find((x) => x.type === "object");
+  // No required reference means NO pixel anchor for this beat (text-only).
+  beat.reference_image_path = preferred ? preferred.path : null;
+  beat.reference_audit = {
+    scene_id: selection.scene_id,
+    scene_number: selection.scene_number ?? index + 1,
+    analysis_confidence: selection.analysis_confidence,
+    required: selection.required.map((r) => r.asset_id),
+    references: selection.references.map((r) => ({
+      asset_id: r.asset_id, reference_id: r.reference_id, asset_name: r.asset_name,
+      category: r.category, status: r.status, reason: r.reason,
+      relevance_score: r.relevance_score, user_decision: r.user_decision,
+    })),
+    validation: selection.validation,
+  };
+}
+
+// keep ids and direction; the existing generation scenario receives the
+// approved prompts plus safe local reference paths as ephemeral generation
+// data. The sequence runner can pixel-anchor those references in Flux 2 mode.
+// `assets` (the board's approved, versioned masters) switches on the
+// scene-level reference audit; without it the legacy binding is kept.
+function attachDirectorAssetGenerationData(config, assets = null) {
   const root = path.resolve(DIRECTOR_ASSETS_DIR);
-  for (const beat of Array.isArray(config?.sequence) ? config.sequence : []) {
+  const beats = Array.isArray(config?.sequence) ? config.sequence : [];
+  for (const beat of beats) {
     const missing = [];
     const files = (Array.isArray(beat.reference_images) ? beat.reference_images : []).flatMap((item) => {
       const rel = String(item?.path || "").replace(/\\/g, "/");
@@ -4832,6 +4883,7 @@ function attachDirectorAssetGenerationData(config) {
       || files.find((x) => x.type === "location") || files.find((x) => x.type === "object");
     if (preferred) beat.reference_image_path = preferred.path;
   }
+  if (Array.isArray(assets)) beats.forEach((beat, index) => applySceneReferenceIntelligence(beat, index, assets));
   return config;
 }
 
@@ -4862,6 +4914,8 @@ function refreshDirectorRunReferences(cfg) {
   };
   const next = structuredClone(cfg);
   let changed = false;
+  // Step 1 — binding: the pure plan resolves each beat's ids onto the CURRENT
+  // approved masters (the board's own rule).
   const plan = approvedReferencePlan(next.sequence, versioned.assets);
   next.sequence.forEach((beat, i) => {
     const rows = plan[i];
@@ -4871,16 +4925,22 @@ function refreshDirectorRunReferences(cfg) {
       const absolute = safeFile(row.reference);
       if (absolute) files.push({ ...row, path: absolute });
     }
-    if (!files.length) return;
-    const preferred = files.find((x) => x.type === "character")
-      || files.find((x) => x.type === "location") || files.find((x) => x.type === "object");
-    const before = JSON.stringify({ r: Array.isArray(beat.reference_images) ? beat.reference_images : [], p: beat.reference_image_path || null });
-    const after = JSON.stringify({ r: files, p: preferred?.path || null });
-    if (before !== after) {
-      beat.reference_images = files;
-      beat.reference_image_path = preferred?.path || null;
-      changed = true;
-    }
+    const before = JSON.stringify({
+      r: Array.isArray(beat.reference_images) ? beat.reference_images : [],
+      p: beat.reference_image_path || null,
+      a: beat.reference_audit || null,
+    });
+    if (files.length) beat.reference_images = files;
+    if (!(beat.reference_images || []).length && !beat.reference_image_path) return;
+    // Step 2 — relevance: only references the frame actually shows (or the
+    // user approved) reach the runner; the rest stay in the stored audit.
+    applySceneReferenceIntelligence(beat, i, versioned.assets);
+    const after = JSON.stringify({
+      r: beat.reference_images,
+      p: beat.reference_image_path || null,
+      a: beat.reference_audit || null,
+    });
+    if (before !== after) changed = true;
   });
   return { cfg: next, changed };
 }
@@ -7187,77 +7247,21 @@ const server = http.createServer(async (req, res) => {
           if (!uploadRsp) throw new Error("ComfyUI API offline: upload gave up");
         }
 
-        // Build a minimal Flux t2i graph with the references
-        // Use the same graph building logic as lib/comfy.mjs buildFluxGraph
-        // but with addFluxReferenceImages for multiple references
-        // We'll construct the graph JSON manually following the flux-t2i.json structure
-        // Node 75:74 = prompt, Nodes 75:68/69 = w/h, Node 75:62 = steps,
-        // Node 75:73 = seed, Node 75:74 = text, Node 9 = SaveImage
-        // For reference conditioning we use addFluxReferenceImages pattern
-
-        // First, create the base graph structure (simplified Flux t2i)
-        // We'll use node indices that match the standard flux-t2i.json workflow
-        // The key is node 75:74 for prompt, and we add reference images via
-        // the ReferenceLatent conditioning chain
-
-        // Since building the full graph in JS is complex, we'll take a simpler approach:
-        // Queue a pure text-to-image Flux run, and the references will be served
-        // as the "main" reference if the pipeline checks for it. For now, we queue
-        // the prompt and the references are recorded for UI display.
-
-        // Actually, let's build a proper graph with references using the same
-        // approach as addFluxReferenceImages in comfy.mjs
-
-        // Build base flux graph structure (clone the workflow JSON approach)
-        // We'll construct it inline following the node-based graph format
-
-        const graph = {
-          "75:68": { inputs: { value: 1280 } },      // width
-          "75:69": { inputs: { value: 768 } },       // height
-          "75:62": { inputs: { steps: 4 } },         // steps
-          "75:73": { inputs: { noise_seed: Date.now() } }, // seed
-          "75:74": { inputs: { text: prompt } },     // prompt text
-          "75:65": { inputs: {} },                   // VAEDecode will connect
-          "9": { inputs: { filename_prefix: "out/ref-test", images: ["75:65", 0] } } // SaveImage
-        };
-
-        // Add reference images using the ReferenceLatent conditioning pattern
-        // from addFluxReferenceImages in comfy.mjs
-        const refs = uploadedFilenames;
-        if (refs.length > 0) {
-          // Add LoadImage + ImageScale + VAEEncode + ReferenceLatent chain for each reference
-          let prior = ["75:74", 0]; // start from prompt conditioning
-          for (let idx = 0; idx < refs.length; idx += 1) {
-            const loadNode = `director_ref_${idx + 2}_load`;
-            const scaleNode = `director_ref_${idx + 2}_scale`;
-            const encodeNode = `director_ref_${idx + 2}_encode`;
-            const anchorNode = `director_ref_${idx + 2}_anchor`;
-
-            graph[loadNode] = { inputs: { image: refs[idx] } };
-            graph[scaleNode] = { inputs: { image: [loadNode, 0], upscale_method: "lanczos", megapixels: 1, resolution_steps: 1 } };
-            graph[encodeNode] = { inputs: { pixels: [scaleNode, 0], vae: ["75:72", 0] } };
-            graph[anchorNode] = { inputs: { conditioning: prior, latent: [encodeNode, 0] } };
-            prior = [anchorNode, 0];
-          }
-          // Replace the positive conditioning with the multi-reference prior
-          graph["75:63"] = { inputs: { positive: prior } };
-          // Remove the standalone text node - the ReferenceLatent handles it
-          // But we keep a minimal prompt node for backward compat
-          // Delete node 75:74 inputs.text to avoid conflict - the ReferenceLatent
-          // conditioning will be the source of positive prompts
-          // Actually, let's keep it simple: send the prompt as-is and the references
-          // will modulate the conditioning. For a true multi-reference conditioned
-          // generation, we'd need the full addFluxReferenceImages logic.
-          // Since the requirement says "sends the selected references and prompt to
-          // the existing Flux 2 Klein ComfyUI workflow", let's queue a standard
-          // Flux t2i with the prompt, and the references are available as uploaded
-          // files the user can select manually in ComfyUI if needed.
-
-          // For now, queue a pure text-to-image Flux run with the prompt.
-          // The references are uploaded and their filenames are returned so the UI
-          // can display them. The actual conditioning is a UI-side concern;
-          // the server just queues the generation.
-        }
+        // Build the Flux 2 Klein graph with dynamic multi-reference
+        // conditioning via buildSceneFluxGraph (lib/comfy.mjs). The server
+        // must never statically import lib/comfy.mjs (it process.exit(1)
+        // without COMFY_BASE), so we import dynamically inside this route
+        // after the BASE check above.
+        const { buildSceneFluxGraph } = await import("../lib/comfy.mjs");
+        const graph = buildSceneFluxGraph({
+          prompt,
+          referenceImages: uploadedFilenames,
+          width: 1280,
+          height: 768,
+          steps: 4,
+          prefix: "out/ref-test",
+          save: true,
+        });
 
         // Queue the graph on ComfyUI
         const promptId = await fetchJson(`${BASE}/prompt`, {
@@ -11081,8 +11085,8 @@ except Exception as e:
       if (!board.blueprint) throw new Error("analyze the story first");
       const body = await readJson(req).catch(() => ({}));
       const kind = String(body.kind || "").toLowerCase();
-      if (!["character", "location", "object"].includes(kind))
-        return json(res, 400, { error: "kind must be character, location or object" });
+      if (!["character", "location", "object", "creature"].includes(kind))
+        return json(res, 400, { error: "kind must be character, location, object or creature" });
       const hint = String(body.hint || "").slice(0, 300);
       const raw = await llmChatJson({
         system: DIRECTOR_SYSTEM,
@@ -11128,7 +11132,7 @@ except Exception as e:
           n++;
         }
         board.blueprint.locations.push(next);
-      } else {
+      } else if (kind === "object") {
         const next = normalizeObject(node, board.blueprint.objects.length);
         if (!next.name) throw new Error("director returned an empty object — try again");
         const taken = new Set([
@@ -11142,6 +11146,20 @@ except Exception as e:
           n++;
         }
         board.blueprint.objects.push(next);
+      } else if (kind === "creature") {
+        const next = normalizeCreature(node, board.blueprint.creatures.length);
+        if (!next.name) throw new Error("director returned an empty creature — try again");
+        const taken = new Set([
+          ...board.blueprint.creatures.map((c) => String(c.creature_id || "").toLowerCase()),
+          ...board.blueprint.creatures.map((c) => String(c.name || "").toLowerCase()),
+        ]);
+        let n = 2;
+        while (taken.has(String(next.creature_id || "").toLowerCase()) || taken.has(String(next.name || "").toLowerCase())) {
+          next.creature_id = `${String(next.creature_id || "creature").replace(/_\d+$/, "")}_${n}`;
+          next.name = `${next.name} ${n}`;
+          n++;
+        }
+        board.blueprint.creatures.push(next);
       }
       board.error = null;
       return json(res, 200, writeDirectorBoard(board));
@@ -11159,8 +11177,8 @@ except Exception as e:
       if (!board.blueprint) throw new Error("analyze the story first");
       const body = await readJson(req).catch(() => ({})) || {};
       const kind = String(body.kind || "").toLowerCase();
-      if (!["character", "location", "object"].includes(kind))
-        return json(res, 400, { error: "kind must be character, location or object" });
+      if (!["character", "location", "object", "creature"].includes(kind))
+        return json(res, 400, { error: "kind must be character, location, object or creature" });
       const name = String(body.name || "").trim().slice(0, 120);
       if (!name) return json(res, 400, { error: "name is required" });
       const prompt = String(body.prompt || "").trim().slice(0, 4000);
@@ -11169,11 +11187,12 @@ except Exception as e:
         ? { name, visual_identity_prompt: prompt, role: "supporting" }
         : { name, visual_identity_prompt: prompt };
       const list = kind === "character" ? board.blueprint.characters
-        : kind === "location" ? board.blueprint.locations : board.blueprint.objects;
-      const idKey = kind === "character" ? "character_id" : kind === "location" ? "location_id" : "object_id";
+        : kind === "location" ? board.blueprint.locations
+        : kind === "creature" ? board.blueprint.creatures : board.blueprint.objects;
+      const idKey = kind === "character" ? "character_id" : kind === "location" ? "location_id" : kind === "creature" ? "creature_id" : "object_id";
       const next = kind === "character" ? normalizeCharacter(seed, list.length)
         : kind === "location" ? normalizeLocation(seed, list.length)
-        : normalizeObject(seed, list.length);
+        : kind === "creature" ? normalizeCreature(seed, list.length) : normalizeObject(seed, list.length);
       // Unique ids/names: suffix when the board already uses them (same rule
       // as the AI add-entry route).
       const taken = new Set([
@@ -11192,7 +11211,7 @@ except Exception as e:
       // upload route. The new asset's row id is positional (CHAR_/LOC_/OBJ_
       // + index+1) — the derived state picks the appended entry up because
       // the blueprint signature just changed.
-      const assetId = `${{ character: "CHAR", location: "LOC", object: "OBJ" }[kind]}_${String(list.length).padStart(3, "0")}`;
+      const assetId = `${{ character: "CHAR", location: "LOC", object: "OBJ", creature: "CRT" }[kind]}_${String(list.length).padStart(3, "0")}`;
       let upload = null;
       const image = typeof body.image === "string" ? body.image.trim() : "";
       if (image) {
@@ -11250,11 +11269,12 @@ except Exception as e:
       if (!board.blueprint) throw new Error("analyze the story first");
       const body = await readJson(req).catch(() => ({}));
       const kind = String(body.kind || "").toLowerCase();
-      if (!["character", "location", "object"].includes(kind))
-        return json(res, 400, { error: "kind must be character, location or object" });
+      if (!["character", "location", "object", "creature"].includes(kind))
+        return json(res, 400, { error: "kind must be character, location, object or creature" });
       const index = Math.floor(Number(body.index));
       const list = kind === "character" ? board.blueprint.characters
-        : kind === "location" ? board.blueprint.locations : board.blueprint.objects;
+        : kind === "location" ? board.blueprint.locations
+        : kind === "creature" ? board.blueprint.creatures : board.blueprint.objects;
       if (!Array.isArray(list) || !Number.isInteger(index) || index < 0 || index >= list.length)
         return json(res, 400, { error: "bad entry index" });
       const current = list[index];
@@ -11286,10 +11306,16 @@ except Exception as e:
         next.location_id = current.location_id || next.location_id;
         if (!next.name) next.name = current.name;
         list[index] = next;
-      } else {
+      } else if (kind === "object") {
         const next = normalizeObject(node, index);
         if (!next.name && !next.visual_identity_prompt) throw new Error("director returned an empty object — try again");
         next.object_id = current.object_id || next.object_id;
+        if (!next.name) next.name = current.name;
+        list[index] = next;
+      } else if (kind === "creature") {
+        const next = normalizeCreature(node, index);
+        if (!next.name && !next.visual_identity_prompt) throw new Error("director returned an empty creature — try again");
+        next.creature_id = current.creature_id || next.creature_id;
         if (!next.name) next.name = current.name;
         list[index] = next;
       }
@@ -11614,10 +11640,12 @@ except Exception as e:
       };
       // Every Director-to-project import keeps the saved scene prompts exactly
       // as they are. Never append global style, quality, identity, or motion
-      // lock text at the project boundary.
+      // lock text at the project boundary. The approved masters are handed to
+      // the scene-level reference audit so each beat keeps only the references
+      // its frame actually shows.
       const config = attachDirectorAssetGenerationData(boardToScenario(generationBoard, {
         preservePrompts: true,
-      }));
+      }), generationBoard.assetProduction?.assets || null);
       // Partial migrations keep the project's existing readable key. A
       // separate internal project ID and the Director board ID provide the
       // durable link; every migration rebuilds config from the full board.
@@ -14057,6 +14085,83 @@ except Exception as e:
       }
       return json(res, 200, { ok: true, version, scene: n, dialogue, segmented: needsSegmentation(dialogue), invalidated });
     }
+
+    // PUT /api/project/:name/scene/:n/references — manual reference decision
+    // for ONE migrated beat (Scene-level Reference Intelligence). The decision
+    // is stored on the beat and the beat is re-audited at once, so the next
+    // generate run anchors this keyframe on exactly the approved references.
+    if (p.startsWith("/api/project/") && p.includes("/scene/") && p.endsWith("/references") && req.method === "PUT") {
+      const segs = p.split("/");
+      // [0]="" [1]="api" [2]="project" [3]=name [4]="scene" [5]=n [6]="references"
+      if (segs.length !== 7 || segs[4] !== "scene") return json(res, 404, { error: "unknown route" });
+      const name = pathName(segs[3]);
+      const n = Number(segs[5]);
+      if (!isSafe(name) || !Number.isInteger(n) || n < 1) return json(res, 400, { error: "bad name or scene" });
+      const body = await readJson(req).catch(() => null);
+      if (!body || typeof body !== "object" || Array.isArray(body)) {
+        return json(res, 400, { error: "body must be { approved: [assetId], removed: [assetId] }" });
+      }
+      const user = normalizeReferenceOverrides(body);
+      let prevRaw;
+      try { prevRaw = await dbGetScenario(name); }
+      catch { return json(res, 503, { error: "database unavailable" }); }
+      if (prevRaw === null) return json(res, 404, { error: "no such scenario" });
+      let cfg;
+      try { cfg = JSON.parse(prevRaw); }
+      catch { return json(res, 500, { error: "scenario config is corrupt" }); }
+      const seq = Array.isArray(cfg.sequence) ? cfg.sequence : [];
+      if (n > seq.length) return json(res, 400, { error: `scene ${n} out of range (1..${seq.length})` });
+      const beat = seq[n - 1];
+      // Only real approved masters of the linked board can be chosen.
+      const boardId = String(cfg.director_board_id || "");
+      let masters = [];
+      if (boardId) {
+        try {
+          const board = readDirectorBoard(boardId);
+          if (board) masters = (directorAssetWithVersions(boardId, getBoardAssetState(board)).assets || [])
+            .filter((a) => a && a.status === "approved" && a.reference);
+        } catch { /* a board that cannot be read leaves the frozen bindings */ }
+      }
+      const known = new Set([...masters.map((a) => String(a.id)),
+        ...(Array.isArray(beat.reference_images) ? beat.reference_images.map((r) => String(r?.asset_id || "")) : [])]);
+      const unknown = [...user.approved, ...user.removed].filter((assetId) => !known.has(assetId));
+      if (unknown.length) return json(res, 400, { error: `not an approved master of this project: ${unknown.join(", ")}` });
+      const prevCfg = JSON.parse(JSON.stringify(cfg));
+      if (!user.approved.size && !user.removed.size) delete beat.reference_overrides;
+      else beat.reference_overrides = { approved: [...user.approved], removed: [...user.removed], updated_at: new Date().toISOString() };
+      if (masters.length) applySceneReferenceIntelligence(beat, n - 1, masters);
+      if (USE_SQLITE) {
+        await dbSaveScenario(name, cfg);
+        fs.writeFileSync(promptsSlugFile(name), JSON.stringify(cfg, null, 2));
+        pgSaveScenarioMirror(name, cfg).catch((e) => console.warn("[pg] scenario mirror failed:", e.message));
+      } else {
+        if (!pgUp) return json(res, 503, { error: "database unavailable" });
+        await dbSaveScenario(name, cfg);
+        fs.writeFileSync(promptsSlugFile(name), JSON.stringify(cfg, null, 2));
+      }
+      let version = null;
+      if (pgUp) {
+        try {
+          const latestRow = await pgPool.query(
+            "SELECT max(version) AS v FROM scenario_versions WHERE name = $1", [name]);
+          const latest = latestVersionOf(latestRow.rows[0]?.v);
+          const saved = latest == null
+            ? await pgSaveVersionDelta(name, prevCfg, cfg)
+            : await pgSaveVersionInPlace(name, latest, prevCfg, cfg);
+          version = saved.version;
+        } catch (e) { console.warn("[pg] scene references version save failed:", e.message); }
+      }
+      return json(res, 200, {
+        ok: true, version, scene: n,
+        overrides: beat.reference_overrides || { approved: [], removed: [] },
+        // The reference set the next generate run will use for this keyframe.
+        reference_images: (beat.reference_images || []).map((r) => ({
+          asset_id: String(r.asset_id || ""), reference_id: String(r.reference_id || ""), type: String(r.type || ""),
+        })),
+        reference_audit: beat.reference_audit || null,
+        needs_regen: true,
+      });
+    }
 // ---------------------------------------------------------------- database browser
 // Generic SQLite browser + row CRUD for the Database tab.
 // Covers every user table in data/scenarios.sqlite
@@ -14387,6 +14492,76 @@ if (p === "/api/database/rows" && (req.method === "POST" || req.method === "PUT"
       // Refresh cached versioned view so the UI sees the upload immediately.
       directorAssetVersionsCache.delete(upId);
       return json(res, 200, { production: board.assetProduction, assetId: upAssetId, reference: rel, version: next });
+    }
+
+    // ----- Scene-level Reference Intelligence (Director storyboard) -----
+    // GET /api/director/boards/:id/reference-audit — audit every planned scene
+    // (and its shots) against the approved masters. Report only: nothing is
+    // written and no scene text is touched.
+    if (p.match(/^\/api\/director\/boards\/[^/]+\/reference-audit$/) && req.method === "GET") {
+      const id = decodeURIComponent(p.split("/")[4] || "");
+      const board = readDirectorBoard(id);
+      if (!board) return json(res, 404, { error: "director board not found" });
+      const assets = directorAssetWithVersions(id, getBoardAssetState(board)).assets || [];
+      const approvedMasters = assets.filter((a) => a && a.status === "approved" && a.reference);
+      const overridesFor = (scene) => scene?.reference_overrides;
+      const audit = auditSequenceReferences(board.scenes || [], approvedMasters, { overridesFor });
+      // Shots are audited against their own frame text; a shot with no
+      // decision of its own inherits the scene's.
+      const sceneByNumber = new Map((board.scenes || []).map((s) => [Number(s?.scene_number), s]));
+      audit.scenes.forEach((row) => {
+        const scene = sceneByNumber.get(Number(row.scene_number));
+        row.shots = auditSequenceReferences(scene?.shots || [], approvedMasters, {
+          overridesFor: (shot) => shot?.reference_overrides ?? scene?.reference_overrides,
+        }).scenes;
+      });
+      return json(res, 200, {
+        board_id: id,
+        audit,
+        assets: approvedMasters.map((a) => ({
+          id: String(a.id),
+          reference_id: String(a.reference_id || assetVersionId(a)),
+          name: String(a.name || ""),
+          type: String(a.type || ""),
+          version: Number(a.version) || 1,
+          category: classifyAsset(a),
+          reference: String(a.reference || "").replace(/\\/g, "/"),
+        })),
+      });
+    }
+
+    // PUT /api/director/boards/:id/scenes/:n/references — store the user's
+    // manual reference decisions for ONE planned scene. The decision list is
+    // replaced as a whole ({ approved: [assetId], removed: [assetId] }) and is
+    // carried to the migrated project by boardToScenario, so it reaches every
+    // later generate run.
+    if (p.match(/^\/api\/director\/boards\/[^/]+\/scenes\/\d+\/references$/) && req.method === "PUT") {
+      const id = decodeURIComponent(p.split("/")[4] || "");
+      const n = Number(p.split("/")[6]);
+      const board = readDirectorBoard(id);
+      if (!board) return json(res, 404, { error: "director board not found" });
+      const scene = (Array.isArray(board.scenes) ? board.scenes : []).find((s) => s && Number(s.scene_number) === n);
+      if (!scene) return json(res, 404, { error: `scene ${n} is not planned on this board` });
+      const body = await readJson(req).catch(() => null);
+      if (!body || typeof body !== "object" || Array.isArray(body)) {
+        return json(res, 400, { error: "body must be { approved: [assetId], removed: [assetId] }" });
+      }
+      const user = normalizeReferenceOverrides(body);
+      const approvedMasters = (directorAssetWithVersions(id, getBoardAssetState(board)).assets || [])
+        .filter((a) => a && a.status === "approved" && a.reference);
+      const known = new Set(approvedMasters.map((a) => String(a.id)));
+      const unknown = [...user.approved, ...user.removed].filter((assetId) => !known.has(assetId));
+      if (unknown.length) return json(res, 400, { error: `not an approved master on this board: ${unknown.join(", ")}` });
+      // An empty decision list removes the stored field (legacy board shape).
+      if (!user.approved.size && !user.removed.size) delete scene.reference_overrides;
+      else scene.reference_overrides = { approved: [...user.approved], removed: [...user.removed], updated_at: new Date().toISOString() };
+      writeDirectorBoard(board);
+      return json(res, 200, {
+        board_id: id,
+        scene_number: n,
+        overrides: scene.reference_overrides || { approved: [], removed: [] },
+        selection: selectSceneReferences(scene, approvedMasters, scene.reference_overrides),
+      });
     }
 
     const assetBoardMatch = p.match(/^\/api\/director\/boards\/([^/]+)\/assets\/(generate|approve|skip|regenerate)$/);

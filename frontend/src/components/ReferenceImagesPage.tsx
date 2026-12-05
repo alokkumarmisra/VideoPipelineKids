@@ -11,7 +11,6 @@ interface ReferenceImage {
 }
 
 interface GenerateRefRequest {
-  scenario: string;
   prompt: string;
   referenceImages: string[]; // data URLs
   imageMode?: "flux" | "flux_text_image" | "flux_reference_image";
@@ -132,7 +131,9 @@ export default function ReferenceImagesPage() {
     });
   }, []);
 
-  // Generate test image
+  // Generate test image using the standalone reference-images endpoint,
+  // which builds a Flux 2 Klein graph with dynamic multi-reference
+  // conditioning via buildSceneFluxGraph (zero / single / N references).
   const handleGenerate = useCallback(async () => {
     if (generating) return;
     if (selectedIds.length === 0) {
@@ -155,29 +156,22 @@ export default function ReferenceImagesPage() {
       .map((img) => img.dataUrl);
 
     try {
-      const body: GenerateRefRequest = {
-        scenario: "reference-test", // temporary scenario name for this test run
-        prompt: prompt.trim(),
-        referenceImages: selectedRefs,
-        imageMode: "flux", // use Flux 2 Klein (t2i) workflow
-      };
-
-      // POST to the server to start the generation run
-      const resp = await fetch("/api/runs", {
+      const resp = await fetch("/api/reference-images/generate", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(body),
+        body: JSON.stringify({
+          prompt: prompt.trim(),
+          referenceImages: selectedRefs,
+          imageMode: "flux", // Flux 2 Klein (t2i) — supports dynamic multi-reference conditioning
+        }),
       });
 
       const data = await resp.json();
       if (!resp.ok) throw new Error(data.error || `HTTP ${resp.status}`);
 
-      setStatus(`Run started: ${data.id}. Generating...`);
-      // We don't poll here â€” the SSE tail in RunPanel handles it,
-      // but since this is a standalone page we'll poll briefly then show status.
-      // For now, mark as queued and let the user check runs.
+      setGenerating(false);
+      setStatus(`Queued on ComfyUI (prompt ${data.prompt_id}). ${data.uploaded_references?.length ?? 0} reference image(s) uploaded. Check the Run panel / Home â†’ Progress Status for completion.`);
       setGeneratedUrl(null);
-      setStatus(`Run ${data.id} queued. Check the Run panel / Home â†’ Progress Status for completion.`);
     } catch (e: any) {
       console.error("Generate reference error:", e);
       setError(e?.message || "Failed to start generation.");
@@ -300,7 +294,7 @@ export default function ReferenceImagesPage() {
       {/* Selected reference summary */}
       {selectedIds.length > 0 && (
         <div className="hint inline" style={{ margin: "8px 0 12px" }}>
-          Selected: {selectedIds.length} reference{"s".repeat(selectedIds.length > 1)}
+          Selected: {selectedIds.length} reference{selectedIds.length > 1 ? "s" : ""}
         </div>
       )}
 

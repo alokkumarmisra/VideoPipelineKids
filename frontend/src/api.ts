@@ -1185,6 +1185,7 @@ export interface DirectorBoard {
     characters: Record<string, unknown>[];
     locations: Record<string, unknown>[];
     objects: Record<string, unknown>[];
+    creatures: Record<string, unknown>[];
     beats: { n: number; title: string; summary: string }[];
     lyric_lines?: { lyric_line_id: number; lyric_text: string; semantic_analysis?: string; visual_complexity?: string; planned_shots?: number }[];
   } | null;
@@ -2194,7 +2195,7 @@ export interface DirectorAssetMap {
 export interface DirectorMasterAsset {
   id: string;
   reference_id?: string;
-  type: "character" | "location" | "object";
+  type: "character" | "location" | "object" | "creature";
   name: string;
   blueprint_id: string;
   prompt: string;
@@ -2306,7 +2307,7 @@ export const directorUpdateBoard = (id: string, patch: Record<string, unknown>) 
     body: JSON.stringify(patch),
   }).then(directorOk<DirectorBoard>("board update failed"));
 
-export type DirectorEntryKind = "character" | "location" | "object";
+export type DirectorEntryKind = "character" | "location" | "object" | "creature";
 
 // AI append: the server re-reads the board's master input (title +
 // story/lyrics + instructions + song) plus the already generated bible and
