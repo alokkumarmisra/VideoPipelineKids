@@ -160,7 +160,7 @@ test("planScenesFromLyrics binds assets when board provided", () => {
     blueprint: {
       characters: [{ character_id: "lord_shiva", name: "Lord Shiva" }],
       locations: [{ location_id: "kailash_peak", name: "Kailash Peak" }],
-      objects: [{ object_id: "trishul", name: "Trishul" }],
+      objects: [{ object_id: "trishul", name: "Trishul" }, { object_id: "damaru", name: "Damaru" }],
     },
     assetProduction: {
       assets: [
@@ -170,11 +170,13 @@ test("planScenesFromLyrics binds assets when board provided", () => {
           status: "approved", reference: "kailash_v1.png", version: 1 },
         { id: "OBJ_001", type: "object", name: "Trishul", blueprint_id: "trishul",
           status: "approved", reference: "trishul_v1.png", version: 1 },
+        { id: "OBJ_002", type: "object", name: "Damaru", blueprint_id: "damaru",
+          status: "approved", reference: "damaru_v1.png", version: 1 },
       ],
     },
   };
   const scenes = planScenesFromLyrics(
-    "लॉर्ड शिव कैलाश पर्वत पर त्रिशूल लेकर खड़े हैं।",
+    "लॉर्ड शिव कैलाश पर्वत पर त्रिशूल और डमरू लेकर खड़े हैं।",
     board,
     { language: "hi", sceneSeconds: 4, maxScenes: 5 },
   );
@@ -186,6 +188,15 @@ test("planScenesFromLyrics binds assets when board provided", () => {
     `Expected Shiva/Kailash refs, got ${JSON.stringify(allRefs)}`);
   // Reference images populated.
   assert.ok(first._semantics.referenceImages.length >= 0);
+  // Every bound reference asset name is explicitly named in the image prompt
+  // so Flux renders all of them (no dilution of smaller props like Damaru).
+  const boundNames = first.referenceAssetIds.map((id) => {
+    const a = board.assetProduction.assets.find((x) => x.id === id);
+    return a ? a.name : null;
+  }).filter(Boolean);
+  for (const name of boundNames) {
+    assert.ok(first.prompt.includes(name), `Prompt should name bound asset "${name}": ${first.prompt}`);
+  }
 });
 
 // ---------------------------------------------------------------------------
