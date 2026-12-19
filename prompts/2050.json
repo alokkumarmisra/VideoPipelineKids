@@ -1,0 +1,938 @@
+{
+  "description": "A five-minute optimistic cinematic documentary imagining India's future in 2050—exploring AI, healthcare, education, entrepreneurship, smart industry, sustainable agriculture, clean energy, nature, space research and the enduring importance of human values. Mysterious opening, emotional middle, energetic technology chapter and an epic inspirational finale.",
+  "referencePrompt": "Same recurring Indian boy named Aarav, warm medium-brown skin, expressive dark-brown eyes, short neatly styled black hair, natural Indian facial features, realistic child proportions, curious intelligent expression, modern minimal futuristic Indian clothing. Preserve exact facial identity, eye shape, hairstyle, skin tone and body proportions across every shot. Show only subtle natural age progression from 8 to approximately 9 years.",
+  "duration": 300,
+  "sequence": [
+    {
+      "title": "A New Beginning",
+      "image": "Location: planet Earth, outer space, Environment and lighting: Deep black cosmic space, detailed blue oceans, white cloud systems, subtle auroras, distant stars, golden sunrise rim light., Image generation direction: Breathtaking photorealistic view of planet Earth from deep outer space in 2050. The blue planet slowly rotates as golden sunlight emerges over the horizon, revealing detailed oceans, swirling cloud systems and subtle atmospheric auroras. Enormous scale, mysterious atmosphere, scientifically believable planetary appearance, premium IMAX documentary cinematography, 8K UHD target, 16:9.. Planet Earth rotates slowly as golden sunlight emerges over the horizon. Natural, physically believable movement and posture appropriate to the scene.",
+      "motion": "Camera pulls away from Earth and fades to black. Natural, physically believable movement and posture appropriate to the scene. Camera: Extreme wide final shot, orbital angle, slow cinematic pull-back Mood/audio: Narration: use the approved Hindi male voiceover from 2050_FINAL_AUDIO.wav. Epic orchestral crescendo, emotional choir, powerful brass and uplifting final resolve. Deep atmospheric space tone and subtle cinematic whoosh.",
+      "duration": 9,
+      "scene_number": 1,
+      "start_time": 0,
+      "end_time": 9,
+      "scene_name": "A New Beginning",
+      "camera_angle": "Extreme wide establishing shot, orbital angle, slow orbital push-in",
+      "camera": {
+        "shot_type": "wide",
+        "angle": "",
+        "movement": ""
+      },
+      "timestamp": {
+        "start": "00:00",
+        "end": "00:09"
+      },
+      "visual_assets": [
+        "Location: planet Earth, outer space",
+        "Environment and lighting: Deep black cosmic space, detailed blue oceans, white cloud systems, subtle auroras, distant stars, golden sunrise rim light.",
+        "Image generation direction: Breathtaking photorealistic view of planet Earth from deep outer space in 2050. The blue planet slowly rotates as golden sunlight emerges over the horizon, revealing detailed oceans, swirling cloud systems and subtle atmospheric auroras. Enormous scale, mysterious atmosphere, scientifically believable planetary appearance, premium IMAX documentary cinematography, 8K UHD target, 16:9."
+      ],
+      "character_actions": "Planet Earth rotates slowly as golden sunlight emerges over the horizon. Natural, physically believable movement and posture appropriate to the scene.",
+      "on_screen_text": "",
+      "audio_cues": "Narration: use the approved Hindi male voiceover from 2050_FINAL_AUDIO.wav. Mysterious ambient cinematic score, low drones, subtle heartbeat pulse and distant choir. Deep atmospheric space tone and subtle cinematic whoosh."
+    },
+    {
+      "title": "Welcome to India 2050",
+      "image": "Location: Indian megacity, India, 2050, Environment and lighting: Sustainable skyscrapers, vertical forests, rooftop gardens, clean waterways, solar glass buildings, elevated green transport, golden sunrise., Image generation direction: A magnificent futuristic Indian megacity in 2050 at sunrise. Sustainable skyscrapers, vertical forests, rooftop gardens, clean waterways, solar glass buildings and elevated green transportation networks. Golden sunlight reflects across glass towers. A thriving Indian city stretches toward the horizon. Ultra-photorealistic architectural detail, cinematic golden-hour lighting, 8K UHD target, 16:9.. Camera descends toward a sustainable Indian megacity. Natural, physically believable movement and posture appropriate to the scene.",
+      "motion": "Camera descends toward a sustainable Indian megacity. Natural, physically believable movement and posture appropriate to the scene. Camera: Extreme wide aerial, high aerial angle, slow descending drone movement Mood/audio: Narration: use the approved Hindi male voiceover from 2050_FINAL_AUDIO.wav. Mysterious ambient cinematic score, low drones, subtle heartbeat pulse and distant choir. Subtle futuristic city ambience and clean vehicle movement. Soft electronic interface tones and restrained robotic/mechanical sound details.",
+      "duration": 9,
+      "scene_number": 2,
+      "start_time": 9,
+      "end_time": 18,
+      "scene_name": "Welcome to India 2050",
+      "camera_angle": "Extreme wide aerial, high aerial angle, slow descending drone movement",
+      "camera": {
+        "shot_type": "wide",
+        "angle": "",
+        "movement": ""
+      },
+      "timestamp": {
+        "start": "00:09",
+        "end": "00:18"
+      },
+      "visual_assets": [
+        "Location: Indian megacity, India, 2050",
+        "Environment and lighting: Sustainable skyscrapers, vertical forests, rooftop gardens, clean waterways, solar glass buildings, elevated green transport, golden sunrise.",
+        "Image generation direction: A magnificent futuristic Indian megacity in 2050 at sunrise. Sustainable skyscrapers, vertical forests, rooftop gardens, clean waterways, solar glass buildings and elevated green transportation networks. Golden sunlight reflects across glass towers. A thriving Indian city stretches toward the horizon. Ultra-photorealistic architectural detail, cinematic golden-hour lighting, 8K UHD target, 16:9."
+      ],
+      "character_actions": "Camera descends toward a sustainable Indian megacity. Natural, physically believable movement and posture appropriate to the scene.",
+      "on_screen_text": "",
+      "audio_cues": "Narration: use the approved Hindi male voiceover from 2050_FINAL_AUDIO.wav. Mysterious ambient cinematic score, low drones, subtle heartbeat pulse and distant choir. Subtle futuristic city ambience and clean vehicle movement. Soft electronic interface tones and restrained robotic/mechanical sound details."
+    },
+    {
+      "title": "Flying Transportation",
+      "image": "Location: Indian megacity aerial corridor, Environment and lighting: Electric air taxis, organized aerial lanes, reflective skyscrapers, elevated smart highways, morning light., Image generation direction: A spectacular futuristic transportation system above an Indian megacity in 2050. Elegant autonomous electric air taxis glide between sophisticated skyscrapers while silent electric vehicles travel along elevated smart highways. Realistic flight physics, organized aerial traffic lanes, glass towers reflecting morning sunlight, premium science-fiction documentary realism, 8K UHD target, 16:9.. Camera follows one air taxi between futuristic towers. Natural, physically believable movement and posture appropriate to the scene.",
+      "motion": "Camera follows one air taxi between futuristic towers. Natural, physically believable movement and posture appropriate to the scene. Camera: Wide tracking shot, low aerial angle, forward tracking follow shot Mood/audio: Narration: use the approved Hindi male voiceover from 2050_FINAL_AUDIO.wav. Mysterious ambient cinematic score, low drones, subtle heartbeat pulse and distant choir. Subtle futuristic city ambience and clean vehicle movement. Soft electronic interface tones and restrained robotic/mechanical sound details.",
+      "duration": 9,
+      "scene_number": 3,
+      "start_time": 18,
+      "end_time": 27,
+      "scene_name": "Flying Transportation",
+      "camera_angle": "Wide tracking shot, low aerial angle, forward tracking follow shot",
+      "camera": {
+        "shot_type": "wide",
+        "angle": "",
+        "movement": "tracking"
+      },
+      "timestamp": {
+        "start": "00:18",
+        "end": "00:27"
+      },
+      "visual_assets": [
+        "Location: Indian megacity aerial corridor",
+        "Environment and lighting: Electric air taxis, organized aerial lanes, reflective skyscrapers, elevated smart highways, morning light.",
+        "Image generation direction: A spectacular futuristic transportation system above an Indian megacity in 2050. Elegant autonomous electric air taxis glide between sophisticated skyscrapers while silent electric vehicles travel along elevated smart highways. Realistic flight physics, organized aerial traffic lanes, glass towers reflecting morning sunlight, premium science-fiction documentary realism, 8K UHD target, 16:9."
+      ],
+      "character_actions": "Camera follows one air taxi between futuristic towers. Natural, physically believable movement and posture appropriate to the scene.",
+      "on_screen_text": "",
+      "audio_cues": "Narration: use the approved Hindi male voiceover from 2050_FINAL_AUDIO.wav. Mysterious ambient cinematic score, low drones, subtle heartbeat pulse and distant choir. Subtle futuristic city ambience and clean vehicle movement. Soft electronic interface tones and restrained robotic/mechanical sound details."
+    },
+    {
+      "title": "The Intelligent Home",
+      "image": "Location: Futuristic Indian family home, Environment and lighting: Panoramic smart glass, natural wood, indoor plants, minimalist furniture, subtle home interface, morning sunlight., Image generation direction: Inside a luxurious yet warm futuristic Indian family home in 2050. Panoramic smart glass adjusts its transparency as morning sunlight enters. Minimalist furniture, natural wood, indoor plants and subtle intelligent home controls create a welcoming human environment. Photorealistic materials, cinematic interior design, 8K UHD target, 16:9.. Smart glass adjusts and morning light enters the living room. Natural, physically believable movement and posture appropriate to the scene.",
+      "motion": "Smart glass adjusts and morning light enters the living room. Natural, physically believable movement and posture appropriate to the scene. Camera: Wide interior shot, eye-level angle, smooth interior dolly Mood/audio: Narration: use the approved Hindi male voiceover from 2050_FINAL_AUDIO.wav. Mysterious ambient cinematic score, low drones, subtle heartbeat pulse and distant choir. Soft location ambience and restrained cinematic transition effects.",
+      "duration": 9,
+      "scene_number": 4,
+      "start_time": 27,
+      "end_time": 36,
+      "scene_name": "The Intelligent Home",
+      "camera_angle": "Wide interior shot, eye-level angle, smooth interior dolly",
+      "camera": {
+        "shot_type": "wide",
+        "angle": "eye-level",
+        "movement": "dolly"
+      },
+      "timestamp": {
+        "start": "00:27",
+        "end": "00:36"
+      },
+      "visual_assets": [
+        "Location: Futuristic Indian family home",
+        "Environment and lighting: Panoramic smart glass, natural wood, indoor plants, minimalist furniture, subtle home interface, morning sunlight.",
+        "Image generation direction: Inside a luxurious yet warm futuristic Indian family home in 2050. Panoramic smart glass adjusts its transparency as morning sunlight enters. Minimalist furniture, natural wood, indoor plants and subtle intelligent home controls create a welcoming human environment. Photorealistic materials, cinematic interior design, 8K UHD target, 16:9."
+      ],
+      "character_actions": "Smart glass adjusts and morning light enters the living room. Natural, physically believable movement and posture appropriate to the scene.",
+      "on_screen_text": "",
+      "audio_cues": "Narration: use the approved Hindi male voiceover from 2050_FINAL_AUDIO.wav. Mysterious ambient cinematic score, low drones, subtle heartbeat pulse and distant choir. Soft location ambience and restrained cinematic transition effects."
+    },
+    {
+      "title": "Aarav Meets AI",
+      "image": "Aarav: same recurring Indian boy, warm medium-brown skin, expressive dark-brown eyes, short neat black hair, natural child proportions, modern minimal futuristic Indian clothing; preserve approved reference identity., Location: Futuristic Indian home, Environment and lighting: Aarav, 8-year-old Indian boy, warm medium-brown skin, expressive dark-brown eyes, short black hair, modern minimal futuristic clothing; transparent holographic assistant; soft morning light., Image generation direction: Aarav, the recurring 8-year-old Indian boy with warm medium-brown skin, expressive dark-brown eyes and short black hair, stands inside his futuristic home in 2050. He looks curiously at a friendly transparent holographic AI assistant floating at eye level. He raises one hand toward the interface and smiles. Natural child expression, realistic holographic illumination, exact character-reference identity, 8K UHD target, 16:9.. Aarav raises his hand toward a floating holographic assistant and smiles. Natural, physically believable movement and posture appropriate to the scene.",
+      "motion": "Aarav raises his hand toward a floating holographic assistant and smiles. Natural, physically believable movement and posture appropriate to the scene. Camera: Medium shot to close-up, eye-level angle, slow push-in Mood/audio: Narration: use the approved Hindi male voiceover from 2050_FINAL_AUDIO.wav. Mysterious ambient cinematic score, low drones, subtle heartbeat pulse and distant choir. Soft electronic interface tones and restrained robotic/mechanical sound details.",
+      "duration": 9,
+      "scene_number": 5,
+      "start_time": 36,
+      "end_time": 45,
+      "scene_name": "Aarav Meets AI",
+      "camera_angle": "Medium shot to close-up, eye-level angle, slow push-in",
+      "camera": {
+        "shot_type": "close-up",
+        "angle": "eye-level",
+        "movement": ""
+      },
+      "timestamp": {
+        "start": "00:36",
+        "end": "00:45"
+      },
+      "visual_assets": [
+        "Aarav: same recurring Indian boy, warm medium-brown skin, expressive dark-brown eyes, short neat black hair, natural child proportions, modern minimal futuristic Indian clothing; preserve approved reference identity.",
+        "Location: Futuristic Indian home",
+        "Environment and lighting: Aarav, 8-year-old Indian boy, warm medium-brown skin, expressive dark-brown eyes, short black hair, modern minimal futuristic clothing; transparent holographic assistant; soft morning light.",
+        "Image generation direction: Aarav, the recurring 8-year-old Indian boy with warm medium-brown skin, expressive dark-brown eyes and short black hair, stands inside his futuristic home in 2050. He looks curiously at a friendly transparent holographic AI assistant floating at eye level. He raises one hand toward the interface and smiles. Natural child expression, realistic holographic illumination, exact character-reference identity, 8K UHD target, 16:9."
+      ],
+      "character_actions": "Aarav raises his hand toward a floating holographic assistant and smiles. Natural, physically believable movement and posture appropriate to the scene.",
+      "on_screen_text": "",
+      "audio_cues": "Narration: use the approved Hindi male voiceover from 2050_FINAL_AUDIO.wav. Mysterious ambient cinematic score, low drones, subtle heartbeat pulse and distant choir. Soft electronic interface tones and restrained robotic/mechanical sound details."
+    },
+    {
+      "title": "The World Awakens",
+      "image": "Location: Sustainable Indian city, Environment and lighting: Solar rooftops, green parks, electric public transport, river, morning mist, golden sunlight., Image generation direction: A breathtaking aerial panorama of a sustainable Indian city in 2050. Rooftop solar panels catch the first sunlight, green parks stretch between modern buildings, electric public transport moves silently and a beautiful river reflects the golden skyline. The camera reveals harmony between nature and advanced technology. Ultra-realistic cinematic environmental storytelling, 8K UHD target, 16:9.. Camera rises above parks, solar roofs and clean transport. Natural, physically believable movement and posture appropriate to the scene.",
+      "motion": "Camera rises above parks, solar roofs and clean transport. Natural, physically believable movement and posture appropriate to the scene. Camera: Wide aerial panorama, high angle, ascending aerial reveal Mood/audio: Narration: use the approved Hindi male voiceover from 2050_FINAL_AUDIO.wav. Mysterious ambient cinematic score, low drones, subtle heartbeat pulse and distant choir. Subtle futuristic city ambience and clean vehicle movement. Soft electronic interface tones and restrained robotic/mechanical sound details.",
+      "duration": 9,
+      "scene_number": 6,
+      "start_time": 45,
+      "end_time": 54,
+      "scene_name": "The World Awakens",
+      "camera_angle": "Wide aerial panorama, high angle, ascending aerial reveal",
+      "camera": {
+        "shot_type": "wide",
+        "angle": "high-angle",
+        "movement": "pan"
+      },
+      "timestamp": {
+        "start": "00:45",
+        "end": "00:54"
+      },
+      "visual_assets": [
+        "Location: Sustainable Indian city",
+        "Environment and lighting: Solar rooftops, green parks, electric public transport, river, morning mist, golden sunlight.",
+        "Image generation direction: A breathtaking aerial panorama of a sustainable Indian city in 2050. Rooftop solar panels catch the first sunlight, green parks stretch between modern buildings, electric public transport moves silently and a beautiful river reflects the golden skyline. The camera reveals harmony between nature and advanced technology. Ultra-realistic cinematic environmental storytelling, 8K UHD target, 16:9."
+      ],
+      "character_actions": "Camera rises above parks, solar roofs and clean transport. Natural, physically believable movement and posture appropriate to the scene.",
+      "on_screen_text": "",
+      "audio_cues": "Narration: use the approved Hindi male voiceover from 2050_FINAL_AUDIO.wav. Mysterious ambient cinematic score, low drones, subtle heartbeat pulse and distant choir. Subtle futuristic city ambience and clean vehicle movement. Soft electronic interface tones and restrained robotic/mechanical sound details."
+    },
+    {
+      "title": "AI Healthcare Revolution",
+      "image": "indian human subject, Location: Futuristic Indian hospital, Environment and lighting: Indian doctor, patient, transparent medical interface, clean advanced hospital, white and blue lighting., Image generation direction: A highly advanced Indian hospital in 2050. An experienced Indian doctor examines a patient using a sophisticated transparent holographic medical interface. Detailed anatomical visualization and medical data appear in elegant three-dimensional layers. The doctor studies the information with a compassionate expression. Realistic medical environment, 8K UHD target, 16:9.. Doctor studies a three-dimensional medical visualization while caring for a patient. Natural, physically believable movement and posture appropriate to the scene.",
+      "motion": "Doctor studies a three-dimensional medical visualization while caring for a patient. Natural, physically believable movement and posture appropriate to the scene. Camera: Medium wide shot, eye-level angle, slow push-in Mood/audio: Narration: use the approved Hindi male voiceover from 2050_FINAL_AUDIO.wav. Warm emotional piano and soft orchestral strings, gradually building. Soft location ambience and restrained cinematic transition effects.",
+      "duration": 9,
+      "scene_number": 7,
+      "start_time": 54,
+      "end_time": 63,
+      "scene_name": "AI Healthcare Revolution",
+      "camera_angle": "Medium wide shot, eye-level angle, slow push-in",
+      "camera": {
+        "shot_type": "wide",
+        "angle": "eye-level",
+        "movement": ""
+      },
+      "timestamp": {
+        "start": "00:54",
+        "end": "01:03"
+      },
+      "visual_assets": [
+        "indian human subject",
+        "Location: Futuristic Indian hospital",
+        "Environment and lighting: Indian doctor, patient, transparent medical interface, clean advanced hospital, white and blue lighting.",
+        "Image generation direction: A highly advanced Indian hospital in 2050. An experienced Indian doctor examines a patient using a sophisticated transparent holographic medical interface. Detailed anatomical visualization and medical data appear in elegant three-dimensional layers. The doctor studies the information with a compassionate expression. Realistic medical environment, 8K UHD target, 16:9."
+      ],
+      "character_actions": "Doctor studies a three-dimensional medical visualization while caring for a patient. Natural, physically believable movement and posture appropriate to the scene.",
+      "on_screen_text": "",
+      "audio_cues": "Narration: use the approved Hindi male voiceover from 2050_FINAL_AUDIO.wav. Warm emotional piano and soft orchestral strings, gradually building. Soft location ambience and restrained cinematic transition effects."
+    },
+    {
+      "title": "Human and Robotic Medical Care",
+      "image": "indian human subject, Location: Advanced Indian operating theatre, Environment and lighting: Indian surgeon, robotic medical assistant, advanced surgical equipment, clean operating theatre, precise lighting., Image generation direction: Inside a world-class Indian hospital in 2050, a skilled Indian surgeon works alongside an advanced robotic medical assistant during a sophisticated procedure. The robot moves with precision while the doctor supervises. Clean medical equipment, realistic surgical lighting, no blood or graphic imagery, cinematic medical documentary, 8K UHD target, 16:9.. Robotic assistant performs precise controlled movements under surgeon supervision. Natural, physically believable movement and posture appropriate to the scene.",
+      "motion": "Robotic assistant performs precise controlled movements under surgeon supervision. Natural, physically believable movement and posture appropriate to the scene. Camera: Medium wide shot, slightly elevated angle, controlled lateral tracking Mood/audio: Narration: use the approved Hindi male voiceover from 2050_FINAL_AUDIO.wav. Warm emotional piano and soft orchestral strings, gradually building. Soft electronic interface tones and restrained robotic/mechanical sound details.",
+      "duration": 9,
+      "scene_number": 8,
+      "start_time": 63,
+      "end_time": 72,
+      "scene_name": "Human and Robotic Medical Care",
+      "camera_angle": "Medium wide shot, slightly elevated angle, controlled lateral tracking",
+      "camera": {
+        "shot_type": "wide",
+        "angle": "",
+        "movement": "tracking"
+      },
+      "timestamp": {
+        "start": "01:03",
+        "end": "01:12"
+      },
+      "visual_assets": [
+        "indian human subject",
+        "Location: Advanced Indian operating theatre",
+        "Environment and lighting: Indian surgeon, robotic medical assistant, advanced surgical equipment, clean operating theatre, precise lighting.",
+        "Image generation direction: Inside a world-class Indian hospital in 2050, a skilled Indian surgeon works alongside an advanced robotic medical assistant during a sophisticated procedure. The robot moves with precision while the doctor supervises. Clean medical equipment, realistic surgical lighting, no blood or graphic imagery, cinematic medical documentary, 8K UHD target, 16:9."
+      ],
+      "character_actions": "Robotic assistant performs precise controlled movements under surgeon supervision. Natural, physically believable movement and posture appropriate to the scene.",
+      "on_screen_text": "",
+      "audio_cues": "Narration: use the approved Hindi male voiceover from 2050_FINAL_AUDIO.wav. Warm emotional piano and soft orchestral strings, gradually building. Soft electronic interface tones and restrained robotic/mechanical sound details."
+    },
+    {
+      "title": "The Future Classroom",
+      "image": "indian children, Location: Futuristic Indian classroom, Environment and lighting: Diverse Indian children, immersive classroom, detailed holographic planets, natural sunlight, modern learning space., Image generation direction: A spectacular futuristic Indian classroom in 2050. Diverse Indian children learn around an enormous three-dimensional holographic solar system. Detailed planets rotate slowly as children look amazed and reach toward the visualization. Natural sunlight, joyful expressions, sophisticated educational architecture, ultra-realistic cinematic detail, 8K UHD target, 16:9.. Children look amazed and interact with rotating planets. Natural, physically believable movement and posture appropriate to the scene.",
+      "motion": "Children look amazed and interact with rotating planets. Natural, physically believable movement and posture appropriate to the scene. Camera: Wide classroom shot, eye-level angle, slow orbit around hologram Mood/audio: Narration: use the approved Hindi male voiceover from 2050_FINAL_AUDIO.wav. Warm emotional piano and soft orchestral strings, gradually building. Deep atmospheric space tone and subtle cinematic whoosh.",
+      "duration": 9,
+      "scene_number": 9,
+      "start_time": 72,
+      "end_time": 81,
+      "scene_name": "The Future Classroom",
+      "camera_angle": "Wide classroom shot, eye-level angle, slow orbit around hologram",
+      "camera": {
+        "shot_type": "wide",
+        "angle": "eye-level",
+        "movement": ""
+      },
+      "timestamp": {
+        "start": "01:12",
+        "end": "01:21"
+      },
+      "visual_assets": [
+        "indian children",
+        "Location: Futuristic Indian classroom",
+        "Environment and lighting: Diverse Indian children, immersive classroom, detailed holographic planets, natural sunlight, modern learning space.",
+        "Image generation direction: A spectacular futuristic Indian classroom in 2050. Diverse Indian children learn around an enormous three-dimensional holographic solar system. Detailed planets rotate slowly as children look amazed and reach toward the visualization. Natural sunlight, joyful expressions, sophisticated educational architecture, ultra-realistic cinematic detail, 8K UHD target, 16:9."
+      ],
+      "character_actions": "Children look amazed and interact with rotating planets. Natural, physically believable movement and posture appropriate to the scene.",
+      "on_screen_text": "",
+      "audio_cues": "Narration: use the approved Hindi male voiceover from 2050_FINAL_AUDIO.wav. Warm emotional piano and soft orchestral strings, gradually building. Deep atmospheric space tone and subtle cinematic whoosh."
+    },
+    {
+      "title": "Personalized AI Education",
+      "image": "Aarav: same recurring Indian boy, warm medium-brown skin, expressive dark-brown eyes, short neat black hair, natural child proportions, modern minimal futuristic Indian clothing; preserve approved reference identity., Location: Futuristic Indian learning space, Environment and lighting: Same Aarav character reference, interactive desk, molecular hologram, warm light, softly blurred children in background., Image generation direction: Aarav, the same recurring Indian boy, sits at a sophisticated interactive learning desk in 2050. A friendly AI tutor presents a beautiful three-dimensional molecular model above the desk. Aarav studies it and interacts using natural hand gestures. Preserve exact facial identity, eyes, hairstyle and skin tone. Photorealistic child expression, 8K UHD target, 16:9.. Aarav studies and manipulates a holographic molecular structure. Natural, physically believable movement and posture appropriate to the scene.",
+      "motion": "Aarav studies and manipulates a holographic molecular structure. Natural, physically believable movement and posture appropriate to the scene. Camera: Over-the-shoulder medium shot, eye-level angle, gentle push-in Mood/audio: Narration: use the approved Hindi male voiceover from 2050_FINAL_AUDIO.wav. Warm emotional piano and soft orchestral strings, gradually building. Deep atmospheric space tone and subtle cinematic whoosh.",
+      "duration": 9,
+      "scene_number": 10,
+      "start_time": 81,
+      "end_time": 90,
+      "scene_name": "Personalized AI Education",
+      "camera_angle": "Over-the-shoulder medium shot, eye-level angle, gentle push-in",
+      "camera": {
+        "shot_type": "medium",
+        "angle": "eye-level",
+        "movement": ""
+      },
+      "timestamp": {
+        "start": "01:21",
+        "end": "01:30"
+      },
+      "visual_assets": [
+        "Aarav: same recurring Indian boy, warm medium-brown skin, expressive dark-brown eyes, short neat black hair, natural child proportions, modern minimal futuristic Indian clothing; preserve approved reference identity.",
+        "Location: Futuristic Indian learning space",
+        "Environment and lighting: Same Aarav character reference, interactive desk, molecular hologram, warm light, softly blurred children in background.",
+        "Image generation direction: Aarav, the same recurring Indian boy, sits at a sophisticated interactive learning desk in 2050. A friendly AI tutor presents a beautiful three-dimensional molecular model above the desk. Aarav studies it and interacts using natural hand gestures. Preserve exact facial identity, eyes, hairstyle and skin tone. Photorealistic child expression, 8K UHD target, 16:9."
+      ],
+      "character_actions": "Aarav studies and manipulates a holographic molecular structure. Natural, physically believable movement and posture appropriate to the scene.",
+      "on_screen_text": "",
+      "audio_cues": "Narration: use the approved Hindi male voiceover from 2050_FINAL_AUDIO.wav. Warm emotional piano and soft orchestral strings, gradually building. Deep atmospheric space tone and subtle cinematic whoosh."
+    },
+    {
+      "title": "Elderly Care and Companionship",
+      "image": "elderly grandfather, ai companion, Location: Futuristic Indian home, Environment and lighting: Elderly Indian grandfather, compact friendly AI companion robot, warm wood, indoor plants, golden sunlight., Image generation direction: An elderly Indian grandfather relaxes in a beautiful futuristic home in 2050. A friendly compact AI companion robot stands beside him, offering a subtle reminder through a holographic interface. The grandfather smiles warmly. Natural wrinkles, expressive eyes, realistic skin, warm interiors and golden sunlight. Focus on dignity and independence, 8K UHD target, 16:9.. Grandfather smiles as companion assistant provides a reminder. Natural, physically believable movement and posture appropriate to the scene.",
+      "motion": "Grandfather smiles as companion assistant provides a reminder. Natural, physically believable movement and posture appropriate to the scene. Camera: Intimate medium close-up, eye-level angle, slow intimate push-in Mood/audio: Narration: use the approved Hindi male voiceover from 2050_FINAL_AUDIO.wav. Warm emotional piano and soft orchestral strings, gradually building. Soft location ambience and restrained cinematic transition effects.",
+      "duration": 9,
+      "scene_number": 11,
+      "start_time": 90,
+      "end_time": 99,
+      "scene_name": "Elderly Care and Companionship",
+      "camera_angle": "Intimate medium close-up, eye-level angle, slow intimate push-in",
+      "camera": {
+        "shot_type": "close-up",
+        "angle": "eye-level",
+        "movement": ""
+      },
+      "timestamp": {
+        "start": "01:30",
+        "end": "01:39"
+      },
+      "visual_assets": [
+        "elderly grandfather",
+        "ai companion",
+        "Location: Futuristic Indian home",
+        "Environment and lighting: Elderly Indian grandfather, compact friendly AI companion robot, warm wood, indoor plants, golden sunlight.",
+        "Image generation direction: An elderly Indian grandfather relaxes in a beautiful futuristic home in 2050. A friendly compact AI companion robot stands beside him, offering a subtle reminder through a holographic interface. The grandfather smiles warmly. Natural wrinkles, expressive eyes, realistic skin, warm interiors and golden sunlight. Focus on dignity and independence, 8K UHD target, 16:9."
+      ],
+      "character_actions": "Grandfather smiles as companion assistant provides a reminder. Natural, physically believable movement and posture appropriate to the scene.",
+      "on_screen_text": "",
+      "audio_cues": "Narration: use the approved Hindi male voiceover from 2050_FINAL_AUDIO.wav. Warm emotional piano and soft orchestral strings, gradually building. Soft location ambience and restrained cinematic transition effects."
+    },
+    {
+      "title": "Family Togetherness",
+      "image": "indian family, household robot, Location: Futuristic Indian family dining room, Environment and lighting: Indian grandparents, parents and children, elegant dining table, subtle household robot, warm golden interior., Image generation direction: A multigenerational Indian family enjoys dinner together inside an elegant futuristic home in 2050. Grandparents, parents and children share laughter around a beautifully prepared dining table. A small household robot quietly organizes the kitchen in the background. Authentic Indian family expressions, warm golden light, cinematic realism, 8K UHD target, 16:9.. Family laughs together while a household robot quietly works in background. Natural, physically believable movement and posture appropriate to the scene.",
+      "motion": "Family laughs together while a household robot quietly works in background. Natural, physically believable movement and posture appropriate to the scene. Camera: Wide family shot, eye-level angle, slow circular tracking Mood/audio: Narration: use the approved Hindi male voiceover from 2050_FINAL_AUDIO.wav. Warm emotional piano and soft orchestral strings, gradually building. Soft electronic interface tones and restrained robotic/mechanical sound details.",
+      "duration": 9,
+      "scene_number": 12,
+      "start_time": 99,
+      "end_time": 108,
+      "scene_name": "Family Togetherness",
+      "camera_angle": "Wide family shot, eye-level angle, slow circular tracking",
+      "camera": {
+        "shot_type": "wide",
+        "angle": "eye-level",
+        "movement": "tracking"
+      },
+      "timestamp": {
+        "start": "01:39",
+        "end": "01:48"
+      },
+      "visual_assets": [
+        "indian family",
+        "household robot",
+        "Location: Futuristic Indian family dining room",
+        "Environment and lighting: Indian grandparents, parents and children, elegant dining table, subtle household robot, warm golden interior.",
+        "Image generation direction: A multigenerational Indian family enjoys dinner together inside an elegant futuristic home in 2050. Grandparents, parents and children share laughter around a beautifully prepared dining table. A small household robot quietly organizes the kitchen in the background. Authentic Indian family expressions, warm golden light, cinematic realism, 8K UHD target, 16:9."
+      ],
+      "character_actions": "Family laughs together while a household robot quietly works in background. Natural, physically believable movement and posture appropriate to the scene.",
+      "on_screen_text": "",
+      "audio_cues": "Narration: use the approved Hindi male voiceover from 2050_FINAL_AUDIO.wav. Warm emotional piano and soft orchestral strings, gradually building. Soft electronic interface tones and restrained robotic/mechanical sound details."
+    },
+    {
+      "title": "The AI Entrepreneur",
+      "image": "indian human subject, Location: Futuristic startup office, Environment and lighting: Young Indian entrepreneur, holographic business interfaces, global city view, glass office, blue and golden light., Image generation direction: A young Indian entrepreneur in his early thirties works inside a futuristic startup office in 2050. Elegant holographic interfaces display abstract market visualizations, global connections and AI-generated design concepts. He gestures naturally while developing a business idea. Floor-to-ceiling glass reveals a magnificent Indian megacity. 8K UHD target, 16:9.. Entrepreneur gestures toward floating business visualizations. Natural, physically believable movement and posture appropriate to the scene.",
+      "motion": "Entrepreneur gestures toward floating business visualizations. Natural, physically believable movement and posture appropriate to the scene. Camera: Medium wide shot, slightly low angle, slow cinematic push-in Mood/audio: Narration: use the approved Hindi male voiceover from 2050_FINAL_AUDIO.wav. Warm emotional piano and soft orchestral strings, gradually building. Soft location ambience and restrained cinematic transition effects.",
+      "duration": 9,
+      "scene_number": 13,
+      "start_time": 108,
+      "end_time": 117,
+      "scene_name": "The AI Entrepreneur",
+      "camera_angle": "Medium wide shot, slightly low angle, slow cinematic push-in",
+      "camera": {
+        "shot_type": "wide",
+        "angle": "low-angle",
+        "movement": ""
+      },
+      "timestamp": {
+        "start": "01:48",
+        "end": "01:57"
+      },
+      "visual_assets": [
+        "indian human subject",
+        "Location: Futuristic startup office",
+        "Environment and lighting: Young Indian entrepreneur, holographic business interfaces, global city view, glass office, blue and golden light.",
+        "Image generation direction: A young Indian entrepreneur in his early thirties works inside a futuristic startup office in 2050. Elegant holographic interfaces display abstract market visualizations, global connections and AI-generated design concepts. He gestures naturally while developing a business idea. Floor-to-ceiling glass reveals a magnificent Indian megacity. 8K UHD target, 16:9."
+      ],
+      "character_actions": "Entrepreneur gestures toward floating business visualizations. Natural, physically believable movement and posture appropriate to the scene.",
+      "on_screen_text": "",
+      "audio_cues": "Narration: use the approved Hindi male voiceover from 2050_FINAL_AUDIO.wav. Warm emotional piano and soft orchestral strings, gradually building. Soft location ambience and restrained cinematic transition effects."
+    },
+    {
+      "title": "Humans and AI Working Together",
+      "image": "indian human subject, Location: Collaborative futuristic workspace, Environment and lighting: Diverse Indian professionals, holographic table, abstract AI interfaces, premium office architecture, cinematic blue and warm light., Image generation direction: A diverse Indian professional team works together around an interactive holographic table in 2050. Elegant abstract AI digital agents assist with data analysis, architecture and planning. Humans discuss ideas and make creative decisions. Sophisticated technology supports human intelligence. Realistic body language, 8K UHD target, 16:9.. Team discusses ideas and interacts with abstract AI agents. Natural, physically believable movement and posture appropriate to the scene.",
+      "motion": "Team discusses ideas and interacts with abstract AI agents. Natural, physically believable movement and posture appropriate to the scene. Camera: Wide group shot, eye-level angle, smooth circular tracking Mood/audio: Narration: use the approved Hindi male voiceover from 2050_FINAL_AUDIO.wav. Energetic futuristic electronic score with cinematic percussion and brass accents. Soft electronic interface tones and restrained robotic/mechanical sound details. Deep atmospheric space tone and subtle cinematic whoosh.",
+      "duration": 9,
+      "scene_number": 14,
+      "start_time": 117,
+      "end_time": 126,
+      "scene_name": "Humans and AI Working Together",
+      "camera_angle": "Wide group shot, eye-level angle, smooth circular tracking",
+      "camera": {
+        "shot_type": "wide",
+        "angle": "eye-level",
+        "movement": "tracking"
+      },
+      "timestamp": {
+        "start": "01:57",
+        "end": "02:06"
+      },
+      "visual_assets": [
+        "indian human subject",
+        "Location: Collaborative futuristic workspace",
+        "Environment and lighting: Diverse Indian professionals, holographic table, abstract AI interfaces, premium office architecture, cinematic blue and warm light.",
+        "Image generation direction: A diverse Indian professional team works together around an interactive holographic table in 2050. Elegant abstract AI digital agents assist with data analysis, architecture and planning. Humans discuss ideas and make creative decisions. Sophisticated technology supports human intelligence. Realistic body language, 8K UHD target, 16:9."
+      ],
+      "character_actions": "Team discusses ideas and interacts with abstract AI agents. Natural, physically believable movement and posture appropriate to the scene.",
+      "on_screen_text": "",
+      "audio_cues": "Narration: use the approved Hindi male voiceover from 2050_FINAL_AUDIO.wav. Energetic futuristic electronic score with cinematic percussion and brass accents. Soft electronic interface tones and restrained robotic/mechanical sound details. Deep atmospheric space tone and subtle cinematic whoosh."
+    },
+    {
+      "title": "Intelligent Manufacturing",
+      "image": "indian human subject, Location: Advanced Indian manufacturing facility, Environment and lighting: Industrial robotic arms, Indian engineers with safety equipment, electric mobility components, metallic reflections, blue-white factory lighting., Image generation direction: A magnificent automated manufacturing facility in India in 2050. Advanced industrial robotic arms work with precision alongside skilled Indian engineers wearing safety equipment. Autonomous systems assemble electric mobility components on immaculate production lines. Detailed mechanics, realistic metallic reflections, 8K UHD target, 16:9.. Robotic arms assemble components as engineers supervise. Natural, physically believable movement and posture appropriate to the scene.",
+      "motion": "Robotic arms assemble components as engineers supervise. Natural, physically believable movement and posture appropriate to the scene. Camera: Wide industrial shot, slightly elevated angle, lateral tracking Mood/audio: Narration: use the approved Hindi male voiceover from 2050_FINAL_AUDIO.wav. Energetic futuristic electronic score with cinematic percussion and brass accents. Soft electronic interface tones and restrained robotic/mechanical sound details.",
+      "duration": 9,
+      "scene_number": 15,
+      "start_time": 126,
+      "end_time": 135,
+      "scene_name": "Intelligent Manufacturing",
+      "camera_angle": "Wide industrial shot, slightly elevated angle, lateral tracking",
+      "camera": {
+        "shot_type": "wide",
+        "angle": "",
+        "movement": "tracking"
+      },
+      "timestamp": {
+        "start": "02:06",
+        "end": "02:15"
+      },
+      "visual_assets": [
+        "indian human subject",
+        "Location: Advanced Indian manufacturing facility",
+        "Environment and lighting: Industrial robotic arms, Indian engineers with safety equipment, electric mobility components, metallic reflections, blue-white factory lighting.",
+        "Image generation direction: A magnificent automated manufacturing facility in India in 2050. Advanced industrial robotic arms work with precision alongside skilled Indian engineers wearing safety equipment. Autonomous systems assemble electric mobility components on immaculate production lines. Detailed mechanics, realistic metallic reflections, 8K UHD target, 16:9."
+      ],
+      "character_actions": "Robotic arms assemble components as engineers supervise. Natural, physically believable movement and posture appropriate to the scene.",
+      "on_screen_text": "",
+      "audio_cues": "Narration: use the approved Hindi male voiceover from 2050_FINAL_AUDIO.wav. Energetic futuristic electronic score with cinematic percussion and brass accents. Soft electronic interface tones and restrained robotic/mechanical sound details."
+    },
+    {
+      "title": "The Future of Delivery",
+      "image": "Location: Futuristic Indian logistics district, Environment and lighting: Autonomous electric delivery vans, compact delivery drones, smart roads, modern residential towers, daylight., Image generation direction: A futuristic logistics network operates across an Indian megacity in 2050. Autonomous electric delivery vehicles move along smart roads while compact delivery drones navigate safely above. An intelligent logistics hub coordinates deliveries. Realistic vehicle physics, clean architecture, cinematic aerial movement, 8K UHD target, 16:9.. Camera tracks an electric delivery vehicle while drones move overhead. Natural, physically believable movement and posture appropriate to the scene.",
+      "motion": "Camera tracks an electric delivery vehicle while drones move overhead. Natural, physically believable movement and posture appropriate to the scene. Camera: Wide vehicle tracking shot, low tracking angle, forward follow shot Mood/audio: Narration: use the approved Hindi male voiceover from 2050_FINAL_AUDIO.wav. Energetic futuristic electronic score with cinematic percussion and brass accents. Subtle futuristic city ambience and clean vehicle movement. Soft electronic interface tones and restrained robotic/mechanical sound details.",
+      "duration": 9,
+      "scene_number": 16,
+      "start_time": 135,
+      "end_time": 144,
+      "scene_name": "The Future of Delivery",
+      "camera_angle": "Wide vehicle tracking shot, low tracking angle, forward follow shot",
+      "camera": {
+        "shot_type": "wide",
+        "angle": "",
+        "movement": "tracking"
+      },
+      "timestamp": {
+        "start": "02:15",
+        "end": "02:24"
+      },
+      "visual_assets": [
+        "Location: Futuristic Indian logistics district",
+        "Environment and lighting: Autonomous electric delivery vans, compact delivery drones, smart roads, modern residential towers, daylight.",
+        "Image generation direction: A futuristic logistics network operates across an Indian megacity in 2050. Autonomous electric delivery vehicles move along smart roads while compact delivery drones navigate safely above. An intelligent logistics hub coordinates deliveries. Realistic vehicle physics, clean architecture, cinematic aerial movement, 8K UHD target, 16:9."
+      ],
+      "character_actions": "Camera tracks an electric delivery vehicle while drones move overhead. Natural, physically believable movement and posture appropriate to the scene.",
+      "on_screen_text": "",
+      "audio_cues": "Narration: use the approved Hindi male voiceover from 2050_FINAL_AUDIO.wav. Energetic futuristic electronic score with cinematic percussion and brass accents. Subtle futuristic city ambience and clean vehicle movement. Soft electronic interface tones and restrained robotic/mechanical sound details."
+    },
+    {
+      "title": "Global Business From Anywhere",
+      "image": "indian human subject, Location: Modern home office in an Indian city, Environment and lighting: Indian woman entrepreneur, international holographic colleagues, panoramic window, green city, natural warm sunlight., Image generation direction: A confident young Indian woman entrepreneur works from a beautiful modern home office in a smaller Indian city in 2050. She participates in a life-size holographic business meeting with colleagues from different countries. Natural expressions, authentic Indian identity, realistic holographic interaction, 8K UHD target, 16:9.. She interacts with international colleagues around a virtual table. Natural, physically believable movement and posture appropriate to the scene.",
+      "motion": "She interacts with international colleagues around a virtual table. Natural, physically believable movement and posture appropriate to the scene. Camera: Medium shot, eye-level angle, slow orbit Mood/audio: Narration: use the approved Hindi male voiceover from 2050_FINAL_AUDIO.wav. Energetic futuristic electronic score with cinematic percussion and brass accents. Subtle futuristic city ambience and clean vehicle movement.",
+      "duration": 9,
+      "scene_number": 17,
+      "start_time": 144,
+      "end_time": 153,
+      "scene_name": "Global Business From Anywhere",
+      "camera_angle": "Medium shot, eye-level angle, slow orbit",
+      "camera": {
+        "shot_type": "medium",
+        "angle": "eye-level",
+        "movement": ""
+      },
+      "timestamp": {
+        "start": "02:24",
+        "end": "02:33"
+      },
+      "visual_assets": [
+        "indian human subject",
+        "Location: Modern home office in an Indian city",
+        "Environment and lighting: Indian woman entrepreneur, international holographic colleagues, panoramic window, green city, natural warm sunlight.",
+        "Image generation direction: A confident young Indian woman entrepreneur works from a beautiful modern home office in a smaller Indian city in 2050. She participates in a life-size holographic business meeting with colleagues from different countries. Natural expressions, authentic Indian identity, realistic holographic interaction, 8K UHD target, 16:9."
+      ],
+      "character_actions": "She interacts with international colleagues around a virtual table. Natural, physically believable movement and posture appropriate to the scene.",
+      "on_screen_text": "",
+      "audio_cues": "Narration: use the approved Hindi male voiceover from 2050_FINAL_AUDIO.wav. Energetic futuristic electronic score with cinematic percussion and brass accents. Subtle futuristic city ambience and clean vehicle movement."
+    },
+    {
+      "title": "A Startup Without Boundaries",
+      "image": "indian human subject, Location: Futuristic innovation office, Environment and lighting: Diverse young Indian team, holographic globe, global connection lines, glass architecture, cinematic lighting., Image generation direction: A diverse young Indian startup team celebrates launching an innovative global product in 2050. An elegant holographic globe displays subtle glowing connections between cities worldwide. Team members smile, shake hands and celebrate. Ambitious, energetic atmosphere, realistic faces and gestures, 8K UHD target, 16:9.. Team celebrates as a holographic globe reveals global connections. Natural, physically believable movement and posture appropriate to the scene.",
+      "motion": "Team celebrates as a holographic globe reveals global connections. Natural, physically believable movement and posture appropriate to the scene. Camera: Wide team shot, slightly low angle, crane-up reveal Mood/audio: Narration: use the approved Hindi male voiceover from 2050_FINAL_AUDIO.wav. Energetic futuristic electronic score with cinematic percussion and brass accents. Soft location ambience and restrained cinematic transition effects.",
+      "duration": 9,
+      "scene_number": 18,
+      "start_time": 153,
+      "end_time": 162,
+      "scene_name": "A Startup Without Boundaries",
+      "camera_angle": "Wide team shot, slightly low angle, crane-up reveal",
+      "camera": {
+        "shot_type": "wide",
+        "angle": "low-angle",
+        "movement": ""
+      },
+      "timestamp": {
+        "start": "02:33",
+        "end": "02:42"
+      },
+      "visual_assets": [
+        "indian human subject",
+        "Location: Futuristic innovation office",
+        "Environment and lighting: Diverse young Indian team, holographic globe, global connection lines, glass architecture, cinematic lighting.",
+        "Image generation direction: A diverse young Indian startup team celebrates launching an innovative global product in 2050. An elegant holographic globe displays subtle glowing connections between cities worldwide. Team members smile, shake hands and celebrate. Ambitious, energetic atmosphere, realistic faces and gestures, 8K UHD target, 16:9."
+      ],
+      "character_actions": "Team celebrates as a holographic globe reveals global connections. Natural, physically believable movement and posture appropriate to the scene.",
+      "on_screen_text": "",
+      "audio_cues": "Narration: use the approved Hindi male voiceover from 2050_FINAL_AUDIO.wav. Energetic futuristic electronic score with cinematic percussion and brass accents. Soft location ambience and restrained cinematic transition effects."
+    },
+    {
+      "title": "The Intelligent Indian Farmer",
+      "image": "indian human subject, Location: Indian countryside farmland, Environment and lighting: Authentic Indian farmer, lush crops, compact AI soil device, smart irrigation, hills, morning golden light., Image generation direction: A hardworking Indian farmer stands in a lush green agricultural field in 2050. He uses a compact AI agricultural device displaying subtle soil and weather information. He examines healthy crops while intelligent irrigation works in the background. Authentic Indian countryside, realistic crop textures, golden morning light, 8K UHD target, 16:9.. Farmer examines crops and checks subtle soil information. Natural, physically believable movement and posture appropriate to the scene.",
+      "motion": "Farmer examines crops and checks subtle soil information. Natural, physically believable movement and posture appropriate to the scene. Camera: Medium wide shot, low angle through crops, slow forward tracking Mood/audio: Narration: use the approved Hindi male voiceover from 2050_FINAL_AUDIO.wav. Energetic futuristic electronic score with cinematic percussion and brass accents. Natural environmental ambience: breeze, birds, leaves or water as appropriate.",
+      "duration": 9,
+      "scene_number": 19,
+      "start_time": 162,
+      "end_time": 171,
+      "scene_name": "The Intelligent Indian Farmer",
+      "camera_angle": "Medium wide shot, low angle through crops, slow forward tracking",
+      "camera": {
+        "shot_type": "wide",
+        "angle": "low-angle",
+        "movement": "tracking"
+      },
+      "timestamp": {
+        "start": "02:42",
+        "end": "02:51"
+      },
+      "visual_assets": [
+        "indian human subject",
+        "Location: Indian countryside farmland",
+        "Environment and lighting: Authentic Indian farmer, lush crops, compact AI soil device, smart irrigation, hills, morning golden light.",
+        "Image generation direction: A hardworking Indian farmer stands in a lush green agricultural field in 2050. He uses a compact AI agricultural device displaying subtle soil and weather information. He examines healthy crops while intelligent irrigation works in the background. Authentic Indian countryside, realistic crop textures, golden morning light, 8K UHD target, 16:9."
+      ],
+      "character_actions": "Farmer examines crops and checks subtle soil information. Natural, physically believable movement and posture appropriate to the scene.",
+      "on_screen_text": "",
+      "audio_cues": "Narration: use the approved Hindi male voiceover from 2050_FINAL_AUDIO.wav. Energetic futuristic electronic score with cinematic percussion and brass accents. Natural environmental ambience: breeze, birds, leaves or water as appropriate."
+    },
+    {
+      "title": "Agricultural Drone Intelligence",
+      "image": "Location: Indian precision agriculture landscape, Environment and lighting: Agricultural drones, green crop rows, farmer supervising, distant countryside, realistic sunlight., Image generation direction: Advanced agricultural drones fly in coordinated patterns above vast green Indian farmland in 2050. One drone monitors crops while another observes irrigation. Neat agricultural rows extend toward the horizon. Realistic flight physics, detailed vegetation, premium cinematic environmental documentary, 8K UHD target, 16:9.. Drones fly in coordinated patterns above crop rows. Natural, physically believable movement and posture appropriate to the scene.",
+      "motion": "Drones fly in coordinated patterns above crop rows. Natural, physically believable movement and posture appropriate to the scene. Camera: Wide aerial shot, high aerial angle, sweeping drone follow Mood/audio: Narration: use the approved Hindi male voiceover from 2050_FINAL_AUDIO.wav. Energetic futuristic electronic score with cinematic percussion and brass accents. Soft electronic interface tones and restrained robotic/mechanical sound details.",
+      "duration": 9,
+      "scene_number": 20,
+      "start_time": 171,
+      "end_time": 180,
+      "scene_name": "Agricultural Drone Intelligence",
+      "camera_angle": "Wide aerial shot, high aerial angle, sweeping drone follow",
+      "camera": {
+        "shot_type": "wide",
+        "angle": "",
+        "movement": "tracking"
+      },
+      "timestamp": {
+        "start": "02:51",
+        "end": "03:00"
+      },
+      "visual_assets": [
+        "Location: Indian precision agriculture landscape",
+        "Environment and lighting: Agricultural drones, green crop rows, farmer supervising, distant countryside, realistic sunlight.",
+        "Image generation direction: Advanced agricultural drones fly in coordinated patterns above vast green Indian farmland in 2050. One drone monitors crops while another observes irrigation. Neat agricultural rows extend toward the horizon. Realistic flight physics, detailed vegetation, premium cinematic environmental documentary, 8K UHD target, 16:9."
+      ],
+      "character_actions": "Drones fly in coordinated patterns above crop rows. Natural, physically believable movement and posture appropriate to the scene.",
+      "on_screen_text": "",
+      "audio_cues": "Narration: use the approved Hindi male voiceover from 2050_FINAL_AUDIO.wav. Energetic futuristic electronic score with cinematic percussion and brass accents. Soft electronic interface tones and restrained robotic/mechanical sound details."
+    },
+    {
+      "title": "Clean Energy Revolution",
+      "image": "Location: Indian renewable energy landscape, Environment and lighting: Solar arrays, large wind turbines, mountains, golden sky, natural atmospheric depth., Image generation direction: An extraordinary panoramic Indian renewable energy landscape in 2050. Endless solar panel arrays stretch across a sunlit landscape while enormous modern wind turbines rotate against a dramatic golden sky. Distant mountains create atmospheric depth. Realistic scale and reflections, 8K UHD target, 16:9.. Camera sweeps across renewable energy landscape. Natural, physically believable movement and posture appropriate to the scene.",
+      "motion": "Camera sweeps across renewable energy landscape. Natural, physically believable movement and posture appropriate to the scene. Camera: Extreme wide landscape, high aerial angle, slow sweeping aerial panorama Mood/audio: Narration: use the approved Hindi male voiceover from 2050_FINAL_AUDIO.wav. Hopeful atmospheric orchestral music with organic textures, gentle strings and nature ambience. Soft location ambience and restrained cinematic transition effects.",
+      "duration": 10,
+      "scene_number": 21,
+      "start_time": 180,
+      "end_time": 190,
+      "scene_name": "Clean Energy Revolution",
+      "camera_angle": "Extreme wide landscape, high aerial angle, slow sweeping aerial panorama",
+      "camera": {
+        "shot_type": "wide",
+        "angle": "",
+        "movement": "pan"
+      },
+      "timestamp": {
+        "start": "03:00",
+        "end": "03:10"
+      },
+      "visual_assets": [
+        "Location: Indian renewable energy landscape",
+        "Environment and lighting: Solar arrays, large wind turbines, mountains, golden sky, natural atmospheric depth.",
+        "Image generation direction: An extraordinary panoramic Indian renewable energy landscape in 2050. Endless solar panel arrays stretch across a sunlit landscape while enormous modern wind turbines rotate against a dramatic golden sky. Distant mountains create atmospheric depth. Realistic scale and reflections, 8K UHD target, 16:9."
+      ],
+      "character_actions": "Camera sweeps across renewable energy landscape. Natural, physically believable movement and posture appropriate to the scene.",
+      "on_screen_text": "",
+      "audio_cues": "Narration: use the approved Hindi male voiceover from 2050_FINAL_AUDIO.wav. Hopeful atmospheric orchestral music with organic textures, gentle strings and nature ambience. Soft location ambience and restrained cinematic transition effects."
+    },
+    {
+      "title": "Green Smart Cities",
+      "image": "Location: Futuristic Indian green city, Environment and lighting: Vertical gardens, rooftop forests, clean river, public parks, electric transit, birds, afternoon sunlight., Image generation direction: A breathtaking futuristic Indian city in 2050 designed in harmony with nature. Buildings feature vertical gardens, green rooftops and cascading plants. A crystal-clear river flows through public parks and clean electric transportation routes. Birds fly naturally above the skyline. 8K UHD target, 16:9.. Camera glides along the river through the green city. Natural, physically believable movement and posture appropriate to the scene.",
+      "motion": "Camera glides along the river through the green city. Natural, physically believable movement and posture appropriate to the scene. Camera: Wide aerial panorama, high angle, river-following aerial glide Mood/audio: Narration: use the approved Hindi male voiceover from 2050_FINAL_AUDIO.wav. Hopeful atmospheric orchestral music with organic textures, gentle strings and nature ambience. Subtle futuristic city ambience and clean vehicle movement. Natural environmental ambience: breeze, birds, leaves or water as appropriate.",
+      "duration": 10,
+      "scene_number": 22,
+      "start_time": 190,
+      "end_time": 200,
+      "scene_name": "Green Smart Cities",
+      "camera_angle": "Wide aerial panorama, high angle, river-following aerial glide",
+      "camera": {
+        "shot_type": "wide",
+        "angle": "high-angle",
+        "movement": "pan+tracking"
+      },
+      "timestamp": {
+        "start": "03:10",
+        "end": "03:20"
+      },
+      "visual_assets": [
+        "Location: Futuristic Indian green city",
+        "Environment and lighting: Vertical gardens, rooftop forests, clean river, public parks, electric transit, birds, afternoon sunlight.",
+        "Image generation direction: A breathtaking futuristic Indian city in 2050 designed in harmony with nature. Buildings feature vertical gardens, green rooftops and cascading plants. A crystal-clear river flows through public parks and clean electric transportation routes. Birds fly naturally above the skyline. 8K UHD target, 16:9."
+      ],
+      "character_actions": "Camera glides along the river through the green city. Natural, physically believable movement and posture appropriate to the scene.",
+      "on_screen_text": "",
+      "audio_cues": "Narration: use the approved Hindi male voiceover from 2050_FINAL_AUDIO.wav. Hopeful atmospheric orchestral music with organic textures, gentle strings and nature ambience. Subtle futuristic city ambience and clean vehicle movement. Natural environmental ambience: breeze, birds, leaves or water as appropriate."
+    },
+    {
+      "title": "Saving Our Oceans",
+      "image": "Location: Indian Ocean conservation zone, Environment and lighting: Autonomous cleanup robots, turquoise ocean, coral reefs, fish, volumetric sunbeams, clear water., Image generation direction: A futuristic ocean conservation operation in 2050. Autonomous environmental robots carefully collect floating plastic waste from a crystal-clear ocean surface. Beneath the water, vibrant coral reefs and colorful fish flourish. Sunbeams penetrate turquoise water. Realistic underwater physics, 8K UHD target, 16:9.. Camera transitions from ocean surface to healthy underwater coral. Natural, physically believable movement and posture appropriate to the scene.",
+      "motion": "Camera transitions from ocean surface to healthy underwater coral. Natural, physically believable movement and posture appropriate to the scene. Camera: Wide surface shot to underwater reveal, water-level angle, smooth surface-to-underwater transition Mood/audio: Narration: use the approved Hindi male voiceover from 2050_FINAL_AUDIO.wav. Hopeful atmospheric orchestral music with organic textures, gentle strings and nature ambience. Natural environmental ambience: breeze, birds, leaves or water as appropriate.",
+      "duration": 10,
+      "scene_number": 23,
+      "start_time": 200,
+      "end_time": 210,
+      "scene_name": "Saving Our Oceans",
+      "camera_angle": "Wide surface shot to underwater reveal, water-level angle, smooth surface-to-underwater transition",
+      "camera": {
+        "shot_type": "wide",
+        "angle": "",
+        "movement": ""
+      },
+      "timestamp": {
+        "start": "03:20",
+        "end": "03:30"
+      },
+      "visual_assets": [
+        "Location: Indian Ocean conservation zone",
+        "Environment and lighting: Autonomous cleanup robots, turquoise ocean, coral reefs, fish, volumetric sunbeams, clear water.",
+        "Image generation direction: A futuristic ocean conservation operation in 2050. Autonomous environmental robots carefully collect floating plastic waste from a crystal-clear ocean surface. Beneath the water, vibrant coral reefs and colorful fish flourish. Sunbeams penetrate turquoise water. Realistic underwater physics, 8K UHD target, 16:9."
+      ],
+      "character_actions": "Camera transitions from ocean surface to healthy underwater coral. Natural, physically believable movement and posture appropriate to the scene.",
+      "on_screen_text": "",
+      "audio_cues": "Narration: use the approved Hindi male voiceover from 2050_FINAL_AUDIO.wav. Hopeful atmospheric orchestral music with organic textures, gentle strings and nature ambience. Natural environmental ambience: breeze, birds, leaves or water as appropriate."
+    },
+    {
+      "title": "Responsible Artificial Intelligence",
+      "image": "indian human subject, Location: AI governance and cybersecurity center, Environment and lighting: Indian technology expert, transparent displays, abstract privacy and security graphics, deep blue and warm lighting., Image generation direction: An Indian technology expert stands inside a sophisticated AI governance and cybersecurity center in 2050. Transparent displays show abstract representations of digital privacy, cybersecurity, responsible AI governance and secure networks. The expert examines the systems thoughtfully. Human-controlled technology, 8K UHD target, 16:9.. Expert examines privacy and cybersecurity visualizations. Natural, physically believable movement and posture appropriate to the scene.",
+      "motion": "Expert examines privacy and cybersecurity visualizations. Natural, physically believable movement and posture appropriate to the scene. Camera: Medium shot, eye-level angle, slow controlled push-in Mood/audio: Narration: use the approved Hindi male voiceover from 2050_FINAL_AUDIO.wav. Hopeful atmospheric orchestral music with organic textures, gentle strings and nature ambience. Soft electronic interface tones and restrained robotic/mechanical sound details.",
+      "duration": 10,
+      "scene_number": 24,
+      "start_time": 210,
+      "end_time": 220,
+      "scene_name": "Responsible Artificial Intelligence",
+      "camera_angle": "Medium shot, eye-level angle, slow controlled push-in",
+      "camera": {
+        "shot_type": "medium",
+        "angle": "eye-level",
+        "movement": ""
+      },
+      "timestamp": {
+        "start": "03:30",
+        "end": "03:40"
+      },
+      "visual_assets": [
+        "indian human subject",
+        "Location: AI governance and cybersecurity center",
+        "Environment and lighting: Indian technology expert, transparent displays, abstract privacy and security graphics, deep blue and warm lighting.",
+        "Image generation direction: An Indian technology expert stands inside a sophisticated AI governance and cybersecurity center in 2050. Transparent displays show abstract representations of digital privacy, cybersecurity, responsible AI governance and secure networks. The expert examines the systems thoughtfully. Human-controlled technology, 8K UHD target, 16:9."
+      ],
+      "character_actions": "Expert examines privacy and cybersecurity visualizations. Natural, physically believable movement and posture appropriate to the scene.",
+      "on_screen_text": "",
+      "audio_cues": "Narration: use the approved Hindi male voiceover from 2050_FINAL_AUDIO.wav. Hopeful atmospheric orchestral music with organic textures, gentle strings and nature ambience. Soft electronic interface tones and restrained robotic/mechanical sound details."
+    },
+    {
+      "title": "The Future Belongs to Learners",
+      "image": "indian human subject, Location: Indian innovation and learning center, Environment and lighting: Young Indian adults, interactive holographic learning systems, engineering projects, bright modern architecture., Image generation direction: Talented young Indian adults participate in an advanced collaborative learning and innovation center in 2050. A young woman demonstrates an invention while teammates listen with excitement. Interactive holographic interfaces and futuristic engineering projects fill the space. 8K UHD target, 16:9.. Team demonstrates a new invention in collaborative learning center. Natural, physically believable movement and posture appropriate to the scene.",
+      "motion": "Team demonstrates a new invention in collaborative learning center. Natural, physically believable movement and posture appropriate to the scene. Camera: Wide tracking shot, eye-level angle, smooth tracking through workspace Mood/audio: Narration: use the approved Hindi male voiceover from 2050_FINAL_AUDIO.wav. Hopeful atmospheric orchestral music with organic textures, gentle strings and nature ambience. Soft location ambience and restrained cinematic transition effects.",
+      "duration": 10,
+      "scene_number": 25,
+      "start_time": 220,
+      "end_time": 230,
+      "scene_name": "The Future Belongs to Learners",
+      "camera_angle": "Wide tracking shot, eye-level angle, smooth tracking through workspace",
+      "camera": {
+        "shot_type": "wide",
+        "angle": "eye-level",
+        "movement": "tracking"
+      },
+      "timestamp": {
+        "start": "03:40",
+        "end": "03:50"
+      },
+      "visual_assets": [
+        "indian human subject",
+        "Location: Indian innovation and learning center",
+        "Environment and lighting: Young Indian adults, interactive holographic learning systems, engineering projects, bright modern architecture.",
+        "Image generation direction: Talented young Indian adults participate in an advanced collaborative learning and innovation center in 2050. A young woman demonstrates an invention while teammates listen with excitement. Interactive holographic interfaces and futuristic engineering projects fill the space. 8K UHD target, 16:9."
+      ],
+      "character_actions": "Team demonstrates a new invention in collaborative learning center. Natural, physically believable movement and posture appropriate to the scene.",
+      "on_screen_text": "",
+      "audio_cues": "Narration: use the approved Hindi male voiceover from 2050_FINAL_AUDIO.wav. Hopeful atmospheric orchestral music with organic textures, gentle strings and nature ambience. Soft location ambience and restrained cinematic transition effects."
+    },
+    {
+      "title": "Exploring the Universe",
+      "image": "indian human subject, Location: Indian space research center, Environment and lighting: Indian female scientist, Mars and Earth holograms, research laboratory, spacecraft visible through panoramic window., Image generation direction: An Indian female scientist studies a gigantic three-dimensional holographic visualization of Mars, Earth and distant galaxies inside a futuristic space research center in 2050. A realistic spacecraft is visible through panoramic windows. Determined expression, dramatic lighting, 8K UHD target, 16:9.. Camera orbits scientist and planetary visualization. Natural, physically believable movement and posture appropriate to the scene.",
+      "motion": "Camera orbits scientist and planetary visualization. Natural, physically believable movement and posture appropriate to the scene. Camera: Medium wide shot, slightly low angle, slow orbital movement Mood/audio: Narration: use the approved Hindi male voiceover from 2050_FINAL_AUDIO.wav. Hopeful atmospheric orchestral music with organic textures, gentle strings and nature ambience. Deep atmospheric space tone and subtle cinematic whoosh.",
+      "duration": 10,
+      "scene_number": 26,
+      "start_time": 230,
+      "end_time": 240,
+      "scene_name": "Exploring the Universe",
+      "camera_angle": "Medium wide shot, slightly low angle, slow orbital movement",
+      "camera": {
+        "shot_type": "wide",
+        "angle": "low-angle",
+        "movement": ""
+      },
+      "timestamp": {
+        "start": "03:50",
+        "end": "04:00"
+      },
+      "visual_assets": [
+        "indian human subject",
+        "Location: Indian space research center",
+        "Environment and lighting: Indian female scientist, Mars and Earth holograms, research laboratory, spacecraft visible through panoramic window.",
+        "Image generation direction: An Indian female scientist studies a gigantic three-dimensional holographic visualization of Mars, Earth and distant galaxies inside a futuristic space research center in 2050. A realistic spacecraft is visible through panoramic windows. Determined expression, dramatic lighting, 8K UHD target, 16:9."
+      ],
+      "character_actions": "Camera orbits scientist and planetary visualization. Natural, physically believable movement and posture appropriate to the scene.",
+      "on_screen_text": "",
+      "audio_cues": "Narration: use the approved Hindi male voiceover from 2050_FINAL_AUDIO.wav. Hopeful atmospheric orchestral music with organic textures, gentle strings and nature ambience. Deep atmospheric space tone and subtle cinematic whoosh."
+    },
+    {
+      "title": "The Next Generation of Creators",
+      "image": "Aarav: same recurring Indian boy, warm medium-brown skin, expressive dark-brown eyes, short neat black hair, natural child proportions, modern minimal futuristic Indian clothing; preserve approved reference identity., Location: Futuristic Indian robotics laboratory, Environment and lighting: Same Aarav character reference, now approximately 9, Indian children, small humanoid robot, advanced robotics lab., Image generation direction: Aarav, the same recurring Indian boy now approximately 9 years old, stands with other Indian children in a futuristic robotics laboratory. They proudly demonstrate a small intelligent humanoid robot they designed. The robot performs a friendly gesture and the children smile. Preserve Aarav's exact facial identity with subtle natural age progression, 8K UHD target, 16:9.. Robot makes a friendly gesture while children celebrate. Natural, physically believable movement and posture appropriate to the scene.",
+      "motion": "Robot makes a friendly gesture while children celebrate. Natural, physically believable movement and posture appropriate to the scene. Camera: Medium group shot, slightly low angle, robot reveal then character push-in Mood/audio: Narration: use the approved Hindi male voiceover from 2050_FINAL_AUDIO.wav. Epic orchestral crescendo, emotional choir, powerful brass and uplifting final resolve. Soft electronic interface tones and restrained robotic/mechanical sound details.",
+      "duration": 10,
+      "scene_number": 27,
+      "start_time": 240,
+      "end_time": 250,
+      "scene_name": "The Next Generation of Creators",
+      "camera_angle": "Medium group shot, slightly low angle, robot reveal then character push-in",
+      "camera": {
+        "shot_type": "medium",
+        "angle": "low-angle",
+        "movement": ""
+      },
+      "timestamp": {
+        "start": "04:00",
+        "end": "04:10"
+      },
+      "visual_assets": [
+        "Aarav: same recurring Indian boy, warm medium-brown skin, expressive dark-brown eyes, short neat black hair, natural child proportions, modern minimal futuristic Indian clothing; preserve approved reference identity.",
+        "Location: Futuristic Indian robotics laboratory",
+        "Environment and lighting: Same Aarav character reference, now approximately 9, Indian children, small humanoid robot, advanced robotics lab.",
+        "Image generation direction: Aarav, the same recurring Indian boy now approximately 9 years old, stands with other Indian children in a futuristic robotics laboratory. They proudly demonstrate a small intelligent humanoid robot they designed. The robot performs a friendly gesture and the children smile. Preserve Aarav's exact facial identity with subtle natural age progression, 8K UHD target, 16:9."
+      ],
+      "character_actions": "Robot makes a friendly gesture while children celebrate. Natural, physically believable movement and posture appropriate to the scene.",
+      "on_screen_text": "",
+      "audio_cues": "Narration: use the approved Hindi male voiceover from 2050_FINAL_AUDIO.wav. Epic orchestral crescendo, emotional choir, powerful brass and uplifting final resolve. Soft electronic interface tones and restrained robotic/mechanical sound details."
+    },
+    {
+      "title": "The Beauty of Human Life",
+      "image": "Aarav: same recurring Indian boy, warm medium-brown skin, expressive dark-brown eyes, short neat black hair, natural child proportions, modern minimal futuristic Indian clothing; preserve approved reference identity., Location: Futuristic Indian urban park, Environment and lighting: Indian parents, grandparents and child Aarav, green park, flowers, sustainable buildings, golden sunset., Image generation direction: An Indian family walks together through a beautiful green urban park in 2050 during golden sunset. Parents, grandparents and Aarav share laughter and meaningful moments. Mature trees, flowers, peaceful paths and sustainable buildings create a warm environment. 8K UHD target, 16:9.. Camera follows family and reveals warm side profiles. Natural, physically believable movement and posture appropriate to the scene.",
+      "motion": "Camera follows family and reveals warm side profiles. Natural, physically believable movement and posture appropriate to the scene. Camera: Wide family tracking shot, eye-level angle, slow rear tracking to side profile Mood/audio: Narration: use the approved Hindi male voiceover from 2050_FINAL_AUDIO.wav. Epic orchestral crescendo, emotional choir, powerful brass and uplifting final resolve. Soft location ambience and restrained cinematic transition effects.",
+      "duration": 10,
+      "scene_number": 28,
+      "start_time": 250,
+      "end_time": 260,
+      "scene_name": "The Beauty of Human Life",
+      "camera_angle": "Wide family tracking shot, eye-level angle, slow rear tracking to side profile",
+      "camera": {
+        "shot_type": "wide",
+        "angle": "eye-level",
+        "movement": "tracking"
+      },
+      "timestamp": {
+        "start": "04:10",
+        "end": "04:20"
+      },
+      "visual_assets": [
+        "Aarav: same recurring Indian boy, warm medium-brown skin, expressive dark-brown eyes, short neat black hair, natural child proportions, modern minimal futuristic Indian clothing; preserve approved reference identity.",
+        "Location: Futuristic Indian urban park",
+        "Environment and lighting: Indian parents, grandparents and child Aarav, green park, flowers, sustainable buildings, golden sunset.",
+        "Image generation direction: An Indian family walks together through a beautiful green urban park in 2050 during golden sunset. Parents, grandparents and Aarav share laughter and meaningful moments. Mature trees, flowers, peaceful paths and sustainable buildings create a warm environment. 8K UHD target, 16:9."
+      ],
+      "character_actions": "Camera follows family and reveals warm side profiles. Natural, physically believable movement and posture appropriate to the scene.",
+      "on_screen_text": "",
+      "audio_cues": "Narration: use the approved Hindi male voiceover from 2050_FINAL_AUDIO.wav. Epic orchestral crescendo, emotional choir, powerful brass and uplifting final resolve. Soft location ambience and restrained cinematic transition effects."
+    },
+    {
+      "title": "Human Intelligence and Artificial Intelligence",
+      "image": "indian human subject, Location: Futuristic innovation center, Environment and lighting: Indian professional, sophisticated friendly humanoid robot, holographic scientific model, warm gold and cool blue light., Image generation direction: An Indian professional stands beside a friendly sophisticated humanoid robotic assistant in a futuristic innovation center in 2050. Both examine an interactive three-dimensional scientific visualization. Human intelligence and artificial intelligence collaborate. Warm light illuminates the human face while subtle blue light reflects from the robot. 8K UHD target, 16:9.. Human and robot examine a three-dimensional solution together. Natural, physically believable movement and posture appropriate to the scene.",
+      "motion": "Human and robot examine a three-dimensional solution together. Natural, physically believable movement and posture appropriate to the scene. Camera: Symmetrical medium shot, eye-level angle, slow pull-back Mood/audio: Narration: use the approved Hindi male voiceover from 2050_FINAL_AUDIO.wav. Epic orchestral crescendo, emotional choir, powerful brass and uplifting final resolve. Soft electronic interface tones and restrained robotic/mechanical sound details.",
+      "duration": 10,
+      "scene_number": 29,
+      "start_time": 260,
+      "end_time": 270,
+      "scene_name": "Human Intelligence and Artificial Intelligence",
+      "camera_angle": "Symmetrical medium shot, eye-level angle, slow pull-back",
+      "camera": {
+        "shot_type": "medium",
+        "angle": "eye-level",
+        "movement": ""
+      },
+      "timestamp": {
+        "start": "04:20",
+        "end": "04:30"
+      },
+      "visual_assets": [
+        "indian human subject",
+        "Location: Futuristic innovation center",
+        "Environment and lighting: Indian professional, sophisticated friendly humanoid robot, holographic scientific model, warm gold and cool blue light.",
+        "Image generation direction: An Indian professional stands beside a friendly sophisticated humanoid robotic assistant in a futuristic innovation center in 2050. Both examine an interactive three-dimensional scientific visualization. Human intelligence and artificial intelligence collaborate. Warm light illuminates the human face while subtle blue light reflects from the robot. 8K UHD target, 16:9."
+      ],
+      "character_actions": "Human and robot examine a three-dimensional solution together. Natural, physically believable movement and posture appropriate to the scene.",
+      "on_screen_text": "",
+      "audio_cues": "Narration: use the approved Hindi male voiceover from 2050_FINAL_AUDIO.wav. Epic orchestral crescendo, emotional choir, powerful brass and uplifting final resolve. Soft electronic interface tones and restrained robotic/mechanical sound details."
+    },
+    {
+      "title": "Humanity Must Lead",
+      "image": "indian human subject, Location: Elevated observation terrace above Indian megacity, Environment and lighting: Indian visionary, futuristic skyline, green infrastructure, distant city lights, golden backlight and volumetric rays., Image generation direction: An Indian human visionary stands on an elevated observation terrace overlooking a vast futuristic city in 2050. Subtle AI interfaces glow behind them, but the human remains central. The person looks toward the bright horizon with determination. Golden backlighting, atmospheric rays, epic composition, 8K UHD target, 16:9.. Camera pulls back to reveal vast skyline and human silhouette. Natural, physically believable movement and posture appropriate to the scene.",
+      "motion": "Camera pulls back to reveal vast skyline and human silhouette. Natural, physically believable movement and posture appropriate to the scene. Camera: Wide silhouette shot, low angle, dramatic dolly-out Mood/audio: Narration: use the approved Hindi male voiceover from 2050_FINAL_AUDIO.wav. Epic orchestral crescendo, emotional choir, powerful brass and uplifting final resolve. Subtle futuristic city ambience and clean vehicle movement.",
+      "duration": 10,
+      "scene_number": 30,
+      "start_time": 270,
+      "end_time": 280,
+      "scene_name": "Humanity Must Lead",
+      "camera_angle": "Wide silhouette shot, low angle, dramatic dolly-out",
+      "camera": {
+        "shot_type": "wide",
+        "angle": "low-angle",
+        "movement": "dolly"
+      },
+      "timestamp": {
+        "start": "04:30",
+        "end": "04:40"
+      },
+      "visual_assets": [
+        "indian human subject",
+        "Location: Elevated observation terrace above Indian megacity",
+        "Environment and lighting: Indian visionary, futuristic skyline, green infrastructure, distant city lights, golden backlight and volumetric rays.",
+        "Image generation direction: An Indian human visionary stands on an elevated observation terrace overlooking a vast futuristic city in 2050. Subtle AI interfaces glow behind them, but the human remains central. The person looks toward the bright horizon with determination. Golden backlighting, atmospheric rays, epic composition, 8K UHD target, 16:9."
+      ],
+      "character_actions": "Camera pulls back to reveal vast skyline and human silhouette. Natural, physically believable movement and posture appropriate to the scene.",
+      "on_screen_text": "",
+      "audio_cues": "Narration: use the approved Hindi male voiceover from 2050_FINAL_AUDIO.wav. Epic orchestral crescendo, emotional choir, powerful brass and uplifting final resolve. Subtle futuristic city ambience and clean vehicle movement."
+    },
+    {
+      "title": "The Future Is in Our Hands",
+      "image": "Aarav: same recurring Indian boy, warm medium-brown skin, expressive dark-brown eyes, short neat black hair, natural child proportions, modern minimal futuristic Indian clothing; preserve approved reference identity., Location: Futuristic city observation point, Environment and lighting: Same Aarav character reference, approximately 9 years old, expressive dark-brown eyes, golden city reflections, natural skin texture., Image generation direction: An emotionally powerful close-up of Aarav, the same recurring Indian boy now approximately 9 years old. His expressive dark-brown eyes reflect the golden lights of a futuristic Indian city. He looks toward the horizon and develops a gentle confident smile. Preserve exact facial identity, natural skin texture, cinematic shallow depth of field, 8K UHD target, 16:9.. Aarav looks toward horizon and develops a gentle confident smile. Natural, physically believable movement and posture appropriate to the scene.",
+      "motion": "Aarav looks toward horizon and develops a gentle confident smile. Natural, physically believable movement and posture appropriate to the scene. Camera: Extreme close-up, eye-level angle, very slow push-in Mood/audio: Narration: use the approved Hindi male voiceover from 2050_FINAL_AUDIO.wav. Epic orchestral crescendo, emotional choir, powerful brass and uplifting final resolve. Subtle futuristic city ambience and clean vehicle movement.",
+      "duration": 10,
+      "scene_number": 31,
+      "start_time": 280,
+      "end_time": 290,
+      "scene_name": "The Future Is in Our Hands",
+      "camera_angle": "Extreme close-up, eye-level angle, very slow push-in",
+      "camera": {
+        "shot_type": "close-up",
+        "angle": "eye-level",
+        "movement": ""
+      },
+      "timestamp": {
+        "start": "04:40",
+        "end": "04:50"
+      },
+      "visual_assets": [
+        "Aarav: same recurring Indian boy, warm medium-brown skin, expressive dark-brown eyes, short neat black hair, natural child proportions, modern minimal futuristic Indian clothing; preserve approved reference identity.",
+        "Location: Futuristic city observation point",
+        "Environment and lighting: Same Aarav character reference, approximately 9 years old, expressive dark-brown eyes, golden city reflections, natural skin texture.",
+        "Image generation direction: An emotionally powerful close-up of Aarav, the same recurring Indian boy now approximately 9 years old. His expressive dark-brown eyes reflect the golden lights of a futuristic Indian city. He looks toward the horizon and develops a gentle confident smile. Preserve exact facial identity, natural skin texture, cinematic shallow depth of field, 8K UHD target, 16:9."
+      ],
+      "character_actions": "Aarav looks toward horizon and develops a gentle confident smile. Natural, physically believable movement and posture appropriate to the scene.",
+      "on_screen_text": "",
+      "audio_cues": "Narration: use the approved Hindi male voiceover from 2050_FINAL_AUDIO.wav. Epic orchestral crescendo, emotional choir, powerful brass and uplifting final resolve. Subtle futuristic city ambience and clean vehicle movement."
+    },
+    {
+      "title": "Ek Nayi Duniya",
+      "image": "Location: Outer space, planet Earth, Environment and lighting: Earth, blue oceans, green continents, golden sunrise, atmospheric clouds, deep cosmic background., Image generation direction: An absolutely breathtaking final cinematic vision of Earth in 2050. The camera slowly pulls away from a beautiful illuminated planet as golden sunlight spreads across blue oceans, green continents and atmospheric clouds. Peaceful, majestic and deeply inspiring. A subtle golden light flare fills the frame before a smooth fade to black. IMAX-quality photorealism, 8K UHD target, 16:9. No text, no logos.. Camera pulls away from Earth and fades to black. Natural, physically believable movement and posture appropriate to the scene.",
+      "motion": "Camera pulls away from Earth and fades to black. Natural, physically believable movement and posture appropriate to the scene. Camera: Extreme wide final shot, orbital angle, slow cinematic pull-back Mood/audio: Narration: use the approved Hindi male voiceover from 2050_FINAL_AUDIO.wav. Epic orchestral crescendo, emotional choir, powerful brass and uplifting final resolve. Deep atmospheric space tone and subtle cinematic whoosh.",
+      "duration": 10,
+      "scene_number": 32,
+      "start_time": 290,
+      "end_time": 300,
+      "scene_name": "Ek Nayi Duniya",
+      "camera_angle": "Extreme wide final shot, orbital angle, slow cinematic pull-back",
+      "camera": {
+        "shot_type": "wide",
+        "angle": "",
+        "movement": ""
+      },
+      "timestamp": {
+        "start": "04:50",
+        "end": "05:00"
+      },
+      "visual_assets": [
+        "Location: Outer space, planet Earth",
+        "Environment and lighting: Earth, blue oceans, green continents, golden sunrise, atmospheric clouds, deep cosmic background.",
+        "Image generation direction: An absolutely breathtaking final cinematic vision of Earth in 2050. The camera slowly pulls away from a beautiful illuminated planet as golden sunlight spreads across blue oceans, green continents and atmospheric clouds. Peaceful, majestic and deeply inspiring. A subtle golden light flare fills the frame before a smooth fade to black. IMAX-quality photorealism, 8K UHD target, 16:9. No text, no logos."
+      ],
+      "character_actions": "Camera pulls away from Earth and fades to black. Natural, physically believable movement and posture appropriate to the scene.",
+      "on_screen_text": "",
+      "audio_cues": "Narration: use the approved Hindi male voiceover from 2050_FINAL_AUDIO.wav. Epic orchestral crescendo, emotional choir, powerful brass and uplifting final resolve. Deep atmospheric space tone and subtle cinematic whoosh."
+    }
+  ],
+  "target_audience": "General audience",
+  "channel": "YouTube",
+  "format": "16:9",
+  "project_title": "2050 – एक नई दुनिया",
+  "total_duration": "05:00",
+  "importMeta": {
+    "source": "json-import",
+    "importedAt": "2026-12-19T07:37:30.930Z",
+    "sceneCount": 32
+  },
+  "display_name": "2050 – एक नई दुनिया",
+  "folder_name": "2050_47c677ccec8f"
+}

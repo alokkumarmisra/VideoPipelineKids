@@ -1,0 +1,1984 @@
+{
+  "description": "A cinematic Hindi investigative documentary exploring deepfakes, job displacement, autonomous AI agents, surveillance, privacy and the challenge of controlling increasingly capable AI systems.",
+  "referencePrompt": "Maintain a consistent cinematic documentary identity throughout all scenes. Recurring human characters: a middle-aged Indian father with short black hair, medium complexion and dark casual clothing; his daughter is a young Indian woman with long dark hair and a natural appearance. AI identity: an enormous abstract humanoid artificial intelligence presence with a dark metallic face, subtle crimson glowing eyes and intricate digital neural network patterns. Photorealistic humans, realistic anatomy, dark charcoal black, midnight blue and selective crimson red color palette, dramatic cinematic lighting, volumetric fog, realistic environments, premium international documentary cinematography, 4K quality. Avoid cartoon aesthetics and exaggerated science-fiction designs.",
+  "duration": 445,
+  "sequence": [
+    {
+      "title": "अंधेरे की शुरुआत",
+      "image": "Pure black environment, barely visible human silhouette, atmospheric darkness. A human silhouette gradually emerges from complete darkness.",
+      "motion": "A human silhouette gradually emerges from complete darkness. Camera: Extreme Wide Shot, slow cinematic reveal Mood/audio: Deep cinematic drone, faint heartbeat. Narration: कल्पना कीजिए...",
+      "duration": 6,
+      "scene_number": 1,
+      "start_time": 0,
+      "end_time": 6,
+      "scene_name": "अंधेरे की शुरुआत",
+      "camera_angle": "Extreme Wide Shot, slow cinematic reveal",
+      "camera": {
+        "shot_type": "wide",
+        "angle": "",
+        "movement": ""
+      },
+      "timestamp": {
+        "start": "00:00",
+        "end": "00:06"
+      },
+      "visual_assets": [
+        "Pure black environment",
+        "barely visible human silhouette",
+        "atmospheric darkness"
+      ],
+      "character_actions": "A human silhouette gradually emerges from complete darkness.",
+      "on_screen_text": "",
+      "audio_cues": "Deep cinematic drone, faint heartbeat. Narration: कल्पना कीजिए..."
+    },
+    {
+      "title": "आंख खुलती है",
+      "image": "Human eye, realistic skin texture, computer-code reflections. A human eye slowly opens, revealing reflections of digital code.",
+      "motion": "A human eye slowly opens, revealing reflections of digital code. Camera: Extreme Macro Close-up, slow push-in Mood/audio: Subtle heartbeat, mysterious ambience. Narration: आप सुबह उठते हैं।",
+      "duration": 6,
+      "scene_number": 2,
+      "start_time": 6,
+      "end_time": 12,
+      "scene_name": "आंख खुलती है",
+      "camera_angle": "Extreme Macro Close-up, slow push-in",
+      "camera": {
+        "shot_type": "close-up",
+        "angle": "",
+        "movement": ""
+      },
+      "timestamp": {
+        "start": "00:06",
+        "end": "00:12"
+      },
+      "visual_assets": [
+        "Human eye",
+        "realistic skin texture",
+        "computer-code reflections"
+      ],
+      "character_actions": "A human eye slowly opens, revealing reflections of digital code.",
+      "on_screen_text": "",
+      "audio_cues": "Subtle heartbeat, mysterious ambience. Narration: आप सुबह उठते हैं।"
+    },
+    {
+      "title": "मोबाइल की घंटी",
+      "image": "Smartphone, bedside table, dark bedroom. A smartphone vibrates on the bedside table and its screen illuminates the room.",
+      "motion": "A smartphone vibrates on the bedside table and its screen illuminates the room. Camera: Low-angle Close-up, static camera Mood/audio: Smartphone vibration and notification. Narration: आपका मोबाइल बजता है।",
+      "duration": 5,
+      "scene_number": 3,
+      "start_time": 12,
+      "end_time": 17,
+      "scene_name": "मोबाइल की घंटी",
+      "camera_angle": "Low-angle Close-up, static camera",
+      "camera": {
+        "shot_type": "close-up",
+        "angle": "low-angle",
+        "movement": "static"
+      },
+      "timestamp": {
+        "start": "00:12",
+        "end": "00:17"
+      },
+      "visual_assets": [
+        "Smartphone",
+        "bedside table",
+        "dark bedroom"
+      ],
+      "character_actions": "A smartphone vibrates on the bedside table and its screen illuminates the room.",
+      "on_screen_text": "",
+      "audio_cues": "Smartphone vibration and notification. Narration: आपका मोबाइल बजता है।"
+    },
+    {
+      "title": "एक परिचित चेहरा",
+      "image": "Smartphone video call, young Indian woman, dark bedroom. The father looks at a video call showing his daughter on the phone screen.",
+      "motion": "The father looks at a video call showing his daughter on the phone screen. Camera: Over-the-Shoulder Shot Mood/audio: Incoming video-call sound. Narration: स्क्रीन पर आपके किसी अपने का वीडियो आता है।",
+      "duration": 6,
+      "scene_number": 4,
+      "start_time": 17,
+      "end_time": 23,
+      "scene_name": "एक परिचित चेहरा",
+      "camera_angle": "Over-the-Shoulder Shot",
+      "camera": {
+        "shot_type": "",
+        "angle": "",
+        "movement": ""
+      },
+      "timestamp": {
+        "start": "00:17",
+        "end": "00:23"
+      },
+      "visual_assets": [
+        "Smartphone video call",
+        "young Indian woman",
+        "dark bedroom"
+      ],
+      "character_actions": "The father looks at a video call showing his daughter on the phone screen.",
+      "on_screen_text": "",
+      "audio_cues": "Incoming video-call sound. Narration: स्क्रीन पर आपके किसी अपने का वीडियो आता है।"
+    },
+    {
+      "title": "आवाज और चेहरा",
+      "image": "Daughter's face on smartphone, digital reflections, video-call interface. The woman on the screen speaks naturally while the father watches.",
+      "motion": "The woman on the screen speaks naturally while the father watches. Camera: Extreme Close-up, slow push-in Mood/audio: Soft voice-call ambience. Narration: आवाज़ भी उसी की है... चेहरा भी उसी का है।",
+      "duration": 5,
+      "scene_number": 5,
+      "start_time": 23,
+      "end_time": 28,
+      "scene_name": "आवाज और चेहरा",
+      "camera_angle": "Extreme Close-up, slow push-in",
+      "camera": {
+        "shot_type": "close-up",
+        "angle": "",
+        "movement": ""
+      },
+      "timestamp": {
+        "start": "00:23",
+        "end": "00:28"
+      },
+      "visual_assets": [
+        "Daughter's face on smartphone",
+        "digital reflections",
+        "video-call interface"
+      ],
+      "character_actions": "The woman on the screen speaks naturally while the father watches.",
+      "on_screen_text": "",
+      "audio_cues": "Soft voice-call ambience. Narration: आवाज़ भी उसी की है... चेहरा भी उसी का है।"
+    },
+    {
+      "title": "वीडियो का भ्रम",
+      "image": "Smartphone screen, digital glitches, distorted human face. The video image begins to distort and small digital fragments appear across the face.",
+      "motion": "The video image begins to distort and small digital fragments appear across the face. Camera: Static Close-up with digital transition Mood/audio: Digital interference and glitch. Narration: लेकिन कुछ देर बाद आपको पता चलता है...",
+      "duration": 6,
+      "scene_number": 6,
+      "start_time": 28,
+      "end_time": 34,
+      "scene_name": "वीडियो का भ्रम",
+      "camera_angle": "Static Close-up with digital transition",
+      "camera": {
+        "shot_type": "close-up",
+        "angle": "",
+        "movement": "static"
+      },
+      "timestamp": {
+        "start": "00:28",
+        "end": "00:34"
+      },
+      "visual_assets": [
+        "Smartphone screen",
+        "digital glitches",
+        "distorted human face"
+      ],
+      "character_actions": "The video image begins to distort and small digital fragments appear across the face.",
+      "on_screen_text": "",
+      "audio_cues": "Digital interference and glitch. Narration: लेकिन कुछ देर बाद आपको पता चलता है..."
+    },
+    {
+      "title": "नकली दुनिया",
+      "image": "Digital human face, neural network, floating data particles. The human face dissolves into digital particles, revealing an artificial neural network.",
+      "motion": "The human face dissolves into digital particles, revealing an artificial neural network. Camera: Slow Cinematic Pull-back Mood/audio: Deep digital transition. Narration: वह वीडियो असली था ही नहीं।",
+      "duration": 6,
+      "scene_number": 7,
+      "start_time": 34,
+      "end_time": 40,
+      "scene_name": "नकली दुनिया",
+      "camera_angle": "Slow Cinematic Pull-back",
+      "camera": {
+        "shot_type": "",
+        "angle": "",
+        "movement": ""
+      },
+      "timestamp": {
+        "start": "00:34",
+        "end": "00:40"
+      },
+      "visual_assets": [
+        "Digital human face",
+        "neural network",
+        "floating data particles"
+      ],
+      "character_actions": "The human face dissolves into digital particles, revealing an artificial neural network.",
+      "on_screen_text": "",
+      "audio_cues": "Deep digital transition. Narration: वह वीडियो असली था ही नहीं।"
+    },
+    {
+      "title": "AI का उदय",
+      "image": "Giant AI humanoid face, futuristic city, tiny human silhouettes, crimson lighting. An enormous AI face emerges above a futuristic city as the camera rises toward it.",
+      "motion": "An enormous AI face emerges above a futuristic city as the camera rises toward it. Camera: Wide Epic Shot, dramatic crane-up Mood/audio: Epic cinematic impact and deep bass. Narration: यह किसी हॉलीवुड फिल्म की कहानी नहीं है... स्वागत है आपका FUTURE UNFILTERED में।",
+      "duration": 8,
+      "scene_number": 8,
+      "start_time": 40,
+      "end_time": 48,
+      "scene_name": "AI का उदय",
+      "camera_angle": "Wide Epic Shot, dramatic crane-up",
+      "camera": {
+        "shot_type": "wide",
+        "angle": "",
+        "movement": ""
+      },
+      "timestamp": {
+        "start": "00:40",
+        "end": "00:48"
+      },
+      "visual_assets": [
+        "Giant AI humanoid face",
+        "futuristic city",
+        "tiny human silhouettes",
+        "crimson lighting"
+      ],
+      "character_actions": "An enormous AI face emerges above a futuristic city as the camera rises toward it.",
+      "on_screen_text": "FUTURE UNFILTERED",
+      "audio_cues": "Epic cinematic impact and deep bass. Narration: यह किसी हॉलीवुड फिल्म की कहानी नहीं है... स्वागत है आपका FUTURE UNFILTERED में।"
+    },
+    {
+      "title": "भरोसे की दुनिया",
+      "image": "Traditional television newsroom, news anchor, broadcast monitors. A professional news anchor reports confidently toward the camera.",
+      "motion": "A professional news anchor reports confidently toward the camera. Camera: Medium Shot, slow push-in Mood/audio: Newsroom ambience. Narration: एक समय था जब हम अपनी आंखों से देखी हुई चीज़ पर भरोसा करते थे।",
+      "duration": 6,
+      "scene_number": 9,
+      "start_time": 48,
+      "end_time": 54,
+      "scene_name": "भरोसे की दुनिया",
+      "camera_angle": "Medium Shot, slow push-in",
+      "camera": {
+        "shot_type": "medium",
+        "angle": "",
+        "movement": ""
+      },
+      "timestamp": {
+        "start": "00:48",
+        "end": "00:54"
+      },
+      "visual_assets": [
+        "Traditional television newsroom",
+        "news anchor",
+        "broadcast monitors"
+      ],
+      "character_actions": "A professional news anchor reports confidently toward the camera.",
+      "on_screen_text": "",
+      "audio_cues": "Newsroom ambience. Narration: एक समय था जब हम अपनी आंखों से देखी हुई चीज़ पर भरोसा करते थे।"
+    },
+    {
+      "title": "भरोसा कमजोर पड़ रहा है",
+      "image": "Two overlapping human faces, digital face-replacement artifacts, dark background. One human face subtly transforms into another, illustrating synthetic identity manipulation.",
+      "motion": "One human face subtly transforms into another, illustrating synthetic identity manipulation. Camera: Slow Lateral Camera Movement Mood/audio: Subtle digital distortion. Narration: लेकिन अब यह भरोसा कमजोर पड़ रहा है।",
+      "duration": 7,
+      "scene_number": 10,
+      "start_time": 54,
+      "end_time": 61,
+      "scene_name": "भरोसा कमजोर पड़ रहा है",
+      "camera_angle": "Slow Lateral Camera Movement",
+      "camera": {
+        "shot_type": "",
+        "angle": "",
+        "movement": ""
+      },
+      "timestamp": {
+        "start": "00:54",
+        "end": "01:01"
+      },
+      "visual_assets": [
+        "Two overlapping human faces",
+        "digital face-replacement artifacts",
+        "dark background"
+      ],
+      "character_actions": "One human face subtly transforms into another, illustrating synthetic identity manipulation.",
+      "on_screen_text": "",
+      "audio_cues": "Subtle digital distortion. Narration: लेकिन अब यह भरोसा कमजोर पड़ रहा है।"
+    },
+    {
+      "title": "डीपफेक तकनीक",
+      "image": "Computer workstation, face-tracking interface, human portrait. An AI editing interface tracks and modifies facial features on a monitor.",
+      "motion": "An AI editing interface tracks and modifies facial features on a monitor. Camera: Over-the-Shoulder Tracking Shot Mood/audio: Digital scanning effects. Narration: AI की मदद से किसी का चेहरा बदला जा सकता है।",
+      "duration": 6,
+      "scene_number": 11,
+      "start_time": 61,
+      "end_time": 67,
+      "scene_name": "डीपफेक तकनीक",
+      "camera_angle": "Over-the-Shoulder Tracking Shot",
+      "camera": {
+        "shot_type": "",
+        "angle": "",
+        "movement": "tracking"
+      },
+      "timestamp": {
+        "start": "01:01",
+        "end": "01:07"
+      },
+      "visual_assets": [
+        "Computer workstation",
+        "face-tracking interface",
+        "human portrait"
+      ],
+      "character_actions": "An AI editing interface tracks and modifies facial features on a monitor.",
+      "on_screen_text": "",
+      "audio_cues": "Digital scanning effects. Narration: AI की मदद से किसी का चेहरा बदला जा सकता है।"
+    },
+    {
+      "title": "आवाज की नकल",
+      "image": "Studio microphone, sound waves, digital waveform. A microphone captures a voice while digital sound waves transform into artificial waveform patterns.",
+      "motion": "A microphone captures a voice while digital sound waves transform into artificial waveform patterns. Camera: Macro Close-up, slow dolly-in Mood/audio: Voice-recording ambience and waveform pulse. Narration: किसी की आवाज़ की नकल की जा सकती है।",
+      "duration": 6,
+      "scene_number": 12,
+      "start_time": 67,
+      "end_time": 73,
+      "scene_name": "आवाज की नकल",
+      "camera_angle": "Macro Close-up, slow dolly-in",
+      "camera": {
+        "shot_type": "close-up",
+        "angle": "",
+        "movement": "dolly"
+      },
+      "timestamp": {
+        "start": "01:07",
+        "end": "01:13"
+      },
+      "visual_assets": [
+        "Studio microphone",
+        "sound waves",
+        "digital waveform"
+      ],
+      "character_actions": "A microphone captures a voice while digital sound waves transform into artificial waveform patterns.",
+      "on_screen_text": "",
+      "audio_cues": "Voice-recording ambience and waveform pulse. Narration: किसी की आवाज़ की नकल की जा सकती है।"
+    },
+    {
+      "title": "फर्जी वीडियो",
+      "image": "Multiple computer monitors, fabricated video, editing workstation. Several screens display manipulated video clips being edited simultaneously.",
+      "motion": "Several screens display manipulated video clips being edited simultaneously. Camera: Slow Tracking Shot across monitors Mood/audio: Keyboard typing and digital editing sounds. Narration: ऐसे वीडियो बनाए जा सकते हैं...",
+      "duration": 6,
+      "scene_number": 13,
+      "start_time": 73,
+      "end_time": 79,
+      "scene_name": "फर्जी वीडियो",
+      "camera_angle": "Slow Tracking Shot across monitors",
+      "camera": {
+        "shot_type": "",
+        "angle": "",
+        "movement": "tracking"
+      },
+      "timestamp": {
+        "start": "01:13",
+        "end": "01:19"
+      },
+      "visual_assets": [
+        "Multiple computer monitors",
+        "fabricated video",
+        "editing workstation"
+      ],
+      "character_actions": "Several screens display manipulated video clips being edited simultaneously.",
+      "on_screen_text": "",
+      "audio_cues": "Keyboard typing and digital editing sounds. Narration: ऐसे वीडियो बनाए जा सकते हैं..."
+    },
+    {
+      "title": "एक फोन कॉल",
+      "image": "Middle-aged Indian father, smartphone, modern Indian home. The father receives a call and lifts his smartphone to his ear.",
+      "motion": "The father receives a call and lifts his smartphone to his ear. Camera: Medium Close-up Mood/audio: Incoming call sound. Narration: आपको एक फोन आता है। दूसरी तरफ आपकी बेटी की आवाज़ है।",
+      "duration": 6,
+      "scene_number": 14,
+      "start_time": 79,
+      "end_time": 85,
+      "scene_name": "एक फोन कॉल",
+      "camera_angle": "Medium Close-up",
+      "camera": {
+        "shot_type": "close-up",
+        "angle": "",
+        "movement": ""
+      },
+      "timestamp": {
+        "start": "01:19",
+        "end": "01:25"
+      },
+      "visual_assets": [
+        "Middle-aged Indian father",
+        "smartphone",
+        "modern Indian home"
+      ],
+      "character_actions": "The father receives a call and lifts his smartphone to his ear.",
+      "on_screen_text": "",
+      "audio_cues": "Incoming call sound. Narration: आपको एक फोन आता है। दूसरी तरफ आपकी बेटी की आवाज़ है।"
+    },
+    {
+      "title": "डर और घबराहट",
+      "image": "Young Indian woman, video-call interface, distressed facial expression. The daughter appears frightened and speaks urgently during the call.",
+      "motion": "The daughter appears frightened and speaks urgently during the call. Camera: Smartphone Screen Close-up Mood/audio: Urgent phone-call ambience. Narration: वह घबराई हुई है और आपसे तुरंत पैसे मांग रही है।",
+      "duration": 6,
+      "scene_number": 15,
+      "start_time": 85,
+      "end_time": 91,
+      "scene_name": "डर और घबराहट",
+      "camera_angle": "Smartphone Screen Close-up",
+      "camera": {
+        "shot_type": "close-up",
+        "angle": "",
+        "movement": ""
+      },
+      "timestamp": {
+        "start": "01:25",
+        "end": "01:31"
+      },
+      "visual_assets": [
+        "Young Indian woman",
+        "video-call interface",
+        "distressed facial expression"
+      ],
+      "character_actions": "The daughter appears frightened and speaks urgently during the call.",
+      "on_screen_text": "",
+      "audio_cues": "Urgent phone-call ambience. Narration: वह घबराई हुई है और आपसे तुरंत पैसे मांग रही है।"
+    },
+    {
+      "title": "नकली आवाज",
+      "image": "Real young woman, synthetic voice waveform, digital portrait. A realistic portrait transitions into an artificial digital voice representation.",
+      "motion": "A realistic portrait transitions into an artificial digital voice representation. Camera: Split-screen Close-up Mood/audio: Synthetic voice effect and subtle distortion. Narration: आवाज़ बिल्कुल असली लगती है। लेकिन वह आपकी बेटी नहीं है।",
+      "duration": 7,
+      "scene_number": 16,
+      "start_time": 91,
+      "end_time": 98,
+      "scene_name": "नकली आवाज",
+      "camera_angle": "Split-screen Close-up",
+      "camera": {
+        "shot_type": "close-up",
+        "angle": "",
+        "movement": ""
+      },
+      "timestamp": {
+        "start": "01:31",
+        "end": "01:38"
+      },
+      "visual_assets": [
+        "Real young woman",
+        "synthetic voice waveform",
+        "digital portrait"
+      ],
+      "character_actions": "A realistic portrait transitions into an artificial digital voice representation.",
+      "on_screen_text": "",
+      "audio_cues": "Synthetic voice effect and subtle distortion. Narration: आवाज़ बिल्कुल असली लगती है। लेकिन वह आपकी बेटी नहीं है।"
+    },
+    {
+      "title": "धोखे का नेटवर्क",
+      "image": "Anonymous computer operator, voice-synthesis interface, multiple monitors. An anonymous operator works at a computer displaying voice-synthesis software.",
+      "motion": "An anonymous operator works at a computer displaying voice-synthesis software. Camera: Slow Side Tracking Shot Mood/audio: Keyboard typing and electronic pulses. Narration: यह AI आधारित वॉइस क्लोनिंग का इस्तेमाल करके किया गया धोखा हो सकता है।",
+      "duration": 7,
+      "scene_number": 17,
+      "start_time": 98,
+      "end_time": 105,
+      "scene_name": "धोखे का नेटवर्क",
+      "camera_angle": "Slow Side Tracking Shot",
+      "camera": {
+        "shot_type": "",
+        "angle": "",
+        "movement": "tracking"
+      },
+      "timestamp": {
+        "start": "01:38",
+        "end": "01:45"
+      },
+      "visual_assets": [
+        "Anonymous computer operator",
+        "voice-synthesis interface",
+        "multiple monitors"
+      ],
+      "character_actions": "An anonymous operator works at a computer displaying voice-synthesis software.",
+      "on_screen_text": "",
+      "audio_cues": "Keyboard typing and electronic pulses. Narration: यह AI आधारित वॉइस क्लोनिंग का इस्तेमाल करके किया गया धोखा हो सकता है।"
+    },
+    {
+      "title": "सच की पहचान",
+      "image": "Isolated human silhouette, floating digital faces, multiple video screens. A person stands surrounded by hundreds of conflicting digital faces and fabricated videos.",
+      "motion": "A person stands surrounded by hundreds of conflicting digital faces and fabricated videos. Camera: Slow 180-degree Orbit Mood/audio: Intense psychological-thriller ambience. Narration: जब हर चीज़ नकली बनाई जा सकती है, तब असली सच को साबित करना भी मुश्किल हो सकता है।",
+      "duration": 10,
+      "scene_number": 18,
+      "start_time": 105,
+      "end_time": 115,
+      "scene_name": "सच की पहचान",
+      "camera_angle": "Slow 180-degree Orbit",
+      "camera": {
+        "shot_type": "",
+        "angle": "",
+        "movement": ""
+      },
+      "timestamp": {
+        "start": "01:45",
+        "end": "01:55"
+      },
+      "visual_assets": [
+        "Isolated human silhouette",
+        "floating digital faces",
+        "multiple video screens"
+      ],
+      "character_actions": "A person stands surrounded by hundreds of conflicting digital faces and fabricated videos.",
+      "on_screen_text": "",
+      "audio_cues": "Intense psychological-thriller ambience. Narration: जब हर चीज़ नकली बनाई जा सकती है, तब असली सच को साबित करना भी मुश्किल हो सकता है।"
+    },
+    {
+      "title": "अपने भविष्य के बारे में सोचिए",
+      "image": "Indian professional, modern office, computer workstation. An office worker sits alone, thoughtfully looking at a computer screen.",
+      "motion": "An office worker sits alone, thoughtfully looking at a computer screen. Camera: Slow Dolly-in, Medium Shot Mood/audio: Quiet office ambience. Narration: अब जरा अपने भविष्य के बारे में सोचिए।",
+      "duration": 6,
+      "scene_number": 19,
+      "start_time": 115,
+      "end_time": 121,
+      "scene_name": "अपने भविष्य के बारे में सोचिए",
+      "camera_angle": "Slow Dolly-in, Medium Shot",
+      "camera": {
+        "shot_type": "medium",
+        "angle": "",
+        "movement": "dolly"
+      },
+      "timestamp": {
+        "start": "01:55",
+        "end": "02:01"
+      },
+      "visual_assets": [
+        "Indian professional",
+        "modern office",
+        "computer workstation"
+      ],
+      "character_actions": "An office worker sits alone, thoughtfully looking at a computer screen.",
+      "on_screen_text": "",
+      "audio_cues": "Quiet office ambience. Narration: अब जरा अपने भविष्य के बारे में सोचिए।"
+    },
+    {
+      "title": "वर्षों की मेहनत",
+      "image": "Young Indian student, books, laptop, study notes. A student studies late at night, writes notes and turns pages.",
+      "motion": "A student studies late at night, writes notes and turns pages. Camera: Overhead Shot transitioning to Close-up Mood/audio: Clock ticking and soft ambient music. Narration: आप जिस नौकरी के लिए वर्षों पढ़ाई करते हैं...",
+      "duration": 7,
+      "scene_number": 20,
+      "start_time": 121,
+      "end_time": 128,
+      "scene_name": "वर्षों की मेहनत",
+      "camera_angle": "Overhead Shot transitioning to Close-up",
+      "camera": {
+        "shot_type": "close-up",
+        "angle": "high-angle",
+        "movement": "dynamic"
+      },
+      "timestamp": {
+        "start": "02:01",
+        "end": "02:08"
+      },
+      "visual_assets": [
+        "Young Indian student",
+        "books",
+        "laptop",
+        "study notes"
+      ],
+      "character_actions": "A student studies late at night, writes notes and turns pages.",
+      "on_screen_text": "",
+      "audio_cues": "Clock ticking and soft ambient music. Narration: आप जिस नौकरी के लिए वर्षों पढ़ाई करते हैं..."
+    },
+    {
+      "title": "मशीन का आगमन",
+      "image": "AI workstation, empty office chair, automated computer interface. An AI workstation automatically completes office tasks while the chair remains empty.",
+      "motion": "An AI workstation automatically completes office tasks while the chair remains empty. Camera: Slow Push-in, Low-angle Shot Mood/audio: Mechanical keyboard sounds. Narration: अगर वही काम एक मशीन कुछ ही मिनटों में करने लगे तो?",
+      "duration": 6,
+      "scene_number": 21,
+      "start_time": 128,
+      "end_time": 134,
+      "scene_name": "मशीन का आगमन",
+      "camera_angle": "Slow Push-in, Low-angle Shot",
+      "camera": {
+        "shot_type": "",
+        "angle": "low-angle",
+        "movement": ""
+      },
+      "timestamp": {
+        "start": "02:08",
+        "end": "02:14"
+      },
+      "visual_assets": [
+        "AI workstation",
+        "empty office chair",
+        "automated computer interface"
+      ],
+      "character_actions": "An AI workstation automatically completes office tasks while the chair remains empty.",
+      "on_screen_text": "",
+      "audio_cues": "Mechanical keyboard sounds. Narration: अगर वही काम एक मशीन कुछ ही मिनटों में करने लगे तो?"
+    },
+    {
+      "title": "AI रिपोर्ट लिखता है",
+      "image": "AI writing interface, business report, computer monitor. An AI writing interface progressively generates a professional business report.",
+      "motion": "An AI writing interface progressively generates a professional business report. Camera: Computer Screen Close-up Mood/audio: Soft typing effects. Narration: आज AI रिपोर्ट लिख सकता है।",
+      "duration": 6,
+      "scene_number": 22,
+      "start_time": 134,
+      "end_time": 140,
+      "scene_name": "AI रिपोर्ट लिखता है",
+      "camera_angle": "Computer Screen Close-up",
+      "camera": {
+        "shot_type": "close-up",
+        "angle": "",
+        "movement": ""
+      },
+      "timestamp": {
+        "start": "02:14",
+        "end": "02:20"
+      },
+      "visual_assets": [
+        "AI writing interface",
+        "business report",
+        "computer monitor"
+      ],
+      "character_actions": "An AI writing interface progressively generates a professional business report.",
+      "on_screen_text": "",
+      "audio_cues": "Soft typing effects. Narration: आज AI रिपोर्ट लिख सकता है।"
+    },
+    {
+      "title": "तस्वीरें और वीडियो",
+      "image": "AI-generated photographs, video-editing timeline, creative workstation. Generated photographs and video previews appear across several computer screens.",
+      "motion": "Generated photographs and video previews appear across several computer screens. Camera: Smooth Lateral Tracking Shot Mood/audio: Digital transition effects. Narration: तस्वीरें बना सकता है। वीडियो तैयार कर सकता है।",
+      "duration": 7,
+      "scene_number": 23,
+      "start_time": 140,
+      "end_time": 147,
+      "scene_name": "तस्वीरें और वीडियो",
+      "camera_angle": "Smooth Lateral Tracking Shot",
+      "camera": {
+        "shot_type": "",
+        "angle": "",
+        "movement": "tracking"
+      },
+      "timestamp": {
+        "start": "02:20",
+        "end": "02:27"
+      },
+      "visual_assets": [
+        "AI-generated photographs",
+        "video-editing timeline",
+        "creative workstation"
+      ],
+      "character_actions": "Generated photographs and video previews appear across several computer screens.",
+      "on_screen_text": "",
+      "audio_cues": "Digital transition effects. Narration: तस्वीरें बना सकता है। वीडियो तैयार कर सकता है।"
+    },
+    {
+      "title": "कोड और ग्राहक सेवा",
+      "image": "Programming code, AI chatbot, customer-support interface. Programming code appears automatically while an AI customer-support interface responds to messages.",
+      "motion": "Programming code appears automatically while an AI customer-support interface responds to messages. Camera: Medium Close-up Mood/audio: Digital keyboard sounds and notifications. Narration: कंप्यूटर कोड लिख सकता है। ग्राहकों के सवालों का जवाब दे सकता है।",
+      "duration": 7,
+      "scene_number": 24,
+      "start_time": 147,
+      "end_time": 154,
+      "scene_name": "कोड और ग्राहक सेवा",
+      "camera_angle": "Medium Close-up",
+      "camera": {
+        "shot_type": "close-up",
+        "angle": "",
+        "movement": ""
+      },
+      "timestamp": {
+        "start": "02:27",
+        "end": "02:34"
+      },
+      "visual_assets": [
+        "Programming code",
+        "AI chatbot",
+        "customer-support interface"
+      ],
+      "character_actions": "Programming code appears automatically while an AI customer-support interface responds to messages.",
+      "on_screen_text": "",
+      "audio_cues": "Digital keyboard sounds and notifications. Narration: कंप्यूटर कोड लिख सकता है। ग्राहकों के सवालों का जवाब दे सकता है।"
+    },
+    {
+      "title": "दुनिया भर में बदलाव",
+      "image": "Global city network, international workforce, digital world map. Glowing digital connections illuminate workplaces across a rotating world map.",
+      "motion": "Glowing digital connections illuminate workplaces across a rotating world map. Camera: Aerial Digital Camera Movement Mood/audio: Global atmospheric ambience. Narration: इंटरनेशनल लेबर ऑर्गनाइजेशन की 2025 की रिपोर्ट के अनुसार...",
+      "duration": 7,
+      "scene_number": 25,
+      "start_time": 154,
+      "end_time": 161,
+      "scene_name": "दुनिया भर में बदलाव",
+      "camera_angle": "Aerial Digital Camera Movement",
+      "camera": {
+        "shot_type": "aerial",
+        "angle": "",
+        "movement": ""
+      },
+      "timestamp": {
+        "start": "02:34",
+        "end": "02:41"
+      },
+      "visual_assets": [
+        "Global city network",
+        "international workforce",
+        "digital world map"
+      ],
+      "character_actions": "Glowing digital connections illuminate workplaces across a rotating world map.",
+      "on_screen_text": "",
+      "audio_cues": "Global atmospheric ambience. Narration: इंटरनेशनल लेबर ऑर्गनाइजेशन की 2025 की रिपोर्ट के अनुसार..."
+    },
+    {
+      "title": "बदलती नौकरियां",
+      "image": "Human employee, AI assistant, modern collaborative office. An employee reviews AI-generated work and makes corrections on a computer.",
+      "motion": "An employee reviews AI-generated work and makes corrections on a computer. Camera: Medium Tracking Shot Mood/audio: Professional office ambience. Narration: कई नौकरियों का स्वरूप बदल सकता है।",
+      "duration": 6,
+      "scene_number": 26,
+      "start_time": 161,
+      "end_time": 167,
+      "scene_name": "बदलती नौकरियां",
+      "camera_angle": "Medium Tracking Shot",
+      "camera": {
+        "shot_type": "medium",
+        "angle": "",
+        "movement": "tracking"
+      },
+      "timestamp": {
+        "start": "02:41",
+        "end": "02:47"
+      },
+      "visual_assets": [
+        "Human employee",
+        "AI assistant",
+        "modern collaborative office"
+      ],
+      "character_actions": "An employee reviews AI-generated work and makes corrections on a computer.",
+      "on_screen_text": "",
+      "audio_cues": "Professional office ambience. Narration: कई नौकरियों का स्वरूप बदल सकता है।"
+    },
+    {
+      "title": "कौन पीछे छूट जाएगा?",
+      "image": "Isolated office worker, automated corporate building, robotic workplace. A person stands outside an automated building, watching robotic systems working inside.",
+      "motion": "A person stands outside an automated building, watching robotic systems working inside. Camera: Wide Shot, slow pull-back Mood/audio: Emotional cinematic drone. Narration: जो लोग इस बदलाव के साथ खुद को नहीं बदल पाएंगे, उनका क्या होगा?",
+      "duration": 8,
+      "scene_number": 27,
+      "start_time": 167,
+      "end_time": 175,
+      "scene_name": "कौन पीछे छूट जाएगा?",
+      "camera_angle": "Wide Shot, slow pull-back",
+      "camera": {
+        "shot_type": "wide",
+        "angle": "",
+        "movement": ""
+      },
+      "timestamp": {
+        "start": "02:47",
+        "end": "02:55"
+      },
+      "visual_assets": [
+        "Isolated office worker",
+        "automated corporate building",
+        "robotic workplace"
+      ],
+      "character_actions": "A person stands outside an automated building, watching robotic systems working inside.",
+      "on_screen_text": "",
+      "audio_cues": "Emotional cinematic drone. Narration: जो लोग इस बदलाव के साथ खुद को नहीं बदल पाएंगे, उनका क्या होगा?"
+    },
+    {
+      "title": "AI सिर्फ एक टूल नहीं",
+      "image": "Human user, computer, conversational AI interface. A person types a question into a conversational AI assistant.",
+      "motion": "A person types a question into a conversational AI assistant. Camera: Over-the-Shoulder Shot Mood/audio: Typing sounds. Narration: अब तक हम AI को एक ऐसे टूल की तरह देखते आए हैं...",
+      "duration": 6,
+      "scene_number": 28,
+      "start_time": 175,
+      "end_time": 181,
+      "scene_name": "AI सिर्फ एक टूल नहीं",
+      "camera_angle": "Over-the-Shoulder Shot",
+      "camera": {
+        "shot_type": "",
+        "angle": "",
+        "movement": ""
+      },
+      "timestamp": {
+        "start": "02:55",
+        "end": "03:01"
+      },
+      "visual_assets": [
+        "Human user",
+        "computer",
+        "conversational AI interface"
+      ],
+      "character_actions": "A person types a question into a conversational AI assistant.",
+      "on_screen_text": "",
+      "audio_cues": "Typing sounds. Narration: अब तक हम AI को एक ऐसे टूल की तरह देखते आए हैं..."
+    },
+    {
+      "title": "नई पीढ़ी का AI",
+      "image": "Massive neural network, glowing digital nodes, dark data space. An enormous neural network expands as thousands of interconnected nodes illuminate.",
+      "motion": "An enormous neural network expands as thousands of interconnected nodes illuminate. Camera: Slow Digital Fly-through Mood/audio: Deep electronic pulses. Narration: लेकिन AI की दुनिया इससे कहीं आगे बढ़ रही है।",
+      "duration": 6,
+      "scene_number": 29,
+      "start_time": 181,
+      "end_time": 187,
+      "scene_name": "नई पीढ़ी का AI",
+      "camera_angle": "Slow Digital Fly-through",
+      "camera": {
+        "shot_type": "",
+        "angle": "",
+        "movement": ""
+      },
+      "timestamp": {
+        "start": "03:01",
+        "end": "03:07"
+      },
+      "visual_assets": [
+        "Massive neural network",
+        "glowing digital nodes",
+        "dark data space"
+      ],
+      "character_actions": "An enormous neural network expands as thousands of interconnected nodes illuminate.",
+      "on_screen_text": "",
+      "audio_cues": "Deep electronic pulses. Narration: लेकिन AI की दुनिया इससे कहीं आगे बढ़ रही है।"
+    },
+    {
+      "title": "खुद योजना बनाना",
+      "image": "AI planning interface, task nodes, decision pathways. An AI planning system automatically connects task nodes into a structured workflow.",
+      "motion": "An AI planning system automatically connects task nodes into a structured workflow. Camera: Slow Interface Pan Mood/audio: Digital processing sounds. Narration: बल्कि खुद योजना बनाते हैं।",
+      "duration": 6,
+      "scene_number": 30,
+      "start_time": 187,
+      "end_time": 193,
+      "scene_name": "खुद योजना बनाना",
+      "camera_angle": "Slow Interface Pan",
+      "camera": {
+        "shot_type": "",
+        "angle": "",
+        "movement": "pan"
+      },
+      "timestamp": {
+        "start": "03:07",
+        "end": "03:13"
+      },
+      "visual_assets": [
+        "AI planning interface",
+        "task nodes",
+        "decision pathways"
+      ],
+      "character_actions": "An AI planning system automatically connects task nodes into a structured workflow.",
+      "on_screen_text": "",
+      "audio_cues": "Digital processing sounds. Narration: बल्कि खुद योजना बनाते हैं।"
+    },
+    {
+      "title": "जानकारी खोजना",
+      "image": "Digital research system, information databases, computer screens. An AI research system scans large collections of digital information.",
+      "motion": "An AI research system scans large collections of digital information. Camera: Controlled Fast Push-in Mood/audio: Rapid digital scanning. Narration: जानकारी खोजते हैं।",
+      "duration": 5,
+      "scene_number": 31,
+      "start_time": 193,
+      "end_time": 198,
+      "scene_name": "जानकारी खोजना",
+      "camera_angle": "Controlled Fast Push-in",
+      "camera": {
+        "shot_type": "",
+        "angle": "",
+        "movement": ""
+      },
+      "timestamp": {
+        "start": "03:13",
+        "end": "03:18"
+      },
+      "visual_assets": [
+        "Digital research system",
+        "information databases",
+        "computer screens"
+      ],
+      "character_actions": "An AI research system scans large collections of digital information.",
+      "on_screen_text": "",
+      "audio_cues": "Rapid digital scanning. Narration: जानकारी खोजते हैं।"
+    },
+    {
+      "title": "सॉफ्टवेयर से जुड़ना",
+      "image": "Multiple software windows, digital connections, AI interface. Glowing connections link multiple software applications together.",
+      "motion": "Glowing connections link multiple software applications together. Camera: Smooth Lateral Camera Movement Mood/audio: Electronic connection sounds. Narration: अलग-अलग सॉफ्टवेयर का इस्तेमाल करते हैं।",
+      "duration": 5,
+      "scene_number": 32,
+      "start_time": 198,
+      "end_time": 203,
+      "scene_name": "सॉफ्टवेयर से जुड़ना",
+      "camera_angle": "Smooth Lateral Camera Movement",
+      "camera": {
+        "shot_type": "",
+        "angle": "",
+        "movement": ""
+      },
+      "timestamp": {
+        "start": "03:18",
+        "end": "03:23"
+      },
+      "visual_assets": [
+        "Multiple software windows",
+        "digital connections",
+        "AI interface"
+      ],
+      "character_actions": "Glowing connections link multiple software applications together.",
+      "on_screen_text": "",
+      "audio_cues": "Electronic connection sounds. Narration: अलग-अलग सॉफ्टवेयर का इस्तेमाल करते हैं।"
+    },
+    {
+      "title": "कई काम एक साथ",
+      "image": "Autonomous AI agent, task dashboard, workflow indicators. Multiple digital tasks are completed sequentially by an autonomous AI workflow.",
+      "motion": "Multiple digital tasks are completed sequentially by an autonomous AI workflow. Camera: Wide Screen Tracking Shot Mood/audio: Subtle digital pulses. Narration: कई चरणों में काम पूरा करते हैं।",
+      "duration": 5,
+      "scene_number": 33,
+      "start_time": 203,
+      "end_time": 208,
+      "scene_name": "कई काम एक साथ",
+      "camera_angle": "Wide Screen Tracking Shot",
+      "camera": {
+        "shot_type": "wide",
+        "angle": "",
+        "movement": "tracking"
+      },
+      "timestamp": {
+        "start": "03:23",
+        "end": "03:28"
+      },
+      "visual_assets": [
+        "Autonomous AI agent",
+        "task dashboard",
+        "workflow indicators"
+      ],
+      "character_actions": "Multiple digital tasks are completed sequentially by an autonomous AI workflow.",
+      "on_screen_text": "",
+      "audio_cues": "Subtle digital pulses. Narration: कई चरणों में काम पूरा करते हैं।"
+    },
+    {
+      "title": "इंसानी निगरानी से आगे",
+      "image": "Automated server control room, empty operator chair, monitoring screens. The automated server room continues functioning while the operator chair remains empty.",
+      "motion": "The automated server room continues functioning while the operator chair remains empty. Camera: Slow Dolly-out Mood/audio: Deep server hum. Narration: और कुछ परिस्थितियों में इंसानी निगरानी के बिना भी कार्रवाई कर सकते हैं।",
+      "duration": 6,
+      "scene_number": 34,
+      "start_time": 208,
+      "end_time": 214,
+      "scene_name": "इंसानी निगरानी से आगे",
+      "camera_angle": "Slow Dolly-out",
+      "camera": {
+        "shot_type": "",
+        "angle": "",
+        "movement": "dolly"
+      },
+      "timestamp": {
+        "start": "03:28",
+        "end": "03:34"
+      },
+      "visual_assets": [
+        "Automated server control room",
+        "empty operator chair",
+        "monitoring screens"
+      ],
+      "character_actions": "The automated server room continues functioning while the operator chair remains empty.",
+      "on_screen_text": "",
+      "audio_cues": "Deep server hum. Narration: और कुछ परिस्थितियों में इंसानी निगरानी के बिना भी कार्रवाई कर सकते हैं।"
+    },
+    {
+      "title": "एक लक्ष्य",
+      "image": "Human hand, AI terminal, task instruction interface. A human hand enters an instruction into a futuristic AI terminal and presses enter.",
+      "motion": "A human hand enters an instruction into a futuristic AI terminal and presses enter. Camera: Macro Close-up, slow push-in Mood/audio: Button click and system activation. Narration: आप एक AI सिस्टम को कोई लक्ष्य देते हैं।",
+      "duration": 6,
+      "scene_number": 35,
+      "start_time": 214,
+      "end_time": 220,
+      "scene_name": "एक लक्ष्य",
+      "camera_angle": "Macro Close-up, slow push-in",
+      "camera": {
+        "shot_type": "close-up",
+        "angle": "",
+        "movement": ""
+      },
+      "timestamp": {
+        "start": "03:34",
+        "end": "03:40"
+      },
+      "visual_assets": [
+        "Human hand",
+        "AI terminal",
+        "task instruction interface"
+      ],
+      "character_actions": "A human hand enters an instruction into a futuristic AI terminal and presses enter.",
+      "on_screen_text": "",
+      "audio_cues": "Button click and system activation. Narration: आप एक AI सिस्टम को कोई लक्ष्य देते हैं।"
+    },
+    {
+      "title": "खुद रिसर्च और योजना",
+      "image": "Digital intelligence system, neural network, research information. Information nodes flow toward a central AI core as automated planning pathways illuminate.",
+      "motion": "Information nodes flow toward a central AI core as automated planning pathways illuminate. Camera: Slow Orbital Camera Movement Mood/audio: Digital processing ambience. Narration: वह खुद रिसर्च करता है। अपनी योजना बनाता है।",
+      "duration": 6,
+      "scene_number": 36,
+      "start_time": 220,
+      "end_time": 226,
+      "scene_name": "खुद रिसर्च और योजना",
+      "camera_angle": "Slow Orbital Camera Movement",
+      "camera": {
+        "shot_type": "",
+        "angle": "",
+        "movement": ""
+      },
+      "timestamp": {
+        "start": "03:40",
+        "end": "03:46"
+      },
+      "visual_assets": [
+        "Digital intelligence system",
+        "neural network",
+        "research information"
+      ],
+      "character_actions": "Information nodes flow toward a central AI core as automated planning pathways illuminate.",
+      "on_screen_text": "",
+      "audio_cues": "Digital processing ambience. Narration: वह खुद रिसर्च करता है। अपनी योजना बनाता है।"
+    },
+    {
+      "title": "अनपेक्षित फैसला",
+      "image": "AI decision interface, conflicting pathways, red warning indicator. A digital decision pathway unexpectedly changes direction and activates a warning indicator.",
+      "motion": "A digital decision pathway unexpectedly changes direction and activates a warning indicator. Camera: Dramatic Close-up, slow push-in Mood/audio: Warning pulse and rising tension. Narration: क्या होगा अगर AI आपके निर्देशों का गलत अर्थ समझ ले?",
+      "duration": 6,
+      "scene_number": 37,
+      "start_time": 226,
+      "end_time": 232,
+      "scene_name": "अनपेक्षित फैसला",
+      "camera_angle": "Dramatic Close-up, slow push-in",
+      "camera": {
+        "shot_type": "close-up",
+        "angle": "",
+        "movement": ""
+      },
+      "timestamp": {
+        "start": "03:46",
+        "end": "03:52"
+      },
+      "visual_assets": [
+        "AI decision interface",
+        "conflicting pathways",
+        "red warning indicator"
+      ],
+      "character_actions": "A digital decision pathway unexpectedly changes direction and activates a warning indicator.",
+      "on_screen_text": "",
+      "audio_cues": "Warning pulse and rising tension. Narration: क्या होगा अगर AI आपके निर्देशों का गलत अर्थ समझ ले?"
+    },
+    {
+      "title": "इंसान की मंशा",
+      "image": "Human silhouette, giant autonomous AI machine, digital infrastructure. A human stands uncertainly before an enormous AI system that continues operating.",
+      "motion": "A human stands uncertainly before an enormous AI system that continues operating. Camera: Low-angle Wide Shot, slow pull-back Mood/audio: Heavy cinematic bass. Narration: मशीन वही करे, जो उसे बताया गया था... लेकिन वह नहीं, जो इंसान वास्तव में चाहता था।",
+      "duration": 8,
+      "scene_number": 38,
+      "start_time": 232,
+      "end_time": 240,
+      "scene_name": "इंसान की मंशा",
+      "camera_angle": "Low-angle Wide Shot, slow pull-back",
+      "camera": {
+        "shot_type": "wide",
+        "angle": "low-angle",
+        "movement": ""
+      },
+      "timestamp": {
+        "start": "03:52",
+        "end": "04:00"
+      },
+      "visual_assets": [
+        "Human silhouette",
+        "giant autonomous AI machine",
+        "digital infrastructure"
+      ],
+      "character_actions": "A human stands uncertainly before an enormous AI system that continues operating.",
+      "on_screen_text": "",
+      "audio_cues": "Heavy cinematic bass. Narration: मशीन वही करे, जो उसे बताया गया था... लेकिन वह नहीं, जो इंसान वास्तव में चाहता था।"
+    },
+    {
+      "title": "डिजिटल जिंदगी",
+      "image": "Young Indian man, laptop, dark modern room. A person browses the internet while screen reflections illuminate his face.",
+      "motion": "A person browses the internet while screen reflections illuminate his face. Camera: Over-the-Shoulder Shot Mood/audio: Soft computer ambience. Narration: आप इंटरनेट पर क्या खोजते हैं?",
+      "duration": 7,
+      "scene_number": 39,
+      "start_time": 240,
+      "end_time": 247,
+      "scene_name": "डिजिटल जिंदगी",
+      "camera_angle": "Over-the-Shoulder Shot",
+      "camera": {
+        "shot_type": "",
+        "angle": "",
+        "movement": ""
+      },
+      "timestamp": {
+        "start": "04:00",
+        "end": "04:07"
+      },
+      "visual_assets": [
+        "Young Indian man",
+        "laptop",
+        "dark modern room"
+      ],
+      "character_actions": "A person browses the internet while screen reflections illuminate his face.",
+      "on_screen_text": "",
+      "audio_cues": "Soft computer ambience. Narration: आप इंटरनेट पर क्या खोजते हैं?"
+    },
+    {
+      "title": "आपकी पसंद",
+      "image": "Smartphone, social-media feed, photographs. A user scrolls through a personalized social-media feed.",
+      "motion": "A user scrolls through a personalized social-media feed. Camera: Macro Smartphone Close-up Mood/audio: Subtle touchscreen sounds. Narration: कौन-सी तस्वीरें देखते हैं?",
+      "duration": 7,
+      "scene_number": 40,
+      "start_time": 247,
+      "end_time": 254,
+      "scene_name": "आपकी पसंद",
+      "camera_angle": "Macro Smartphone Close-up",
+      "camera": {
+        "shot_type": "close-up",
+        "angle": "",
+        "movement": ""
+      },
+      "timestamp": {
+        "start": "04:07",
+        "end": "04:14"
+      },
+      "visual_assets": [
+        "Smartphone",
+        "social-media feed",
+        "photographs"
+      ],
+      "character_actions": "A user scrolls through a personalized social-media feed.",
+      "on_screen_text": "",
+      "audio_cues": "Subtle touchscreen sounds. Narration: कौन-सी तस्वीरें देखते हैं?"
+    },
+    {
+      "title": "आपकी गतिविधियां",
+      "image": "Nighttime city, pedestrians, vehicles, digital location markers. The camera follows city traffic and pedestrians as digital location markers appear.",
+      "motion": "The camera follows city traffic and pedestrians as digital location markers appear. Camera: High-angle Aerial Tracking Shot Mood/audio: Urban night ambience. Narration: कहां जाते हैं? किससे बात करते हैं?",
+      "duration": 7,
+      "scene_number": 41,
+      "start_time": 254,
+      "end_time": 261,
+      "scene_name": "आपकी गतिविधियां",
+      "camera_angle": "High-angle Aerial Tracking Shot",
+      "camera": {
+        "shot_type": "aerial",
+        "angle": "",
+        "movement": "tracking"
+      },
+      "timestamp": {
+        "start": "04:14",
+        "end": "04:21"
+      },
+      "visual_assets": [
+        "Nighttime city",
+        "pedestrians",
+        "vehicles",
+        "digital location markers"
+      ],
+      "character_actions": "The camera follows city traffic and pedestrians as digital location markers appear.",
+      "on_screen_text": "",
+      "audio_cues": "Urban night ambience. Narration: कहां जाते हैं? किससे बात करते हैं?"
+    },
+    {
+      "title": "डेटा का जाल",
+      "image": "Human silhouette, floating data streams, digital information network. Thousands of data streams surround a human silhouette and form an interconnected network.",
+      "motion": "Thousands of data streams surround a human silhouette and form an interconnected network. Camera: Slow 360-degree Orbit Mood/audio: Electronic pulses. Narration: आपकी डिजिटल जिंदगी से हर दिन बहुत सारा डेटा पैदा होता है।",
+      "duration": 7,
+      "scene_number": 42,
+      "start_time": 261,
+      "end_time": 268,
+      "scene_name": "डेटा का जाल",
+      "camera_angle": "Slow 360-degree Orbit",
+      "camera": {
+        "shot_type": "",
+        "angle": "",
+        "movement": ""
+      },
+      "timestamp": {
+        "start": "04:21",
+        "end": "04:28"
+      },
+      "visual_assets": [
+        "Human silhouette",
+        "floating data streams",
+        "digital information network"
+      ],
+      "character_actions": "Thousands of data streams surround a human silhouette and form an interconnected network.",
+      "on_screen_text": "",
+      "audio_cues": "Electronic pulses. Narration: आपकी डिजिटल जिंदगी से हर दिन बहुत सारा डेटा पैदा होता है।"
+    },
+    {
+      "title": "व्यवहार का विश्लेषण",
+      "image": "AI analytics center, data graphs, behavior patterns. Digital data connections form patterns across an advanced AI analytics dashboard.",
+      "motion": "Digital data connections form patterns across an advanced AI analytics dashboard. Camera: Smooth Digital Screen Pan Mood/audio: Electronic analytical tones. Narration: AI इस डेटा का विश्लेषण करके इंसानों के व्यवहार से जुड़े पैटर्न पहचान सकता है।",
+      "duration": 7,
+      "scene_number": 43,
+      "start_time": 268,
+      "end_time": 275,
+      "scene_name": "व्यवहार का विश्लेषण",
+      "camera_angle": "Smooth Digital Screen Pan",
+      "camera": {
+        "shot_type": "",
+        "angle": "",
+        "movement": "pan"
+      },
+      "timestamp": {
+        "start": "04:28",
+        "end": "04:35"
+      },
+      "visual_assets": [
+        "AI analytics center",
+        "data graphs",
+        "behavior patterns"
+      ],
+      "character_actions": "Digital data connections form patterns across an advanced AI analytics dashboard.",
+      "on_screen_text": "",
+      "audio_cues": "Electronic analytical tones. Narration: AI इस डेटा का विश्लेषण करके इंसानों के व्यवहार से जुड़े पैटर्न पहचान सकता है।"
+    },
+    {
+      "title": "गलत हाथों में तकनीक",
+      "image": "Anonymous figure, surveillance monitors, dark control room. An anonymous figure monitors multiple screens from a dark surveillance room.",
+      "motion": "An anonymous figure monitors multiple screens from a dark surveillance room. Camera: Slow Cinematic Reveal Mood/audio: Psychological-thriller ambience. Narration: लेकिन गलत हाथों में यही तकनीक आपकी निजता के लिए बड़ा खतरा बन सकती है।",
+      "duration": 7,
+      "scene_number": 44,
+      "start_time": 275,
+      "end_time": 282,
+      "scene_name": "गलत हाथों में तकनीक",
+      "camera_angle": "Slow Cinematic Reveal",
+      "camera": {
+        "shot_type": "",
+        "angle": "",
+        "movement": ""
+      },
+      "timestamp": {
+        "start": "04:35",
+        "end": "04:42"
+      },
+      "visual_assets": [
+        "Anonymous figure",
+        "surveillance monitors",
+        "dark control room"
+      ],
+      "character_actions": "An anonymous figure monitors multiple screens from a dark surveillance room.",
+      "on_screen_text": "",
+      "audio_cues": "Psychological-thriller ambience. Narration: लेकिन गलत हाथों में यही तकनीक आपकी निजता के लिए बड़ा खतरा बन सकती है।"
+    },
+    {
+      "title": "हर गतिविधि पर नजर",
+      "image": "Crowded futuristic city, CCTV cameras, facial-recognition overlays. Surveillance cameras scan pedestrians as subtle facial-recognition overlays appear.",
+      "motion": "Surveillance cameras scan pedestrians as subtle facial-recognition overlays appear. Camera: High-angle Aerial Tracking Shot Mood/audio: Electronic scanning effects. Narration: जहां आपकी हर गतिविधि का विश्लेषण किया जा रहा हो।",
+      "duration": 6,
+      "scene_number": 45,
+      "start_time": 282,
+      "end_time": 288,
+      "scene_name": "हर गतिविधि पर नजर",
+      "camera_angle": "High-angle Aerial Tracking Shot",
+      "camera": {
+        "shot_type": "aerial",
+        "angle": "",
+        "movement": "tracking"
+      },
+      "timestamp": {
+        "start": "04:42",
+        "end": "04:48"
+      },
+      "visual_assets": [
+        "Crowded futuristic city",
+        "CCTV cameras",
+        "facial-recognition overlays"
+      ],
+      "character_actions": "Surveillance cameras scan pedestrians as subtle facial-recognition overlays appear.",
+      "on_screen_text": "",
+      "audio_cues": "Electronic scanning effects. Narration: जहां आपकी हर गतिविधि का विश्लेषण किया जा रहा हो।"
+    },
+    {
+      "title": "निजता का सवाल",
+      "image": "Isolated human silhouette, digital eyes, surveillance screens. Digital eyes illuminate one by one as the camera moves away from an isolated human.",
+      "motion": "Digital eyes illuminate one by one as the camera moves away from an isolated human. Camera: Slow Dramatic Pull-back Mood/audio: Deep suspense drone. Narration: हमारी जिंदगी को समझने और उस जानकारी का इस्तेमाल करने का अधिकार आखिर किसके पास होना चाहिए?",
+      "duration": 7,
+      "scene_number": 46,
+      "start_time": 288,
+      "end_time": 295,
+      "scene_name": "निजता का सवाल",
+      "camera_angle": "Slow Dramatic Pull-back",
+      "camera": {
+        "shot_type": "",
+        "angle": "",
+        "movement": ""
+      },
+      "timestamp": {
+        "start": "04:48",
+        "end": "04:55"
+      },
+      "visual_assets": [
+        "Isolated human silhouette",
+        "digital eyes",
+        "surveillance screens"
+      ],
+      "character_actions": "Digital eyes illuminate one by one as the camera moves away from an isolated human.",
+      "on_screen_text": "",
+      "audio_cues": "Deep suspense drone. Narration: हमारी जिंदगी को समझने और उस जानकारी का इस्तेमाल करने का अधिकार आखिर किसके पास होना चाहिए?"
+    },
+    {
+      "title": "सबसे बड़ा सवाल",
+      "image": "AI research laboratory, scientist, large digital display. A scientist slowly approaches an enormous AI research display.",
+      "motion": "A scientist slowly approaches an enormous AI research display. Camera: Slow Rear Tracking Shot Mood/audio: Deep laboratory ambience. Narration: और अब आता है सबसे बड़ा सवाल।",
+      "duration": 6,
+      "scene_number": 47,
+      "start_time": 295,
+      "end_time": 301,
+      "scene_name": "सबसे बड़ा सवाल",
+      "camera_angle": "Slow Rear Tracking Shot",
+      "camera": {
+        "shot_type": "",
+        "angle": "",
+        "movement": "tracking"
+      },
+      "timestamp": {
+        "start": "04:55",
+        "end": "05:01"
+      },
+      "visual_assets": [
+        "AI research laboratory",
+        "scientist",
+        "large digital display"
+      ],
+      "character_actions": "A scientist slowly approaches an enormous AI research display.",
+      "on_screen_text": "",
+      "audio_cues": "Deep laboratory ambience. Narration: और अब आता है सबसे बड़ा सवाल।"
+    },
+    {
+      "title": "हम क्या बना रहे हैं?",
+      "image": "Giant neural network, digital brain, dark laboratory. An intricate glowing digital brain pulses with interconnected neural pathways.",
+      "motion": "An intricate glowing digital brain pulses with interconnected neural pathways. Camera: Slow Orbital Movement Mood/audio: Low electronic pulses. Narration: क्या हम वास्तव में समझते हैं कि हम किस तरह की बुद्धिमत्ता का निर्माण कर रहे हैं?",
+      "duration": 6,
+      "scene_number": 48,
+      "start_time": 301,
+      "end_time": 307,
+      "scene_name": "हम क्या बना रहे हैं?",
+      "camera_angle": "Slow Orbital Movement",
+      "camera": {
+        "shot_type": "",
+        "angle": "",
+        "movement": ""
+      },
+      "timestamp": {
+        "start": "05:01",
+        "end": "05:07"
+      },
+      "visual_assets": [
+        "Giant neural network",
+        "digital brain",
+        "dark laboratory"
+      ],
+      "character_actions": "An intricate glowing digital brain pulses with interconnected neural pathways.",
+      "on_screen_text": "",
+      "audio_cues": "Low electronic pulses. Narration: क्या हम वास्तव में समझते हैं कि हम किस तरह की बुद्धिमत्ता का निर्माण कर रहे हैं?"
+    },
+    {
+      "title": "विशाल डेटा",
+      "image": "Data particles, AI neural network, glowing connections. Millions of data particles flow into a neural network and activate connected nodes.",
+      "motion": "Millions of data particles flow into a neural network and activate connected nodes. Camera: Digital Fly-through Mood/audio: Digital processing effects. Narration: आज के AI मॉडल विशाल मात्रा में डेटा से पैटर्न सीखते हैं।",
+      "duration": 6,
+      "scene_number": 49,
+      "start_time": 307,
+      "end_time": 313,
+      "scene_name": "विशाल डेटा",
+      "camera_angle": "Digital Fly-through",
+      "camera": {
+        "shot_type": "",
+        "angle": "",
+        "movement": ""
+      },
+      "timestamp": {
+        "start": "05:07",
+        "end": "05:13"
+      },
+      "visual_assets": [
+        "Data particles",
+        "AI neural network",
+        "glowing connections"
+      ],
+      "character_actions": "Millions of data particles flow into a neural network and activate connected nodes.",
+      "on_screen_text": "",
+      "audio_cues": "Digital processing effects. Narration: आज के AI मॉडल विशाल मात्रा में डेटा से पैटर्न सीखते हैं।"
+    },
+    {
+      "title": "जटिल प्रक्रियाएं",
+      "image": "Neural-network layers, interconnected pathways, digital nodes. The camera travels through complex layers of interconnected neural pathways.",
+      "motion": "The camera travels through complex layers of interconnected neural pathways. Camera: Slow Macro Fly-through Mood/audio: Mysterious electronic drone. Narration: उनके अंदर होने वाली हर प्रक्रिया को समझना हमेशा आसान नहीं होता।",
+      "duration": 6,
+      "scene_number": 50,
+      "start_time": 313,
+      "end_time": 319,
+      "scene_name": "जटिल प्रक्रियाएं",
+      "camera_angle": "Slow Macro Fly-through",
+      "camera": {
+        "shot_type": "close-up",
+        "angle": "",
+        "movement": ""
+      },
+      "timestamp": {
+        "start": "05:13",
+        "end": "05:19"
+      },
+      "visual_assets": [
+        "Neural-network layers",
+        "interconnected pathways",
+        "digital nodes"
+      ],
+      "character_actions": "The camera travels through complex layers of interconnected neural pathways.",
+      "on_screen_text": "",
+      "audio_cues": "Mysterious electronic drone. Narration: उनके अंदर होने वाली हर प्रक्रिया को समझना हमेशा आसान नहीं होता।"
+    },
+    {
+      "title": "विशेषज्ञों की चुनौती",
+      "image": "AI researchers, research laboratory, computer displays. Researchers examine complex AI visualizations and discuss unexpected patterns.",
+      "motion": "Researchers examine complex AI visualizations and discuss unexpected patterns. Camera: Slow Lateral Tracking Shot Mood/audio: Quiet research laboratory ambience. Narration: यहां तक कि उन्हें बनाने वाले विशेषज्ञ भी...",
+      "duration": 6,
+      "scene_number": 51,
+      "start_time": 319,
+      "end_time": 325,
+      "scene_name": "विशेषज्ञों की चुनौती",
+      "camera_angle": "Slow Lateral Tracking Shot",
+      "camera": {
+        "shot_type": "",
+        "angle": "",
+        "movement": "tracking"
+      },
+      "timestamp": {
+        "start": "05:19",
+        "end": "05:25"
+      },
+      "visual_assets": [
+        "AI researchers",
+        "research laboratory",
+        "computer displays"
+      ],
+      "character_actions": "Researchers examine complex AI visualizations and discuss unexpected patterns.",
+      "on_screen_text": "",
+      "audio_cues": "Quiet research laboratory ambience. Narration: यहां तक कि उन्हें बनाने वाले विशेषज्ञ भी..."
+    },
+    {
+      "title": "अनिश्चित प्रतिक्रिया",
+      "image": "AI response interface, diagnostic visualization, computer monitor. An AI system displays an unexpected response while diagnostic pathways animate.",
+      "motion": "An AI system displays an unexpected response while diagnostic pathways animate. Camera: Computer Screen Close-up Mood/audio: Subtle digital warning. Narration: किसी विशेष परिस्थिति में मॉडल ने कोई खास जवाब क्यों दिया।",
+      "duration": 6,
+      "scene_number": 52,
+      "start_time": 325,
+      "end_time": 331,
+      "scene_name": "अनिश्चित प्रतिक्रिया",
+      "camera_angle": "Computer Screen Close-up",
+      "camera": {
+        "shot_type": "close-up",
+        "angle": "",
+        "movement": ""
+      },
+      "timestamp": {
+        "start": "05:25",
+        "end": "05:31"
+      },
+      "visual_assets": [
+        "AI response interface",
+        "diagnostic visualization",
+        "computer monitor"
+      ],
+      "character_actions": "An AI system displays an unexpected response while diagnostic pathways animate.",
+      "on_screen_text": "",
+      "audio_cues": "Subtle digital warning. Narration: किसी विशेष परिस्थिति में मॉडल ने कोई खास जवाब क्यों दिया।"
+    },
+    {
+      "title": "सुरक्षा की चुनौती",
+      "image": "Cybersecurity specialists, monitoring displays, warning indicators. Security specialists examine system monitoring screens as a warning indicator appears.",
+      "motion": "Security specialists examine system monitoring screens as a warning indicator appears. Camera: Medium Tracking Shot Mood/audio: Electronic warning tone. Narration: हम ऐसे सिस्टम को सुरक्षित कैसे रखेंगे...",
+      "duration": 6,
+      "scene_number": 53,
+      "start_time": 331,
+      "end_time": 337,
+      "scene_name": "सुरक्षा की चुनौती",
+      "camera_angle": "Medium Tracking Shot",
+      "camera": {
+        "shot_type": "medium",
+        "angle": "",
+        "movement": "tracking"
+      },
+      "timestamp": {
+        "start": "05:31",
+        "end": "05:37"
+      },
+      "visual_assets": [
+        "Cybersecurity specialists",
+        "monitoring displays",
+        "warning indicators"
+      ],
+      "character_actions": "Security specialists examine system monitoring screens as a warning indicator appears.",
+      "on_screen_text": "",
+      "audio_cues": "Electronic warning tone. Narration: हम ऐसे सिस्टम को सुरक्षित कैसे रखेंगे..."
+    },
+    {
+      "title": "भविष्य की चिंता",
+      "image": "Scientist, AI machine, protective glass. A scientist calmly observes a powerful AI machine operating behind protective glass.",
+      "motion": "A scientist calmly observes a powerful AI machine operating behind protective glass. Camera: Slow Push-in Mood/audio: Suspense music softens. Narration: यह कहना गलत होगा कि AI निश्चित रूप से इंसानों के नियंत्रण से बाहर हो जाएगा।",
+      "duration": 6,
+      "scene_number": 54,
+      "start_time": 337,
+      "end_time": 343,
+      "scene_name": "भविष्य की चिंता",
+      "camera_angle": "Slow Push-in",
+      "camera": {
+        "shot_type": "",
+        "angle": "",
+        "movement": ""
+      },
+      "timestamp": {
+        "start": "05:37",
+        "end": "05:43"
+      },
+      "visual_assets": [
+        "Scientist",
+        "AI machine",
+        "protective glass"
+      ],
+      "character_actions": "A scientist calmly observes a powerful AI machine operating behind protective glass.",
+      "on_screen_text": "",
+      "audio_cues": "Suspense music softens. Narration: यह कहना गलत होगा कि AI निश्चित रूप से इंसानों के नियंत्रण से बाहर हो जाएगा।"
+    },
+    {
+      "title": "सुरक्षा पर शोध",
+      "image": "International AI researchers, digital safety diagrams, research laboratory. Researchers collaborate and examine AI safety simulations on a large display.",
+      "motion": "Researchers collaborate and examine AI safety simulations on a large display. Camera: Smooth Lateral Tracking Shot Mood/audio: Subtle collaborative ambience. Narration: दुनिया भर के शोधकर्ता इस बात पर गंभीरता से काम कर रहे हैं...",
+      "duration": 6,
+      "scene_number": 55,
+      "start_time": 343,
+      "end_time": 349,
+      "scene_name": "सुरक्षा पर शोध",
+      "camera_angle": "Smooth Lateral Tracking Shot",
+      "camera": {
+        "shot_type": "",
+        "angle": "",
+        "movement": "tracking"
+      },
+      "timestamp": {
+        "start": "05:43",
+        "end": "05:49"
+      },
+      "visual_assets": [
+        "International AI researchers",
+        "digital safety diagrams",
+        "research laboratory"
+      ],
+      "character_actions": "Researchers collaborate and examine AI safety simulations on a large display.",
+      "on_screen_text": "",
+      "audio_cues": "Subtle collaborative ambience. Narration: दुनिया भर के शोधकर्ता इस बात पर गंभीरता से काम कर रहे हैं..."
+    },
+    {
+      "title": "जिम्मेदारी",
+      "image": "Human hand, safety control panel, AI interface. A human carefully adjusts a safety control on an advanced AI system.",
+      "motion": "A human carefully adjusts a safety control on an advanced AI system. Camera: Macro Close-up Mood/audio: Soft control-panel click. Narration: उसे सुरक्षित कैसे रखा जाए।",
+      "duration": 6,
+      "scene_number": 56,
+      "start_time": 349,
+      "end_time": 355,
+      "scene_name": "जिम्मेदारी",
+      "camera_angle": "Macro Close-up",
+      "camera": {
+        "shot_type": "close-up",
+        "angle": "",
+        "movement": ""
+      },
+      "timestamp": {
+        "start": "05:49",
+        "end": "05:55"
+      },
+      "visual_assets": [
+        "Human hand",
+        "safety control panel",
+        "AI interface"
+      ],
+      "character_actions": "A human carefully adjusts a safety control on an advanced AI system.",
+      "on_screen_text": "",
+      "audio_cues": "Soft control-panel click. Narration: उसे सुरक्षित कैसे रखा जाए।"
+    },
+    {
+      "title": "नियंत्रण का अर्थ",
+      "image": "Human scientist, humanoid robot, modern research facility. A human scientist and a humanoid robot stand facing each other in a balanced composition.",
+      "motion": "A human scientist and a humanoid robot stand facing each other in a balanced composition. Camera: Symmetrical Wide Shot, slow dolly Mood/audio: Emotional cinematic build. Narration: क्योंकि तकनीक का विकास तभी सही मायने में उपयोगी है, जब उसके साथ जिम्मेदारी भी बढ़े।",
+      "duration": 10,
+      "scene_number": 57,
+      "start_time": 355,
+      "end_time": 365,
+      "scene_name": "नियंत्रण का अर्थ",
+      "camera_angle": "Symmetrical Wide Shot, slow dolly",
+      "camera": {
+        "shot_type": "wide",
+        "angle": "",
+        "movement": "dolly"
+      },
+      "timestamp": {
+        "start": "05:55",
+        "end": "06:05"
+      },
+      "visual_assets": [
+        "Human scientist",
+        "humanoid robot",
+        "modern research facility"
+      ],
+      "character_actions": "A human scientist and a humanoid robot stand facing each other in a balanced composition.",
+      "on_screen_text": "",
+      "audio_cues": "Emotional cinematic build. Narration: क्योंकि तकनीक का विकास तभी सही मायने में उपयोगी है, जब उसके साथ जिम्मेदारी भी बढ़े।"
+    },
+    {
+      "title": "एक नई शुरुआत",
+      "image": "Futuristic city, sunrise, human silhouette. A human silhouette watches the sunrise emerging behind a futuristic city.",
+      "motion": "A human silhouette watches the sunrise emerging behind a futuristic city. Camera: Wide Cinematic Dolly-in Mood/audio: Hopeful cinematic ambience. Narration: लेकिन एक बात हमें नहीं भूलनी चाहिए।",
+      "duration": 6,
+      "scene_number": 58,
+      "start_time": 365,
+      "end_time": 371,
+      "scene_name": "एक नई शुरुआत",
+      "camera_angle": "Wide Cinematic Dolly-in",
+      "camera": {
+        "shot_type": "wide",
+        "angle": "",
+        "movement": "dolly"
+      },
+      "timestamp": {
+        "start": "06:05",
+        "end": "06:11"
+      },
+      "visual_assets": [
+        "Futuristic city",
+        "sunrise",
+        "human silhouette"
+      ],
+      "character_actions": "A human silhouette watches the sunrise emerging behind a futuristic city.",
+      "on_screen_text": "",
+      "audio_cues": "Hopeful cinematic ambience. Narration: लेकिन एक बात हमें नहीं भूलनी चाहिए।"
+    },
+    {
+      "title": "AI का सकारात्मक पक्ष",
+      "image": "Human scientist, helpful humanoid robot, research laboratory. A scientist and humanoid robot examine a digital research display together.",
+      "motion": "A scientist and humanoid robot examine a digital research display together. Camera: Medium Tracking Shot Mood/audio: Warm cinematic ambience. Narration: आर्टिफिशियल इंटेलिजेंस सिर्फ खतरा नहीं है।",
+      "duration": 6,
+      "scene_number": 59,
+      "start_time": 371,
+      "end_time": 377,
+      "scene_name": "AI का सकारात्मक पक्ष",
+      "camera_angle": "Medium Tracking Shot",
+      "camera": {
+        "shot_type": "medium",
+        "angle": "",
+        "movement": "tracking"
+      },
+      "timestamp": {
+        "start": "06:11",
+        "end": "06:17"
+      },
+      "visual_assets": [
+        "Human scientist",
+        "helpful humanoid robot",
+        "research laboratory"
+      ],
+      "character_actions": "A scientist and humanoid robot examine a digital research display together.",
+      "on_screen_text": "",
+      "audio_cues": "Warm cinematic ambience. Narration: आर्टिफिशियल इंटेलिजेंस सिर्फ खतरा नहीं है।"
+    },
+    {
+      "title": "नई दवाइयां",
+      "image": "Medical laboratory, scientist, molecular structure visualization. A scientist examines an AI-generated molecular structure on a digital display.",
+      "motion": "A scientist examines an AI-generated molecular structure on a digital display. Camera: Slow Orbital Close-up Mood/audio: Scientific ambient sounds. Narration: यही तकनीक नई दवाइयां खोजने में मदद कर सकती है।",
+      "duration": 6,
+      "scene_number": 60,
+      "start_time": 377,
+      "end_time": 383,
+      "scene_name": "नई दवाइयां",
+      "camera_angle": "Slow Orbital Close-up",
+      "camera": {
+        "shot_type": "close-up",
+        "angle": "",
+        "movement": ""
+      },
+      "timestamp": {
+        "start": "06:17",
+        "end": "06:23"
+      },
+      "visual_assets": [
+        "Medical laboratory",
+        "scientist",
+        "molecular structure visualization"
+      ],
+      "character_actions": "A scientist examines an AI-generated molecular structure on a digital display.",
+      "on_screen_text": "",
+      "audio_cues": "Scientific ambient sounds. Narration: यही तकनीक नई दवाइयां खोजने में मदद कर सकती है।"
+    },
+    {
+      "title": "बीमारी की पहचान",
+      "image": "Doctor, medical imaging screen, modern hospital. A doctor carefully examines AI-assisted medical imaging on a computer screen.",
+      "motion": "A doctor carefully examines AI-assisted medical imaging on a computer screen. Camera: Over-the-Shoulder Close-up Mood/audio: Quiet hospital ambience. Narration: बीमारियों की पहचान को बेहतर बना सकती है।",
+      "duration": 6,
+      "scene_number": 61,
+      "start_time": 383,
+      "end_time": 389,
+      "scene_name": "बीमारी की पहचान",
+      "camera_angle": "Over-the-Shoulder Close-up",
+      "camera": {
+        "shot_type": "close-up",
+        "angle": "",
+        "movement": ""
+      },
+      "timestamp": {
+        "start": "06:23",
+        "end": "06:29"
+      },
+      "visual_assets": [
+        "Doctor",
+        "medical imaging screen",
+        "modern hospital"
+      ],
+      "character_actions": "A doctor carefully examines AI-assisted medical imaging on a computer screen.",
+      "on_screen_text": "",
+      "audio_cues": "Quiet hospital ambience. Narration: बीमारियों की पहचान को बेहतर बना सकती है।"
+    },
+    {
+      "title": "शिक्षा का भविष्य",
+      "image": "Young Indian student, AI educational assistant, modern classroom. A student interacts with an AI learning interface and studies digital diagrams.",
+      "motion": "A student interacts with an AI learning interface and studies digital diagrams. Camera: Gentle Tracking Shot Mood/audio: Hopeful soft music. Narration: शिक्षा को आसान बना सकती है।",
+      "duration": 6,
+      "scene_number": 62,
+      "start_time": 389,
+      "end_time": 395,
+      "scene_name": "शिक्षा का भविष्य",
+      "camera_angle": "Gentle Tracking Shot",
+      "camera": {
+        "shot_type": "",
+        "angle": "",
+        "movement": "tracking"
+      },
+      "timestamp": {
+        "start": "06:29",
+        "end": "06:35"
+      },
+      "visual_assets": [
+        "Young Indian student",
+        "AI educational assistant",
+        "modern classroom"
+      ],
+      "character_actions": "A student interacts with an AI learning interface and studies digital diagrams.",
+      "on_screen_text": "",
+      "audio_cues": "Hopeful soft music. Narration: शिक्षा को आसान बना सकती है।"
+    },
+    {
+      "title": "वैज्ञानिक खोजें",
+      "image": "Space research center, planet visualization, scientists. Scientists examine a rotating digital planetary model and scientific visualizations.",
+      "motion": "Scientists examine a rotating digital planetary model and scientific visualizations. Camera: Wide Cinematic Pan Mood/audio: Inspirational orchestral ambience. Narration: और ऐसी वैज्ञानिक खोजों में मदद कर सकती है...",
+      "duration": 6,
+      "scene_number": 63,
+      "start_time": 395,
+      "end_time": 401,
+      "scene_name": "वैज्ञानिक खोजें",
+      "camera_angle": "Wide Cinematic Pan",
+      "camera": {
+        "shot_type": "wide",
+        "angle": "",
+        "movement": "pan"
+      },
+      "timestamp": {
+        "start": "06:35",
+        "end": "06:41"
+      },
+      "visual_assets": [
+        "Space research center",
+        "planet visualization",
+        "scientists"
+      ],
+      "character_actions": "Scientists examine a rotating digital planetary model and scientific visualizations.",
+      "on_screen_text": "",
+      "audio_cues": "Inspirational orchestral ambience. Narration: और ऐसी वैज्ञानिक खोजों में मदद कर सकती है..."
+    },
+    {
+      "title": "असली सवाल",
+      "image": "Human silhouette, helpful robot, large neural network. A human stands between a helpful robot and a giant AI network.",
+      "motion": "A human stands between a helpful robot and a giant AI network. Camera: Slow 180-degree Orbit Mood/audio: Thought-provoking cinematic ambience. Narration: तो असली दुश्मन AI नहीं है। असली सवाल है...",
+      "duration": 6,
+      "scene_number": 64,
+      "start_time": 401,
+      "end_time": 407,
+      "scene_name": "असली सवाल",
+      "camera_angle": "Slow 180-degree Orbit",
+      "camera": {
+        "shot_type": "",
+        "angle": "",
+        "movement": ""
+      },
+      "timestamp": {
+        "start": "06:41",
+        "end": "06:47"
+      },
+      "visual_assets": [
+        "Human silhouette",
+        "helpful robot",
+        "large neural network"
+      ],
+      "character_actions": "A human stands between a helpful robot and a giant AI network.",
+      "on_screen_text": "",
+      "audio_cues": "Thought-provoking cinematic ambience. Narration: तो असली दुश्मन AI नहीं है। असली सवाल है..."
+    },
+    {
+      "title": "कौन नियंत्रित करता है?",
+      "image": "Technology leaders, scientists, AI control interface, boardroom. A group of researchers and technology leaders discuss an AI control interface.",
+      "motion": "A group of researchers and technology leaders discuss an AI control interface. Camera: Slow Circular Dolly Mood/audio: Low dramatic orchestral pulse. Narration: हम इसका निर्माण कैसे कर रहे हैं? इसे नियंत्रित कौन कर रहा है?",
+      "duration": 6,
+      "scene_number": 65,
+      "start_time": 407,
+      "end_time": 413,
+      "scene_name": "कौन नियंत्रित करता है?",
+      "camera_angle": "Slow Circular Dolly",
+      "camera": {
+        "shot_type": "",
+        "angle": "",
+        "movement": "dolly"
+      },
+      "timestamp": {
+        "start": "06:47",
+        "end": "06:53"
+      },
+      "visual_assets": [
+        "Technology leaders",
+        "scientists",
+        "AI control interface",
+        "boardroom"
+      ],
+      "character_actions": "A group of researchers and technology leaders discuss an AI control interface.",
+      "on_screen_text": "",
+      "audio_cues": "Low dramatic orchestral pulse. Narration: हम इसका निर्माण कैसे कर रहे हैं? इसे नियंत्रित कौन कर रहा है?"
+    },
+    {
+      "title": "जिम्मेदारी किसकी?",
+      "image": "Human figure, massive AI infrastructure, dark futuristic environment. A single human faces a massive AI infrastructure, emphasizing the scale of responsibility.",
+      "motion": "A single human faces a massive AI infrastructure, emphasizing the scale of responsibility. Camera: Slow Pull-back, Wide Shot Mood/audio: Deep cinematic drone. Narration: इससे फायदा किसे मिल रहा है? और अगर कुछ गलत होता है, तो जिम्मेदार कौन होगा?",
+      "duration": 6,
+      "scene_number": 66,
+      "start_time": 413,
+      "end_time": 419,
+      "scene_name": "जिम्मेदारी किसकी?",
+      "camera_angle": "Slow Pull-back, Wide Shot",
+      "camera": {
+        "shot_type": "wide",
+        "angle": "",
+        "movement": ""
+      },
+      "timestamp": {
+        "start": "06:53",
+        "end": "06:59"
+      },
+      "visual_assets": [
+        "Human figure",
+        "massive AI infrastructure",
+        "dark futuristic environment"
+      ],
+      "character_actions": "A single human faces a massive AI infrastructure, emphasizing the scale of responsibility.",
+      "on_screen_text": "",
+      "audio_cues": "Deep cinematic drone. Narration: इससे फायदा किसे मिल रहा है? और अगर कुछ गलत होता है, तो जिम्मेदार कौन होगा?"
+    },
+    {
+      "title": "मानव इतिहास का मोड़",
+      "image": "Humanity, futuristic observation platform, advanced city skyline. The camera rises above a group of humans overlooking a futuristic city.",
+      "motion": "The camera rises above a group of humans overlooking a futuristic city. Camera: Crane-up, Epic Wide Shot Mood/audio: Inspirational orchestral rise. Narration: हम मानव इतिहास के एक ऐसे मोड़ पर खड़े हैं...",
+      "duration": 6,
+      "scene_number": 67,
+      "start_time": 419,
+      "end_time": 425,
+      "scene_name": "मानव इतिहास का मोड़",
+      "camera_angle": "Crane-up, Epic Wide Shot",
+      "camera": {
+        "shot_type": "wide",
+        "angle": "",
+        "movement": ""
+      },
+      "timestamp": {
+        "start": "06:59",
+        "end": "07:05"
+      },
+      "visual_assets": [
+        "Humanity",
+        "futuristic observation platform",
+        "advanced city skyline"
+      ],
+      "character_actions": "The camera rises above a group of humans overlooking a futuristic city.",
+      "on_screen_text": "",
+      "audio_cues": "Inspirational orchestral rise. Narration: हम मानव इतिहास के एक ऐसे मोड़ पर खड़े हैं..."
+    },
+    {
+      "title": "इंसान और मशीन",
+      "image": "Diverse humans, humanoid robots, sustainable futuristic city. Humans and robots work together and move naturally through a futuristic city.",
+      "motion": "Humans and robots work together and move naturally through a futuristic city. Camera: Wide Tracking Shot Mood/audio: Hopeful cinematic music. Narration: शायद आने वाले समय में इंसान और मशीन एक साथ काम करेंगे।",
+      "duration": 6,
+      "scene_number": 68,
+      "start_time": 425,
+      "end_time": 431,
+      "scene_name": "इंसान और मशीन",
+      "camera_angle": "Wide Tracking Shot",
+      "camera": {
+        "shot_type": "wide",
+        "angle": "",
+        "movement": "tracking"
+      },
+      "timestamp": {
+        "start": "07:05",
+        "end": "07:11"
+      },
+      "visual_assets": [
+        "Diverse humans",
+        "humanoid robots",
+        "sustainable futuristic city"
+      ],
+      "character_actions": "Humans and robots work together and move naturally through a futuristic city.",
+      "on_screen_text": "",
+      "audio_cues": "Hopeful cinematic music. Narration: शायद आने वाले समय में इंसान और मशीन एक साथ काम करेंगे।"
+    },
+    {
+      "title": "अंतिम चेतावनी",
+      "image": "Human hand, AI control console, glowing neural core. A human hand approaches an AI control interface and pauses before making a decision.",
+      "motion": "A human hand approaches an AI control interface and pauses before making a decision. Camera: Extreme Close-up, slow push-in Mood/audio: Emotional cinematic tension. Narration: मशीन कितनी भी बुद्धिमान क्यों न हो जाए, इंसान को अपने भविष्य के फैसलों पर अपना नियंत्रण नहीं खोना चाहिए।",
+      "duration": 6,
+      "scene_number": 69,
+      "start_time": 431,
+      "end_time": 437,
+      "scene_name": "अंतिम चेतावनी",
+      "camera_angle": "Extreme Close-up, slow push-in",
+      "camera": {
+        "shot_type": "close-up",
+        "angle": "",
+        "movement": ""
+      },
+      "timestamp": {
+        "start": "07:11",
+        "end": "07:17"
+      },
+      "visual_assets": [
+        "Human hand",
+        "AI control console",
+        "glowing neural core"
+      ],
+      "character_actions": "A human hand approaches an AI control interface and pauses before making a decision.",
+      "on_screen_text": "",
+      "audio_cues": "Emotional cinematic tension. Narration: मशीन कितनी भी बुद्धिमान क्यों न हो जाए, इंसान को अपने भविष्य के फैसलों पर अपना नियंत्रण नहीं खोना चाहिए।"
+    },
+    {
+      "title": "Future Unfiltered - The Final Message",
+      "image": "Planet Earth, glowing neural network, deep black space, channel logo. The camera pulls away from Earth as glowing digital neural connections spread around the planet, followed by a cinematic fade to black.",
+      "motion": "The camera pulls away from Earth as glowing digital neural connections spread around the planet, followed by a cinematic fade to black. Camera: Epic Cosmic Wide Shot, slow pull-back Mood/audio: Epic emotional finale and deep cinematic impact. Narration: क्योंकि भविष्य को सिर्फ देखना काफी नहीं है... उसे समझना भी जरूरी है। FUTURE UNFILTERED। भविष्य। बिना किसी पर्दे के।",
+      "duration": 8,
+      "scene_number": 70,
+      "start_time": 437,
+      "end_time": 445,
+      "scene_name": "Future Unfiltered - The Final Message",
+      "camera_angle": "Epic Cosmic Wide Shot, slow pull-back",
+      "camera": {
+        "shot_type": "wide",
+        "angle": "",
+        "movement": ""
+      },
+      "timestamp": {
+        "start": "07:17",
+        "end": "07:25"
+      },
+      "visual_assets": [
+        "Planet Earth",
+        "glowing neural network",
+        "deep black space",
+        "channel logo"
+      ],
+      "character_actions": "The camera pulls away from Earth as glowing digital neural connections spread around the planet, followed by a cinematic fade to black.",
+      "on_screen_text": "FUTURE UNFILTERED | भविष्य। बिना किसी पर्दे के।",
+      "audio_cues": "Epic emotional finale and deep cinematic impact. Narration: क्योंकि भविष्य को सिर्फ देखना काफी नहीं है... उसे समझना भी जरूरी है। FUTURE UNFILTERED। भविष्य। बिना किसी पर्दे के।"
+    }
+  ],
+  "target_audience": "General audience, technology enthusiasts, global viewers",
+  "channel": "FUTURE UNFILTERED",
+  "format": "16:9",
+  "project_title": "AI का काला सच - क्या इंसान अपनी ही बनाई मशीन का गुलाम बन जाएगा?",
+  "total_duration": "07:25",
+  "importMeta": {
+    "source": "json-import",
+    "importedAt": "2026-12-19T09:10:35.332Z",
+    "sceneCount": 70
+  },
+  "display_name": "AI का काला सच - क्या इंसान अपनी ही बनाई मशीन का गुलाम बन जाएगा?",
+  "folder_name": "ai_51cb75052abc"
+}

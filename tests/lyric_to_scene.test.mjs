@@ -3,7 +3,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import lts from "../lib/lyric_to_scene.mjs";
-const { parseLyrics, planScenesFromLyrics, buildAssetMaps, analyzeLine, buildCinematicDirection, planAndCompileScenes } = lts;
+const { parseLyrics, planScenesFromLyrics, buildAssetMaps, analyzeLine, buildCinematicDirection, planAndCompileScenes, buildReferenceRegistry, validateReferenceConsistency } = lts;
 
 // ---------------------------------------------------------------------------
 // 1. parseLyrics
@@ -280,4 +280,138 @@ test("planAndCompileScenes handles zero-reference abstract scenes", async () => 
       assert.equal(result.verification.loadImageCount, 0);
     }
   }
+});
+
+// ---------------------------------------------------------------------------
+// 7. Reference image consistency
+// ---------------------------------------------------------------------------
+
+test("buildReferenceRegistry maps each approved asset to its reference file", () => {
+  const board = {
+    assetProduction: {
+      assets: [
+        { id: "CHAR_001", type: "character", name: "Lord Shiva", status: "approved", reference: "lord_shiva_v2.png" },
+        { id: "LOC_001", type: "location", name: "Kailash Peak", status: "approved", reference: "kailash_v1.png" },
+        { id: "OBJ_001", type: "object", name: "Trishul", status: "approved", reference: "trishul_v1.png" },
+        { id: "SKIP_001", type: "object", name: "Not Approved", status: "review", reference: "skip.png" },
+      ],
+    },
+  };
+  const registry = lts.buildReferenceRegistry(board);
+  assert.equal(registry.get("CHAR_001"), "lord_shiva_v2.png");
+  assert.equal(registry.get("LOC_001"), "kailash_v1.png");
+  assert.equal(registry.get("OBJ_001"), "trishul_v1.png");
+  assert.equal(registry.get("SKIP_001"), undefined, "non-approved assets are not in the registry");
+  assert.equal(registry.get("NOPE_99"), undefined, "unknown asset is not in the registry");
+});
+
+test("buildReferenceRegistry returns empty map for null board", () => {
+  const registry = lts.buildReferenceRegistry(null);
+  assert.ok(registry instanceof Map);
+  assert.equal(registry.size, 0);
+});
+
+test("validateReferenceConsistency passes when all scenes use same file per asset", () => {
+  const registry = new Map([
+    ["CHAR_001", "lord_shiva_v2.png"],
+    ["LOC_001", "kailash_v1.png"],
+  ]);
+  const scenes = [
+    {
+      sceneNumber: 1,
+      referenceAssetIds: ["CHAR_001", "LOC_001"],
+      _semantics: { referenceImages: [
+        { asset_id: "CHAR_001", path: "lord_shiva_v2.png" },
+        { asset_id: "LOC_001", path: "kailash_v1.png" },
+      ] },
+    },
+    {
+      sceneNumber: 2,
+      referenceAssetIds: ["CHAR_001"],
+      _semantics: { referenceImages: [
+        { asset_id: "CHAR_001", path: "lord_shiva_v2.png" },
+      ] },
+    },
+  ];
+  const result = lts.validateReferenceConsistency(scenes, registry);
+  assert.equal(result.consistent, true);
+  assert.deepEqual(result.violations, []);
+});
+
+test("validateReferenceConsistency catches the same asset using different files", () => {
+  const registry = new Map([
+    ["CHAR_001", "lord_shiva_v2.png"],
+  ]);
+  const scenes = [
+    {
+      sceneNumber: 1,
+      referenceAssetIds: ["CHAR_001"],
+      _semantics: { referenceImages: [
+        { asset_id: "CHAR_001", path: "lord_shiva_v2.png" },
+      ] },
+    },
+    {
+      sceneNumber: 2,
+      referenceAssetIds: ["CHAR_001"],
+      _semantics: { referenceImages: [
+        { asset_id: "CHAR_001", path: "lord_shiva_v3.png" }, // different version!
+      ] },
+    },
+  ];
+  const result = lts.validateReferenceConsistency(scenes, registry);
+  assert.equal(result.consistent, false);
+  assert.equal(result.violations.length, 1);
+  assert.equal(result.violations[0].assetId, "CHAR_001");
+  assert.ok(result.violations[0].filenames.includes("lord_shiva_v2.png"));
+  assert.ok(result.violations[0].filenames.includes("lord_shiva_v3.png"));
+  assert.ok(result.violations[0].scenes.includes(1));
+  assert.ok(result.violations[0].scenes.includes(2));
+});
+
+test("planScenesFromLyrics uses the same reference file for an asset across all scenes", () => {
+  const board = {
+    blueprint: {
+      characters: [{ character_id: "lord_shiva", name: "Lord Shiva" }],
+      locations: [{ location_id: "kailash_peak", name: "Kailash Peak" }],
+      objects: [{ object_id: "trishul", name: "Trishul" }, { object_id: "damaru", name: "Damaru" }],
+    },
+    assetProduction: {
+      assets: [
+        { id: "CHAR_001", type: "character", name: "Lord Shiva", blueprint_id: "lord_shiva",
+          status: "approved", reference: "lord_shiva_v2.png", version: 2 },
+        { id: "LOC_001", type: "location", name: "Kailash Peak", blueprint_id: "kailash_peak",
+          status: "approved", reference: "kailash_v1.png", version: 1 },
+        { id: "OBJ_001", type: "object", name: "Trishul", blueprint_id: "trishul",
+          status: "approved", reference: "trishul_v1.png", version: 1 },
+        { id: "OBJ_002", type: "object", name: "Damaru", blueprint_id: "damaru",
+          status: "approved", reference: "damaru_v1.png", version: 1 },
+      ],
+    },
+  };
+  // Shiva + Kailash + Trishul in scene 1, Shiva + Damaru in scene 2
+  const scenes = planScenesFromLyrics(
+    "लॉर्ड शिव कैलाश पर्वत पर त्रिशूल लेकर खड़े हैं।\nलॉर्ड शिव डमरू बजा रहे हैं।",
+    board,
+    { language: "hi", sceneSeconds: 4, maxScenes: 5 },
+  );
+  assert.ok(scenes.length >= 2);
+
+  // Collect every reference image used per asset ID across all scenes
+  const assetToFiles = {};
+  for (const s of scenes) {
+    for (const img of s._semantics.referenceImages) {
+      if (!assetToFiles[img.asset_id]) assetToFiles[img.asset_id] = new Set();
+      assetToFiles[img.asset_id].add(img.path);
+    }
+  }
+
+  // Each asset ID must map to exactly ONE filename across all scenes
+  for (const [assetId, files] of Object.entries(assetToFiles)) {
+    assert.equal(files.size, 1, `Asset ${assetId} used ${files.size} different files: ${[...files].join(", ")}`);
+  }
+
+  // Validate via the consistency checker
+  const registry = lts.buildReferenceRegistry(board);
+  const consistency = lts.validateReferenceConsistency(scenes, registry);
+  assert.equal(consistency.consistent, true, `Inconsistency: ${JSON.stringify(consistency.violations)}`);
 });

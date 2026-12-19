@@ -4848,6 +4848,8 @@ export default function DirectorPage({ onOpenProject, onProjectsChanged, onPlann
                     // delays replay the row line by line (title → shots/action
                     // → coverage). Older scenes render static text as before.
                     const typing = !reduceMotion && typingScenes.includes(s.scene_number);
+                    // Scene carries reference image(s): show a green REFERENCE badge so it's easy to spot.
+                    const hasRef = (s as any).referenceAssetIds?.length > 0 || (s as any).reference_images?.length > 0;
                     let typeAt = 0;
                     const typeDelay = (len: number) => {
                       const cur = typeAt;
@@ -4860,6 +4862,11 @@ export default function DirectorPage({ onOpenProject, onProjectsChanged, onPlann
                           <span className="pill" aria-hidden="true" title={`Scene ${s.scene_number} of ${sceneCap}`}>
                             {s.scene_number}/{sceneCap}
                           </span>
+                          {hasRef && (
+                            <span className="pill" style={{ color: "#15803d", borderColor: "#15803d", background: "#f0fdf4" }} title="This scene uses reference image(s)">
+                              REFERENCE
+                            </span>
+                          )}
                           <label className="dir-scene-row-check">
                             <input
                               type="checkbox"
