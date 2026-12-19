@@ -14,8 +14,24 @@ test("audio analysis reports bounded seconds-based estimates and does not fabric
   assert.equal(result.durationSeconds, 4);
   assert.ok(result.bpm === null || (result.bpm >= 60 && result.bpm <= 180));
   assert.ok(result.beatTimes.every(t => t >= 0 && t <= 4));
-  assert.equal(result.vocalActivity.status, "not_estimated");
+  // Honest audio ACTIVITY: "audio" means sound is present (voice OR music) —
+  // never a claim that vocals were detected.
+  assert.equal(result.vocalActivity.status, "estimated");
+  assert.match(result.vocalActivity.note, /voice OR instruments/);
+  assert.ok(result.vocalActivity.segments.length > 0);
+  assert.ok(result.vocalActivity.segments.every(s =>
+    s.start >= 0 && s.end <= 4 && (s.activity === "audio" || s.activity === "low")));
   assert.ok(result.keyEstimate.confidence >= 0 && result.keyEstimate.confidence <= 1);
+});
+
+test("solid activity blocks report all-audio, silence reports none", () => {
+  const rate = 8000;
+  const loud = new Float32Array(rate * 2);
+  for (let i = 0; i < loud.length; i++) loud[i] = Math.sin(i * 0.05) * 0.6;
+  const loudRun = analyzePcm(loud, rate).vocalActivity;
+  assert.ok(loudRun.segments.some(s => s.activity === "audio"));
+  const quiet = analyzePcm(new Float32Array(rate * 2), rate).vocalActivity;
+  assert.ok(!quiet.segments.some(s => s.activity === "audio"));
 });
 
 test("silence yields no confident beat estimate", () => {
@@ -25,13 +41,13 @@ test("silence yields no confident beat estimate", () => {
 });
 
 test("Kids song story prompt receives measured analysis as context", () => {
-  const prompt = buildBiblePrompt({ title: "Rhyme", language: "Hindi", genre: "Kids", visualStyle: "Cartoon", targetSeconds: 10, story: "lyrics", song: { fileName: "rhyme.wav", durationSeconds: 10, hasLyrics: true }, songAnalysis: { mood: "gentle", measured: { signal: { bpm: 92, beatTimes: [0.1, 0.75] } } } });
+  const prompt = buildBiblePrompt({ title: "Rhyme", language: "Hindi", targetSeconds: 10, story: "lyrics", song: { fileName: "rhyme.wav", durationSeconds: 10, hasLyrics: true }, songAnalysis: { mood: "gentle", measured: { signal: { bpm: 92, beatTimes: [0.1, 0.75] } } } });
   assert.match(prompt, /AUDIO ANALYSIS/);
   assert.match(prompt, /"bpm":92/);
 });
 
 test("narration audio keeps story-director framing separate from song rules", () => {
-  const prompt = buildBiblePrompt({ title: "Narrated tale", language: "Hindi", genre: "Kids", visualStyle: "Cartoon", targetSeconds: 20, story: "A child finds a lost puppy and returns it home.", sourceAudio: { fileName: "narration.wav", durationSeconds: 20 }, songAnalysis: { mood: "gentle", narrationStyle: "warm" } });
+  const prompt = buildBiblePrompt({ title: "Narrated tale", language: "Hindi", targetSeconds: 20, story: "A child finds a lost puppy and returns it home.", sourceAudio: { fileName: "narration.wav", durationSeconds: 20 }, songAnalysis: { mood: "gentle", narrationStyle: "warm" } });
   assert.match(prompt, /SOURCE AUDIO: SPOKEN NARRATION \/ DIALOGUE/);
   assert.doesNotMatch(prompt, /SOURCE: SONG \(music video/);
 });

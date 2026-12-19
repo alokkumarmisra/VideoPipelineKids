@@ -12,6 +12,7 @@ import { fileURLToPath } from "node:url";
 import {
   diffScenarios,
   planDelta,
+  timingDelta,
   beatAssetTypes,
   nextVersionNumber,
   latestVersionOf,
@@ -296,6 +297,26 @@ describe("delta versioning", () => {
       [null, null, null, null, null]);
   });
 
+  it("timingDelta detects timing-only edits that planDelta intentionally ignores", () => {
+    const prev = {
+      sequence: [{
+        title: "scene_a", image: "same", motion: "same", duration: 3,
+        scene_number: 1, shot_id: "1-A", shot_number: 1,
+        start_time: 0, end_time: 3, song_start_time: 0, song_end_time: 3,
+      }],
+    };
+    const next = {
+      sequence: [{
+        ...prev.sequence[0], start_time: 0.5, end_time: 3.5,
+        song_start_time: 0.5, song_end_time: 3.5,
+      }],
+    };
+    // Content delta stays empty: no image/clip regeneration is requested.
+    assert.deepEqual(planDelta(prev, next), { ref: false, beats: {} });
+    assert.deepEqual(timingDelta(prev, next), [1]);
+    assert.deepEqual(timingDelta(prev, prev), []);
+  });
+
   it("project_assets stores shot linkage on every write path", () => {
     const srv = fs.readFileSync(path.join(ROOT, "frontend", "server.mjs"), "utf8");
     // Helper exists and is used by the write paths (not hand-rolled per site).
@@ -323,14 +344,13 @@ describe("delta versioning", () => {
     assert.match(srv, /shot_count = EXCLUDED\.shot_count/);
   });
 
-  it("director approve names the project exactly like the story title", () => {
+  it("director approve keeps a space-free project key and the story title for display", () => {
     const srv = fs.readFileSync(path.join(ROOT, "frontend", "server.mjs"), "utf8");
-    // Regression: approve slugified the frozen analyze-time title, so "Rat
-    // story" became minku_story. The project must take the board title
-    // verbatim (spaces allowed, like other display names). Re-migrates
-    // (partial flow) reuse board.scenarioName so the rest lands in the SAME
-    // project — the verbatim-title rule still governs the first approve.
-    assert.match(srv, /board\.scenarioName \|\| String\(board\.input\.title/);
+    // Internal project/output keys are space-free; the visible title remains
+    // verbatim in display_name. Re-migrates reuse the existing project key.
+    assert.match(srv, /const approveTitle = String\(board\.input\.title/);
+    assert.match(srv, /board\.scenarioName \|\| spaceFreeName\(approveTitle\) \|\| id/);
+    assert.match(srv, /config\.display_name = approveTitle/);
     assert.ok(!srv.includes("slug(board.input.title)"), "must not slugify the story title");
     // Boards are renamable before approve.
     assert.match(srv, /board\.input\.title = nt/);

@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { listScenarios, getScenario, getDashboard, saveScenario, deleteScenario, renameScenario, setFavorite, comfyStatus, getHealth, outScenario, folderOf, slugFolder, me, logout, fmtDateTime, listRuns, getTheme, saveTheme, DEFAULT_PRESET_ID, type Engine, type AuthUser, type ImageMode, type RegenSpec, type RunRequest, type VideoFormat, type VideoType } from "./api";
+import { listScenarios, getScenario, getDashboard, listOutputs, saveScenario, deleteScenario, deleteBeatMedia, renameScenario, setFavorite, comfyStatus, getHealth, outScenario, folderOf, slugFolder, me, logout, fmtDateTime, listRuns, directorBoards, directorDisplayId, getTheme, saveTheme, DEFAULT_PRESET_ID, type DirectorBoardMeta, type Engine, type AuthUser, type ImageMode, type RegenSpec, type RunRequest, type VideoFormat, type VideoType } from "./api";
 import type { Beat, Scenario, ScenarioInfo, ComfyStatus, AssetKind, DashboardProject, HealthResponse, Run } from "./types";
 import ScenarioEditor from "./components/ScenarioEditor";
 import GenerateReference from "./components/GenerateReference";
+import DirectorProjectAssets from "./components/DirectorProjectAssets";
+import ReferenceImagesPage from "./components/ReferenceImagesPage";
 import ShotList, { summarizeBoard, type BoardSummary } from "./components/ShotList";
 import RunPanel from "./components/RunPanel";
 import GenerationProgressBar, { emptyProgress, loadPace, loadSongPace, formatDuration, type GenerationProgress } from "./components/GenerationProgressBar";
@@ -14,18 +16,17 @@ import SceneTools from "./components/SceneTools";
 import HomePage from "./components/HomePage";
 import ResourcePage from "./components/ResourcePage";
 import DirectorPage from "./components/DirectorPage";
-import KidsDirectorPage from "./components/KidsDirectorPage";
-import SanskritiKidsPage from "./components/SanskritiKidsPage";
-import StoryPage from "./components/StoryPage";
 import CreateSongPage from "./components/CreateSongPage";
 import DocumentaryPage from "./components/DocumentaryPage";
+import MoviePage from "./components/MoviePage";
 import DatabasePage from "./components/DatabasePage";
 import ComponentsPage from "./components/ComponentsPage";
+import PromptSettingsPage from "./components/PromptSettingsPage";
 import ViewBoundary from "./components/ViewBoundary";
 import Login from "./components/Login";
 import { DialogProvider, useDialog } from "./components/Dialog";
 import { installGlobalDialogDrag } from "./components/draggableDialogs";
-import { IconCheck, IconChevronDown, IconBlocks, IconClapper, IconClipboard, IconDatabase, IconFilm, IconFolder, IconLayers, IconLogOut, IconMic, IconMoon, IconMusic, IconPanel, IconRefresh, IconSearch, IconSparkles, IconStar, IconSun, IconTrash, IconUser, Spinner } from "./components/Icons";
+import { IconCheck, IconChevronDown, IconBlocks, IconClapper, IconClipboard, IconDatabase, IconFilm, IconFolder, IconImage, IconLogOut, IconMic, IconMoon, IconMusic, IconPanel, IconRefresh, IconSearch, IconSparkles, IconStar, IconSun, IconTrash, IconUser, Spinner } from "./components/Icons";
 
 export type Theme = "dark" | "light";
 
@@ -232,11 +233,9 @@ export default function App() {
       root.style.setProperty("--glow-2", hexToRgba(themeColor, 0.08));
       root.style.setProperty("--glow-3", hexToRgba(themeColor, 0.05));
     }
-    // Persist every change to data/theme.json (fire-and-forget; the file is
-    // re-read on every load / restart until changed again). Skipped until the
-    // initial file load has landed. May 401 before login — the next change
-    // after login retries the write.
-    if (themeReady) {
+    // Persist every change to data/theme.json only after the saved theme has
+    // loaded and the user session is authenticated.
+    if (themeReady && auth) {
       try {
         localStorage.setItem(THEME_DARK_KEY, darkColor);
         localStorage.setItem(THEME_LIGHT_KEY, lightColor);
@@ -246,7 +245,7 @@ export default function App() {
       } catch { /* ignore */ }
       saveTheme({ mode: theme, color: themeColor, darkColor, lightColor, darkBg, lightBg }).catch(() => {});
     }
-  }, [theme, themeColor, darkColor, lightColor, themeReady]);
+  }, [theme, themeColor, darkColor, lightColor, darkBg, lightBg, themeReady, auth]);
 
   // Active-mode background: repaint the page + cards + topbar from the
   // picked base, or remove the overrides so the CSS defaults show.
@@ -335,7 +334,7 @@ export default function App() {
 }
 
 function Studio({ user, onLogout, theme, onToggleTheme, draftBg, draftBtn, onDraftBg, onDraftBtn, onApplyThemeBox, canApplyThemeBox, onResetTheme }: {
-  user: string;
+  user?: string;
   onLogout: () => void;
   theme: Theme;
   onToggleTheme: () => void;
@@ -351,7 +350,12 @@ function Studio({ user, onLogout, theme, onToggleTheme, draftBg, draftBtn, onDra
   const boxBgFallback = theme === "dark" ? DEFAULT_BG_DARK : DEFAULT_BG_LIGHT;
   const boxBtnFallback = theme === "dark" ? DEFAULT_BTN_DARK : DEFAULT_BTN_LIGHT;
   const [scenarios, setScenarios] = useState<ScenarioInfo[]>([]);
-  const [view, setView] = useState<"home" | "workspace" | "resource" | "director" | "kids_director" | "sanskriti_kids" | "story" | "song" | "documentary" | "database" | "components">("home");
+  const [directorHoverOpen, setDirectorHoverOpen] = useState(false);
+  const [directorHoverBoards, setDirectorHoverBoards] = useState<DirectorBoardMeta[]>([]);
+  const [directorProjectProgress, setDirectorProjectProgress] = useState<Record<string, { directorId: string; scenesGenerated: number; scenesTotal: number; shotsGenerated: number; shotsTotal: number; assetsGenerated: number; assetsTotal: number; images: number; videos: number }>>({});
+  const [directorBoardRequest, setDirectorBoardRequest] = useState<{ id: string; nonce: number } | null>(null);
+  const [directorSelectedBoardId, setDirectorSelectedBoardId] = useState<string | null>(null);
+  const [view, setView] = useState<"home" | "workspace" | "resource" | "director" | "movie" | "song" | "documentary" | "database" | "components" | "settings">("home");
   const [name, setName] = useState("");
   const [cfg, setCfg] = useState<Scenario | null>(null);
   const [cfgLoading, setCfgLoading] = useState(false);
@@ -360,6 +364,7 @@ function Studio({ user, onLogout, theme, onToggleTheme, draftBg, draftBtn, onDra
   // `shown` — so clicking another project never blanks/flashes the page: the
   // old project stays mounted until the new config has arrived.
   const [shownName, setShownName] = useState("");
+  const [projectLastUsedAt, setProjectLastUsedAt] = useState<number | null>(null);
   // Last project that FAILED to load ({ name, message }). Rendered as an
   // error banner with Retry — loading used to fail silently (the old content
   // just stayed on screen with no explanation).
@@ -372,16 +377,17 @@ function Studio({ user, onLogout, theme, onToggleTheme, draftBg, draftBtn, onDra
   // content stays mounted (dimmed) until it lands — no blank flash.
   const [draft, setDraft] = useState<{ name: string; config: Scenario; project_id?: number | null } | null>(null);
   const [engine, setEngine] = useState<Engine>("ltx");
-  // The image workflow for EVERY image the app renders (project keyframes and
-  // the Kids library's reference stills). Picked in the header dropdown
-  // and remembered across reloads — the choice travels to the server with
-  // every run (--image-mode).
+  // Image workflow for project keyframes (and the server-side Kids library
+  // stills). Picked in the header dropdown and remembered across reloads —
+  // the choice travels to every run (--image-mode). Default is the FAST
+  // Flux 2 Klein graph; the slower Flux.1-dev reference workflow is still one
+  // dropdown click away for library work.
   const [imageMode, setImageMode] = useState<ImageMode>(() => {
     try {
       const saved = window.localStorage.getItem("cvp.imageMode");
       if (saved === "flux" || saved === "flux_text_image" || saved === "flux_reference_image") return saved;
     } catch { /* private mode / no storage */ }
-    return "flux_reference_image";
+    return "flux";
   });
   useEffect(() => {
     try { window.localStorage.setItem("cvp.imageMode", imageMode); } catch { /* no storage */ }
@@ -718,6 +724,14 @@ function Studio({ user, onLogout, theme, onToggleTheme, draftBg, draftBtn, onDra
       localStorage.setItem("ss-sidebar", o ? "closed" : "open");
       return !o;
     });
+  const openSidebar = () => {
+    setSidebarOpen(true);
+    localStorage.setItem("ss-sidebar", "open");
+  };
+  const openDirectorBoards = () => {
+    setDirectorHoverOpen(true);
+    void directorBoards().then(setDirectorHoverBoards).catch(() => setDirectorHoverBoards([]));
+  };
   // Main vertical menu: icon rail by default, full labels on hover. Pinning
   // keeps it expanded; the choice persists like the other panel toggles.
   const [navPinned, setNavPinned] = useState<boolean>(() => {
@@ -834,6 +848,23 @@ function Studio({ user, onLogout, theme, onToggleTheme, draftBg, draftBtn, onDra
         return next;
       });
       setPendingRun({ nonce: Date.now(), ...first });
+    }
+  };
+
+  const handleBulkDeleteMedia = async (scenario: string, indices: number[]) => {
+    if (!scenario || indices.length === 0) return;
+    const unique = [...new Set(indices)].sort((a, b) => a - b);
+    const ok = await dialog.confirm(
+      `This permanently deletes every generated keyframe image and clip video version for ${unique.length} selected beat${unique.length === 1 ? "" : "s"}. Image prompts, video prompts, reference images, and final cuts are kept.`,
+      { title: `Delete generated media for ${unique.length} beat${unique.length === 1 ? "" : "s"}?`, tone: "error", okText: "Delete media", cancelText: "Keep media" }
+    );
+    if (!ok) return;
+    try {
+      await deleteBeatMedia(scenario, unique);
+      refresh();
+    } catch (e) {
+      await dialog.alert(e instanceof Error ? e.message : String(e), { title: "Could not delete generated media", tone: "error" });
+      throw e;
     }
   };
 
@@ -1069,16 +1100,112 @@ function Studio({ user, onLogout, theme, onToggleTheme, draftBg, draftBtn, onDra
   const byProjectIdDesc = (a: ScenarioInfo, b: ScenarioInfo) =>
     (b.createdAt ?? -1) - (a.createdAt ?? -1)
     || (b.project_id ?? -1) - (a.project_id ?? -1) || b.mtimeMs - a.mtimeMs;
+  // Only positive witnesses link a board to a project: the durable saved-config
+  // id (both DB modes) or a matching integer project id. A stale board
+  // `scenarioName` is never enough — an independent project that happens to
+  // reuse the name must not show up as a Director project.
+  const boardLinkedToProject = (board: DirectorBoardMeta, project: ScenarioInfo) =>
+    (project.project_id != null && board.project_id === project.project_id)
+    || (project.director_board_id != null && String(project.director_board_id) === String(board.id));
+  const directorBoardProjectLabel = (board: DirectorBoardMeta) => {
+    const linked = scenarios.find((project) => boardLinkedToProject(board, project));
+    const name = board.scenarioName || linked?.name || null;
+    return name
+      ? `${directorDisplayId(board.id)} → ${linked?.display_name || name}`
+      : "Project not linked";
+  };
+  const refreshDirectorProjectProgress = useCallback(async () => {
+    try {
+      const [projects, boards, dashboard] = await Promise.all([
+        listScenarios(), directorBoards(), getDashboard().catch(() => null),
+      ]);
+      // Dashboard coverage unions every output-folder generation of a project,
+      // so it still sees media left in an older folder by a partial migration.
+      const dashByName = new Map((dashboard?.projects ?? []).map((p) => [p.name, p]));
+      setDirectorHoverBoards(boards);
+      const linked = new Map<string, DirectorBoardMeta>();
+      for (const project of projects) {
+        const matches = boards.filter((board) => boardLinkedToProject(board, project))
+          .sort((a, b) => Date.parse(String(b.updatedAt || "")) - Date.parse(String(a.updatedAt || "")));
+        if (matches[0]) linked.set(project.name, matches[0]);
+      }
+      const progressRows = await Promise.all([...linked].map(async ([projectName, board]) => {
+        const project = projects.find((candidate) => candidate.name === projectName)!;
+        const d = dashByName.get(projectName);
+        try {
+          const [scenario, outputs] = await Promise.all([
+            getScenario(projectName),
+            Promise.all((["ltx", "wan"] as const).flatMap((engine) => (["landscape", "vertical"] as const).map((format) =>
+              listOutputs(outScenario(folderOf(project, projectName), engine, format))))),
+          ]);
+          const sequence: Beat[] = Array.isArray(scenario.config.sequence) ? scenario.config.sequence : [];
+          const media = sequence.map(() => ({ image: false, video: false }));
+          let hasReference = false;
+          for (const output of outputs) {
+            hasReference ||= Boolean(output.versions?.ref?.length);
+            sequence.forEach((_, i) => {
+              const beat = output.versions?.beats?.[String(i + 1)];
+              if (beat?.keyframe?.length) media[i].image = true;
+              if (beat?.clip?.length) media[i].video = true;
+            });
+          }
+          const sceneShots = new Map<string, number[]>();
+          sequence.forEach((beat, i) => {
+            const n = Number(beat.scene_number);
+            const key = Number.isFinite(n) && n > 0 ? String(n) : String(i + 1);
+            sceneShots.set(key, [...(sceneShots.get(key) ?? []), i]);
+          });
+          const mediaSeen = media.some((shot) => shot.image || shot.video);
+          let images = media.filter((shot) => shot.image).length;
+          let videos = media.filter((shot) => shot.video).length;
+          if (d && !mediaSeen) {
+            // Frozen folder points at a fresh (empty) folder after re-migrate;
+            // the real files live in a sibling generation folder. Dashboard
+            // already counted them from disk across the whole family.
+            images = d.imageCount ?? 0;
+            videos = d.videoCount ?? 0;
+            hasReference ||= !!d.refDone;
+          }
+          const shotsGenerated = mediaSeen
+            ? media.filter((shot) => shot.image && shot.video).length
+            : Math.min(images, videos);
+          const total = sequence.length || board.shots || board.scenes || 0;
+          return [projectName, {
+            directorId: directorDisplayId(board.id),
+            scenesGenerated: mediaSeen
+              ? [...sceneShots.values()].filter((indices) => indices.every((i) => media[i].image && media[i].video)).length
+              : Math.min(sceneShots.size || board.scenes || total, shotsGenerated),
+            scenesTotal: sceneShots.size || board.scenes || 0,
+            shotsGenerated,
+            shotsTotal: total,
+            assetsGenerated: images + videos + (hasReference ? 1 : 0),
+            assetsTotal: total * 2 + 1,
+            images,
+            videos,
+          }] as const;
+        } catch { return [projectName, null] as const; }
+      }));
+      const next: typeof directorProjectProgress = {};
+      for (const [projectName, row] of progressRows) if (row) next[projectName] = row;
+      setDirectorProjectProgress(next);
+    } catch { /* project sidebar remains usable if progress data is unavailable */ }
+  }, []);
+  useEffect(() => {
+    void refreshDirectorProjectProgress();
+    const timer = window.setInterval(() => void refreshDirectorProjectProgress(), 15000);
+    return () => window.clearInterval(timer);
+  }, [refreshDirectorProjectProgress]);
   const refreshScenarios = useCallback(async () => {
     const all = await listScenarios();
     const seq = all.filter((s) => s.isSequence).sort(byProjectIdDesc);
     setScenarios(seq);
+    void refreshDirectorProjectProgress();
     // Best-effort asset counts for the sidebar (never blocks the list).
     getDashboard()
       .then((d) => setDashMap(new Map((d.projects || []).map((p) => [p.name, p]))))
       .catch(() => {});
     return seq;
-  }, []);
+  }, [refreshDirectorProjectProgress]);
 
   // Home -> workspace navigation. The workspace itself is unchanged —
   // opening a project just selects it and switches the view. The nonce
@@ -1089,6 +1216,9 @@ function Studio({ user, onLogout, theme, onToggleTheme, draftBg, draftBtn, onDra
   // uses a stale list (a slug fallback could otherwise point at another
   // project's output dir and show its images/videos on a fresh project).
   const openProject = useCallback((n: string) => {
+    const usedAt = Date.now();
+    setProjectLastUsedAt(usedAt);
+    try { localStorage.setItem(`ss-project-last-used:${n}`, String(usedAt)); } catch { /* storage is optional */ }
     const t = scenarios.find((s) => s.name === n)?.project_type;
     if (t === "AUDIO") {
       setSongProject({ name: n, nonce: Date.now() });
@@ -1447,20 +1577,10 @@ function Studio({ user, onLogout, theme, onToggleTheme, draftBg, draftBtn, onDra
                 { key: "home", label: "Home", title: "Go to Home", onGo: goHome, icon: homeIcon, tone: "ci-home" },
                 { key: "cur", label: "Director", icon: <IconFilm size={13} aria-hidden="true" />, tone: "ci-director", current: true },
               ];
-            } else if (view === "kids_director") {
+            } else if (view === "movie") {
               crumbs = [
                 { key: "home", label: "Home", title: "Go to Home", onGo: goHome, icon: homeIcon, tone: "ci-home" },
-                { key: "cur", label: "Sanskriti Kids", icon: <IconSparkles size={13} aria-hidden="true" />, tone: "ci-director", current: true },
-              ];
-            } else if (view === "sanskriti_kids") {
-              crumbs = [
-                { key: "home", label: "Home", title: "Go to Home", onGo: goHome, icon: homeIcon, tone: "ci-home" },
-                { key: "cur", label: "Sanskriti Kids", icon: <IconSparkles size={13} aria-hidden="true" />, tone: "ci-director", current: true },
-              ];
-            } else if (view === "story") {
-              crumbs = [
-                { key: "home", label: "Home", title: "Go to Home", onGo: goHome, icon: homeIcon, tone: "ci-home" },
-                { key: "cur", label: "Story", icon: <IconLayers size={13} aria-hidden="true" />, tone: "ci-story", current: true },
+                { key: "cur", label: "Movie", icon: <IconClapper size={13} aria-hidden="true" />, tone: "ci-director", current: true },
               ];
             } else if (view === "song") {
               crumbs = [
@@ -1474,6 +1594,11 @@ function Studio({ user, onLogout, theme, onToggleTheme, draftBg, draftBtn, onDra
               crumbs = [
                 { key: "home", label: "Home", title: "Go to Home", onGo: goHome, icon: homeIcon, tone: "ci-home" },
                 { key: "cur", label: "Documentary", icon: <IconClipboard size={13} aria-hidden="true" />, tone: "ci-documentary", current: true },
+              ];
+            } else if (view === "settings") {
+              crumbs = [
+                { key: "home", label: "Home", title: "Go to Home", onGo: goHome, icon: homeIcon, tone: "ci-home" },
+                { key: "cur", label: "Prompt Settings", icon: <IconBlocks size={13} aria-hidden="true" />, tone: "ci-components", current: true },
               ];
             } else if (view === "database") {
               crumbs = [
@@ -1679,9 +1804,9 @@ function Studio({ user, onLogout, theme, onToggleTheme, draftBg, draftBtn, onDra
               <IconRefresh size={13} aria-hidden="true" />
             </button>
           </div>
-          <div className="user-chip" title={`Signed in as ${user}`}>
-            <span className="user-avatar">{user.slice(0, 1).toUpperCase()}</span>
-            <span className="user-name">{user}</span>
+          <div className="user-chip" title={`Signed in as ${user ?? "Guest"}`}>
+            <span className="user-avatar">{(user ?? "Guest").slice(0, 1).toUpperCase()}</span>
+            <span className="user-name">{user ?? "Guest"}</span>
             <button className="icon-btn" onClick={onLogout} title="Sign out" aria-label="Sign out">
               <IconLogOut size={14} />
             </button>
@@ -1707,7 +1832,11 @@ function Studio({ user, onLogout, theme, onToggleTheme, draftBg, draftBtn, onDra
             </button>
             <button
               className={`sidenav-btn nav-projects ${view === "workspace" ? "on" : ""}`}
-              onClick={() => draft || name ? setView("workspace") : setView("home")}
+              onMouseEnter={openSidebar}
+              onClick={() => {
+                draft || name ? setView("workspace") : setView("home");
+                openSidebar();
+              }}
               aria-current={view === "workspace" ? "page" : undefined}
               title={draft ? `Workspace: ${draft.name} (unsaved)` : name ? `Workspace: ${name}` : "Open a project from Home first"}
             >
@@ -1725,6 +1854,7 @@ function Studio({ user, onLogout, theme, onToggleTheme, draftBg, draftBtn, onDra
             </button>
             <button
               className={`sidenav-btn nav-director ${view === "director" ? "on" : ""}`}
+              onMouseEnter={openDirectorBoards}
               onClick={() => setView("director")}
               aria-current={view === "director" ? "page" : undefined}
               title="Open the Director view"
@@ -1733,22 +1863,13 @@ function Studio({ user, onLogout, theme, onToggleTheme, draftBg, draftBtn, onDra
               <span className="sidenav-label">Director</span>
             </button>
             <button
-              className={`sidenav-btn nav-sanskriti-kids ${view === "sanskriti_kids" ? "on" : ""}`}
-              onClick={() => setView("sanskriti_kids")}
-              aria-current={view === "sanskriti_kids" ? "page" : undefined}
-              title="Sanskriti Kids — the children's production studio (Director, Story, Song, Audio, Library, Storyboard, Quality Control, Feedback)"
+              className={`sidenav-btn nav-movie ${view === "movie" ? "on" : ""}`}
+              onClick={() => setView("movie")}
+              aria-current={view === "movie" ? "page" : undefined}
+              title="Open the blank Movie page"
             >
-              <span className="sidenav-icon"><IconSparkles size={16} aria-hidden="true" /></span>
-              <span className="sidenav-label">Sanskriti Kids</span>
-            </button>
-            <button
-              className={`sidenav-btn nav-story ${view === "story" ? "on" : ""}`}
-              onClick={() => setView("story")}
-              aria-current={view === "story" ? "page" : undefined}
-              title="Open the Story view"
-            >
-              <span className="sidenav-icon"><IconLayers size={16} aria-hidden="true" /></span>
-              <span className="sidenav-label">Story</span>
+              <span className="sidenav-icon"><IconClapper size={16} aria-hidden="true" /></span>
+              <span className="sidenav-label">Movie</span>
             </button>
             <button
               className={`sidenav-btn nav-song ${view === "song" ? "on" : ""}`}
@@ -1769,6 +1890,15 @@ function Studio({ user, onLogout, theme, onToggleTheme, draftBg, draftBtn, onDra
               <span className="sidenav-label">Documentary</span>
             </button>
             <button
+              className={`sidenav-btn nav-reference ${view === "reference" ? "on" : ""}`}
+              onClick={() => setView("reference")}
+              aria-current={view === "reference" ? "page" : undefined}
+              title="Open the Reference Images test page"
+            >
+              <span className="sidenav-icon"><IconImage size={16} aria-hidden="true" /></span>
+              <span className="sidenav-label">Reference Images</span>
+            </button>
+            <button
               className={`sidenav-btn nav-components ${view === "components" ? "on" : ""}`}
               onClick={() => setView("components")}
               aria-current={view === "components" ? "page" : undefined}
@@ -1786,6 +1916,15 @@ function Studio({ user, onLogout, theme, onToggleTheme, draftBg, draftBtn, onDra
               <span className="sidenav-icon"><IconDatabase size={16} aria-hidden="true" /></span>
               <span className="sidenav-label">Database</span>
             </button>
+            <button
+              className={`sidenav-btn nav-settings ${view === "settings" ? "on" : ""}`}
+              onClick={() => setView("settings")}
+              aria-current={view === "settings" ? "page" : undefined}
+              title="Configure reusable Director prompt instructions"
+            >
+              <span className="sidenav-icon"><IconBlocks size={16} aria-hidden="true" /></span>
+              <span className="sidenav-label">Prompt Settings</span>
+            </button>
           </div>
           <button
             className="sidenav-pin"
@@ -1800,27 +1939,48 @@ function Studio({ user, onLogout, theme, onToggleTheme, draftBg, draftBtn, onDra
             <span className="sidenav-label">{navPinned ? "Collapse" : "Pin"}</span>
           </button>
         </nav>
+        {directorHoverOpen && (
+          <aside
+            className={`director-hover-panel${navPinned ? " pinned" : ""}`}
+            aria-label="Saved Director storyboards"
+            onMouseEnter={() => setDirectorHoverOpen(true)}
+            onMouseLeave={() => setDirectorHoverOpen(false)}
+          >
+            <div className="director-hover-head">
+              <div><strong>Saved Storyboards</strong><small>Director boards and linked projects</small></div>
+              <span>{directorHoverBoards.length}</span>
+            </div>
+            {directorHoverBoards.length === 0 ? (
+              <div className="director-hover-empty">No saved storyboards found</div>
+            ) : directorHoverBoards.map((board) => (
+              <button
+                className="director-hover-item"
+                data-selected={directorSelectedBoardId === board.id ? "true" : undefined}
+                key={board.id}
+                type="button"
+                title={`Open ${directorDisplayId(board.id)} · ${board.title} in Director`}
+                aria-pressed={directorSelectedBoardId === board.id}
+                onClick={() => {
+                  setView("director");
+                  setDirectorSelectedBoardId(board.id);
+                  setDirectorBoardRequest({ id: board.id, nonce: Date.now() });
+                  setDirectorHoverOpen(false);
+                }}
+              >
+                <span className="director-hover-item-title"><strong><span className="director-hover-id">{directorDisplayId(board.id)}</span> {board.title}</strong><span className={`director-hover-status ${board.status === "approved" ? "approved" : ""}`}>{board.status}</span></span>
+                <span className="director-hover-project">{directorBoardProjectLabel(board)}</span>
+                <span className="director-hover-detail">{board.scenes}/{board.sceneCount} scenes</span>
+                {board.updatedAt && <time className="director-hover-time">Updated {fmtDateTime(Date.parse(board.updatedAt))}</time>}
+              </button>
+            ))}
+          </aside>
+        )}
       {/* Both views stay mounted — the inactive one is hidden, not unmounted —
           so a running generation keeps its live log, progress bar and SSE tail
           (and Craft keeps its spinner) when flipping between Home and the
           workspace. Workspace content renders from the last loaded project,
           so switching projects never unmounts/remounts the page. */}
-        <div className={`shell${rightCollapsed ? " no-right" : ""}${view === "resource" ? " is-resource" : ""}${view === "director" ? " is-director" : ""}${view === "kids_director" ? " is-kids-director" : ""}${view === "sanskriti_kids" ? " is-sanskriti-kids" : ""}${view === "story" ? " is-story" : ""}${view === "song" ? " is-song" : ""}${view === "documentary" ? " is-documentary" : ""}${view === "database" ? " is-database" : ""}${view === "components" ? " is-components" : ""}`}>
-        {/* Projects rail tab — always visible (except Home): clicking slides
-            only the container out over the content, clicking again collapses
-            it. Nothing ever shrinks (same pattern as the Scene Tools dock). */}
-        {view !== "home" && (
-          <button
-            className="sidebar-show"
-            onClick={toggleSidebar}
-            aria-expanded={sidebarOpen}
-            title={sidebarOpen ? "Collapse Projects" : "Show projects panel"}
-            aria-label={sidebarOpen ? "Collapse Projects" : "Show projects panel"}
-          >
-            <IconPanel size={15} />
-            <span className="sidebar-show-label">Projects</span>
-          </button>
-        )}
+        <div className={`shell${rightCollapsed ? " no-right" : ""}${view === "resource" ? " is-resource" : ""}${view === "director" ? " is-director" : ""}${view === "movie" ? " is-movie" : ""}${view === "song" ? " is-song" : ""}${view === "documentary" ? " is-documentary" : ""}${view === "database" ? " is-database" : ""}${view === "components" ? " is-components" : ""}`}>
         <div className="home-wrap" style={view !== "home" ? { display: "none" } : undefined}>
           <HomePage
             active={view === "home"}
@@ -1843,6 +2003,8 @@ function Studio({ user, onLogout, theme, onToggleTheme, draftBg, draftBtn, onDra
         <div className="col" style={view !== "director" ? { display: "none" } : undefined}>
           <ViewBoundary name="Director">
             <DirectorPage
+              requestedBoard={directorBoardRequest}
+              onSelectedBoardChange={setDirectorSelectedBoardId}
               onOpenProject={openProject}
               onProjectsChanged={() => {
                 refreshScenarios();
@@ -1854,32 +2016,8 @@ function Studio({ user, onLogout, theme, onToggleTheme, draftBg, draftBtn, onDra
             />
           </ViewBoundary>
         </div>
-        <div className="col" style={view !== "kids_director" ? { display: "none" } : undefined}>
-          <ViewBoundary name="Kids Director">
-            <KidsDirectorPage onOpenProject={openProject} />
-          </ViewBoundary>
-        </div>
-        <div className="col" style={view !== "sanskriti_kids" ? { display: "none" } : undefined}>
-          <ViewBoundary name="Sanskriti Kids">
-            <SanskritiKidsPage
-              onOpenProject={openProject}
-              imageMode={imageMode}
-              onImageMode={setImageMode}
-            />
-          </ViewBoundary>
-        </div>
-        <div className="col" style={view !== "story" ? { display: "none" } : undefined}>
-          <ViewBoundary name="Story">
-            <StoryPage
-              onOpenProject={openProject}
-              onProjectsChanged={() => {
-                refreshScenarios();
-                refresh();
-              }}
-              imageMode={imageMode}
-              onImageMode={setImageMode}
-            />
-          </ViewBoundary>
+        <div className="col" style={view !== "movie" ? { display: "none" } : undefined} aria-label="Movie">
+          <ViewBoundary name="Movie"><MoviePage /></ViewBoundary>
         </div>
         <div className="col" style={view !== "song" ? { display: "none" } : undefined}>
           <ViewBoundary name="Create Song">
@@ -1904,9 +2042,19 @@ function Studio({ user, onLogout, theme, onToggleTheme, draftBg, draftBtn, onDra
             />
           </ViewBoundary>
         </div>
+        <div className="col" style={view !== "reference" ? { display: "none" } : undefined}>
+          <ViewBoundary name="Reference">
+            <ReferenceImagesPage />
+          </ViewBoundary>
+        </div>
         <div className="col" style={view !== "components" ? { display: "none" } : undefined}>
           <ViewBoundary name="Components">
             <ComponentsPage />
+          </ViewBoundary>
+        </div>
+        <div className="col" style={view !== "settings" ? { display: "none" } : undefined}>
+          <ViewBoundary name="Prompt Settings">
+            <PromptSettingsPage />
           </ViewBoundary>
         </div>
         <div className="col" style={view !== "database" ? { display: "none" } : undefined}>
@@ -1914,8 +2062,14 @@ function Studio({ user, onLogout, theme, onToggleTheme, draftBg, draftBtn, onDra
             <DatabasePage />
           </ViewBoundary>
         </div>
-        {sidebarOpen && (
-        <aside className="sidebar" style={view === "home" ? { display: "none" } : undefined}>
+        {sidebarOpen && view !== "settings" && (
+        <aside
+          className="sidebar"
+          onMouseLeave={() => {
+            setSidebarOpen(false);
+            localStorage.setItem("ss-sidebar", "closed");
+          }}
+        >
           <div className="sidebar-head">
             <span>Projects</span>
             <span className="muted sidebar-count">
@@ -1941,6 +2095,9 @@ function Studio({ user, onLogout, theme, onToggleTheme, draftBg, draftBtn, onDra
             )}
             {sideScenarios.map((s) => {
               const d = dashMap.get(s.name);
+              const linkedDirector = directorHoverBoards.find((board) => boardLinkedToProject(board, s));
+              const directorId = linkedDirector ? directorDisplayId(linkedDirector.id) : null;
+              const linkedProgress = directorProjectProgress[s.name];
               const isAudioRow = s.project_type === "AUDIO";
               const selected = view === "song"
                 ? songProject?.name === s.name
@@ -1975,29 +2132,33 @@ function Studio({ user, onLogout, theme, onToggleTheme, draftBg, draftBtn, onDra
                 <button
                   className={`scenario-item ${selected ? "on" : ""}`}
                   onClick={() => openProject(s.name)}
-                  title={s.project_id != null ? `#${s.project_id} · ${s.name}` : s.name}
+                  title={s.project_id != null ? `#${s.project_id} · ${s.display_name || s.name}` : (s.display_name || s.name)}
                   aria-current={selected ? "page" : undefined}
                 >
                   <span className={`scenario-avatar av-${avatarTone(s.name)}`} aria-hidden="true">
-                    {loadingThis ? <Spinner size={13} /> : s.name.slice(0, 1).toUpperCase()}
+                    {loadingThis ? <Spinner size={13} /> : (s.display_name || s.name).slice(0, 1).toUpperCase()}
                   </span>
                   <span className="scenario-main">
                     <span className="scenario-name">
                       {s.project_id != null && (
                         <span className="scenario-id" title={`Project #${s.project_id}`}>#{s.project_id}</span>
                       )}
-                      <span className="scenario-name-text">{s.name}</span>
+                      {directorId && (
+                        <span className="scenario-id director-id" title={`Linked Director ${linkedDirector?.id}`}>{directorId}</span>
+                      )}
+                      <span className="scenario-name-text">{s.display_name || s.name}</span>
                     </span>
                     <span className="scenario-date" title={fmtDateTime(s.mtimeMs)}>{fmtDateTime(s.mtimeMs)}</span>
                   </span>
-                  <span className="scenario-stats" title={
-                    d
+                  <span className="scenario-stats" title={linkedProgress
+                    ? `${linkedProgress.directorId} · ${linkedProgress.scenesGenerated}/${linkedProgress.scenesTotal} scenes · ${linkedProgress.shotsGenerated}/${linkedProgress.shotsTotal} shots · ${linkedProgress.assetsGenerated}/${linkedProgress.assetsTotal} assets (${linkedProgress.images} images, ${linkedProgress.videos} videos)`
+                    : d
                       ? isAudioRow
                         ? `${songs} song${songs === 1 ? "" : "s"} rendered`
                         : `${assets} assets · ${d.imageCount} images · ${d.videoCount} videos · ${d.sceneCount} scenes`
                       : "Asset counts unavailable"
                   }>
-                    {d ? (
+                    {d || linkedProgress ? (
                       isAudioRow ? (
                         <>
                           <span className="stat-line">Songs: <b>{songs}</b></span>
@@ -2005,9 +2166,19 @@ function Studio({ user, onLogout, theme, onToggleTheme, draftBg, draftBtn, onDra
                         </>
                       ) : (
                       <>
-                        <span className="stat-line">Assets: <b>{assets}</b></span>
-                        <span className="stat-line dim">Images: <b>{d.imageCount}</b></span>
-                        <span className="stat-line dim">Videos: <b>{d.videoCount}</b></span>
+                        {linkedProgress ? (
+                          <>
+                            <span className="stat-line">Assets <b>{linkedProgress.assetsGenerated}/{linkedProgress.assetsTotal}</b></span>
+                            <span className="stat-line dim">Scenes <b>{linkedProgress.scenesGenerated}/{linkedProgress.scenesTotal}</b></span>
+                            <span className="stat-line dim">Shots <b>{linkedProgress.shotsGenerated}/{linkedProgress.shotsTotal}</b></span>
+                          </>
+                        ) : (
+                          <>
+                            <span className="stat-line">Assets: <b>{assets ?? 0}</b></span>
+                            <span className="stat-line dim">Images: <b>{d?.imageCount ?? 0}</b></span>
+                            <span className="stat-line dim">Videos: <b>{d?.videoCount ?? 0}</b></span>
+                          </>
+                        )}
                       </>
                       )
                     ) : (
@@ -2100,6 +2271,8 @@ function Studio({ user, onLogout, theme, onToggleTheme, draftBg, draftBtn, onDra
           <RunPanel
             scenario={draft ? "" : contentName}
             folder={draft ? "" : contentFolder}
+            projectDisplayName={draft ? draft.name : (scenarios.find((s) => s.name === contentName)?.display_name || contentName)}
+            projectLastUsedAt={projectLastUsedAt ?? (scenarios.find((s) => s.name === contentName)?.mtimeMs ?? null)}
             engine={engine}
             onEngine={setEngine}
             imageMode={imageMode}
@@ -2162,6 +2335,7 @@ function Studio({ user, onLogout, theme, onToggleTheme, draftBg, draftBtn, onDra
               />
             ) : null}
           />
+          {!draft && cfg?.director_board_id && <DirectorProjectAssets boardId={cfg.director_board_id} />}
           {/* Keyframes → clips: its own separate section directly below
               Generate Reference (was below the Shot List), with the same
               persisted hide/show toggle as every other card (ss-sec-beats).
@@ -2177,13 +2351,25 @@ function Studio({ user, onLogout, theme, onToggleTheme, draftBg, draftBtn, onDra
             runQueue={runQueue}
             onRegen={(kind, index) => handleRegen(kind, index, cutFormat === "vertical" ? "vertical" : undefined)}
             onBulkRegen={(kind, indices) => handleBulkRegen(kind, indices, cutFormat === "vertical" ? "vertical" : undefined)}
+            onBulkDelete={(indices) => handleBulkDeleteMedia(cutDir, indices)}
             onUploaded={refresh}
             totalScenes={editor && Array.isArray(editor.config.sequence) ? editor.config.sequence.length : null}
             beats={editor && Array.isArray(editor.config.sequence) ? editor.config.sequence : null}
+            onPromptChange={async (beatIndex, kind, prompt) => {
+              if (!editor) throw new Error("No project is open");
+              const base: Scenario = draft ? draft.config : { ...editor.config, ...overrides };
+              const sequence = Array.isArray(base.sequence) ? [...base.sequence] : [];
+              const beat = sequence[beatIndex - 1];
+              if (!beat) throw new Error(`Beat ${beatIndex} was not found`);
+              sequence[beatIndex - 1] = { ...beat, [kind === "image" ? "image" : "motion"]: prompt };
+              const result = await applySceneSequenceEdit(sequence);
+              if (!result.applied) throw new Error("Prompt was not changed");
+            }}
             progress={topProgress}
             onGotoEditorScene={(n) => gotoScene("editor", n)}
             summary={boardSummary}
             projectName={contentName}
+            displayName={cfg?.display_name || contentName}
             dialogueEngine={engine}
             dialogueFormat={cutFormat}
             onDialogueSaved={() => {

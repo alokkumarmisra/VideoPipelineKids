@@ -180,7 +180,7 @@
       "widgets_values_named": {
         "seed": 1125039099238820,
         "control_after_generate": "randomize",
-        "steps": 20,
+        "steps": 16,
         "cfg": 1,
         "sampler_name": "euler",
         "scheduler": "simple",
@@ -467,13 +467,13 @@
         "Node name for S&R": "EmptySD3LatentImage"
       },
       "widgets_values": [
-        1920,
-        1024,
+        1280,
+        720,
         1
       ],
       "widgets_values_named": {
-        "width": 1920,
-        "height": 1024,
+        "width": 1280,
+        "height": 720,
         "batch_size": 1
       },
       "color": "#323",

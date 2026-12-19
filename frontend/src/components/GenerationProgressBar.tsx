@@ -51,6 +51,13 @@ export interface GenerationProgress {
   activeElapsedMs: number | null;
   /** Expected ms for the in-flight asset (null when unknown). */
   activeExpectedMs: number | null;
+  /** 1-based beat indices already finished by THIS run's asset stream
+      (keyframes / clips). Event-driven, so they never lag behind an on-disk
+      listing refresh — the gallery's in-flight heuristic uses them to keep
+      the pulsing tile on the asset actually generating. Optional: absent on
+      older payloads and the dashboard's remote-generation shape. */
+  kfDone?: number[];
+  clipDone?: number[];
 }
 
 export const emptyProgress: GenerationProgress = {
@@ -229,7 +236,7 @@ export function recordSongPaceDuration(ms: number): void {
 
 // ---- Historical director scene-planning pace (localStorage, separate key) ----
 // Running-mean MILLISECONDS PER SCENE for AI Story Director planning batches
-// (LLM calls planning up to 12 scenes each), so the Director's Time Remaining
+// (LLM calls planning up to 20 scenes each), so the Director's Time Remaining
 // can count down from the first second. Deliberately a SEPARATE key — LLM
 // planning batches and ComfyUI generations have nothing in common, and the
 // existing image/video/song pace storage is left byte-identical.

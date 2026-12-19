@@ -9,13 +9,101 @@ import { fileURLToPath } from "node:url";
 import { spawn } from "node:child_process";
 import { DatabaseSync } from "node:sqlite";
 import { Pool } from "pg";
-import { versionMap, setMain, clearRefMain, nextVersion } from "../lib/sequence_state.mjs";
+import { normalizeMovieCharacter, movieCapabilityRegistry, buildMovieReferencePacket, buildMovieKeyframePrompt, resolveMovieEnvironmentAssets } from "../lib/movie.mjs";
+import { movieDb, movieFilesDir, listMovieProjects, getMovieProject, getMovieCharacter, createMovieProject, addMovieCharacter, updateMovieCharacter, saveMovieProduction, setCharacterApproval, addCharacterReference, importMovieCharacterReference, reviewCharacterReference, setCanonicalReference, addMovieCostume, reviewCostume, addMovieEnvironmentAsset, updateMovieEnvironmentAsset, setMovieEnvironmentReference, reviewMovieEnvironmentReference, setMovieEnvironmentLock, createMovieJob, updateMovieJob, addMovieShotAsset, listMovieJobs, getMovieShotAsset, deleteMovieShotAsset, reviewMovieShotAsset } from "./movieStore.mjs";
+
+const movieGenerationProcesses = new Map();
+
+function resolveMoviePacketFiles(packet) {
+  const resolve = (rel) => {
+    const full = path.resolve(ROOT, String(rel || ""));
+    const allowed = [movieFilesDir, DIRECTOR_ASSETS_DIR].some((dir) => full.startsWith(path.resolve(dir) + path.sep));
+    if (!allowed || !fs.existsSync(full) || !fs.statSync(full).isFile()) throw new Error(`Approved reference file is missing: ${rel}`);
+    return full;
+  };
+  return {
+    ...packet,
+    canonical_face_reference: resolve(packet.canonical_face_reference),
+    face_profile_references: packet.face_profile_references.map(resolve),
+    face_profile_reference: packet.face_profile_reference ? resolve(packet.face_profile_reference) : null,
+    body_references: packet.body_references.map(resolve),
+    body_reference: packet.body_reference ? resolve(packet.body_reference) : null,
+    ...(packet.costume_reference ? { costume_reference: resolve(packet.costume_reference) } : {}),
+  };
+}
+function findMovieShot(shotId) {
+  for (const row of listMovieProjects()) {
+    const project = getMovieProject(row.movie_id);
+    for (const scene of project.scenes) {
+      const shot = scene.shots.find((item) => item.shot_id === shotId);
+      if (shot) return { project, scene, shot };
+    }
+  }
+  return null;
+}
+function moviePacketsForShot(project, scene, shot) {
+  if (!shot.character_ids?.length) return [];
+  if (new Set(shot.character_ids).size !== shot.character_ids.length) throw new Error("This shot lists the same character more than once; remove the duplicate cast assignment");
+  const packets = shot.character_ids.map((characterId) => {
+    const character = project.characters.find((row) => row.character_id === characterId);
+    if (!character) throw new Error(`Shot character ${characterId} is not in this movie`);
+    const snapshot = scene.state_snapshots.filter((row) => row.character_id === characterId && row.approved)
+      .sort((a, b) => Number(b.version) - Number(a.version))[0];
+    const baseState = { ...(scene.continuity_start || {}) };
+    delete baseState.characters;
+    for (const row of project.characters) delete baseState[row.character_id];
+    const scopedState = scene.continuity_start?.characters?.[characterId] ?? scene.continuity_start?.[characterId] ?? {};
+    const state = { ...baseState, ...(scopedState && typeof scopedState === "object" ? scopedState : {}), ...(snapshot?.state || {}) };
+    const assignedCostumeId = shot.costume_ids.find((id) => character.costumes.some((item) => item.costume_id === id));
+    const costumeId = assignedCostumeId || state.costume_id;
+    const costume = costumeId ? character.costumes.find((item) => item.costume_id === costumeId) : null;
+    if (costumeId && (!costume || costume.approval_status !== "approved")) throw new Error(`Approve costume ${costumeId} before generating this shot`);
+    const packet = resolveMoviePacketFiles(buildMovieReferencePacket({ movieId: project.movie_id, character, costume,
+      expression: shot.expression, state, shot }));
+    return { character, costume, state, packet };
+  });
+  const canonicalOwners = new Map();
+  for (const entry of packets) {
+    const canonicalPath = path.resolve(entry.packet.canonical_face_reference).toLowerCase();
+    const owner = canonicalOwners.get(canonicalPath);
+    if (owner) throw new Error(`${owner} and ${entry.character.name} use the same canonical face image; assign separate approved references for a multi-character shot`);
+    canonicalOwners.set(canonicalPath, entry.character.name);
+  }
+  return packets;
+}
+function movieEnvironmentForShot(project, scene, shot) {
+  const matched = resolveMovieEnvironmentAssets({ assets: project.environment_assets || [], scene, shot });
+  if (matched.ambiguous.locations.length) throw new Error(`The scene location matches multiple registered locations (${matched.ambiguous.locations.join(", ")}); edit the location text or make the registered names/aliases unambiguous`);
+  if (matched.ambiguous.objects.length) throw new Error(`The shot text matches multiple registered objects through alias “${matched.ambiguous.objects[0]}”; make that alias unique`);
+  const resolve = (asset) => {
+    if (!asset.identity_locked || asset.approval_status !== "approved" || asset.reference_status !== "approved" || !asset.reference_path)
+      throw new Error(`The mentioned ${asset.kind} “${asset.name}” needs an approved reference and identity lock before keyframe generation`);
+    const full = path.resolve(ROOT, asset.reference_path);
+    const allowed = [movieFilesDir, DIRECTOR_ASSETS_DIR].some((dir) => full.startsWith(path.resolve(dir) + path.sep));
+    if (!allowed || !fs.existsSync(full) || !fs.statSync(full).isFile()) throw new Error(`Approved ${asset.kind} reference is missing: ${asset.name}`);
+    return { ...asset, reference_path: full };
+  };
+  const selectedLocations = new Set((shot.location_ids || []).map(String));
+  const selectedObjects = new Set((shot.object_ids || []).map(String));
+  const locations = [...new Map([...matched.locations, ...(project.environment_assets || []).filter((asset) => selectedLocations.has(asset.asset_id))].map((asset) => [asset.asset_id, asset])).values()];
+  const objects = [...new Map([...matched.objects, ...(project.environment_assets || []).filter((asset) => selectedObjects.has(asset.asset_id))].map((asset) => [asset.asset_id, asset])).values()];
+  return { locations: locations.map(resolve), objects: objects.map(resolve) };
+}
+import { versionMap, setMain, clearRefMain, nextVersion, versionsOf, loadState, saveState } from "../lib/sequence_state.mjs";
 import {
   normalizeFormat, outDirName, cfgNameForDir, prefixForDir, engineForDir,
-  allDirsFor, folderSlug, fileSlug,
+  allDirsFor, folderSlug, fileSlug, configSlug,
 } from "../lib/variant.mjs";
 import {
+  boardLinkFromConfigs,
+  healBoardLink,
+  clearOrphanBoardLink,
+  projectOutputDirs,
+  directorBeatCount,
+} from "../lib/director_link.mjs";
+import {
   planDelta,
+  timingDelta,
   latestVersionOf,
   resolveEffective,
   shotColumns,
@@ -30,8 +118,26 @@ import {
 } from "../lib/presets.mjs";
 import { applyMasterToBeats } from "../lib/master_prompt.mjs";
 import { audioDuration, dialogueWavFile } from "../lib/tts.mjs";
+import {
+  AV_TRACK_BLUEPRINTS, avProductionFromBoard, buildAVContext,
+  generateAVTimeline, validateAVTimeline, buildProductionPackage,
+  updateAVTimelineEvent, splitAVTimelineEvent, mergeAVTimelineEvents,
+  deleteAVTimelineEvents, replaceAVTimeline, approveAVTimeline,
+  setGateApproval, setTrackFlags, exportAVTimeline,
+} from "../lib/av_timeline.mjs";
+import { FFMPEG, FFPROBE } from "../lib/ffmpeg.mjs";
 import { analyzePcm } from "../lib/audio_analysis.mjs";
 import { resolveImageWorkflow, DEFAULT_IMAGE_WORKFLOW, isImageWorkflowId } from "../lib/image_workflows.mjs";
+import {
+  buildBoardAssetState, blueprintAssetSignature, assetVersionId,
+  findDuplicateAssets, buildAssetReferenceMap, buildVisualStyleGuide, validateAssetContinuity,
+} from "../lib/asset_service.mjs";
+import {
+  getBoardAssetState, assetStateForBoard, findAsset, isValidAssetId, approveAssets, skipAssets, compactIndex, resolveSceneAssetRefs, approvedReferencePlan,
+} from "../lib/asset_endpoints.mjs";
+import {
+  selectSceneReferences, auditSequenceReferences, normalizeReferenceOverrides, classifyAsset,
+} from "../lib/scene_reference_intelligence.mjs";
 import { buildAudioTimeline, audioTimelineDuration, validateAudioTimeline, syncAudioTimelineToScenes } from "../lib/audio_timeline.mjs";
 import {
   SEMANTIC_SYSTEM,
@@ -39,6 +145,7 @@ import {
   buildSemanticAnalysisPrompt,
   mergeModelSemantics,
   buildSemanticContext,
+  buildSemanticVariationContext,
   attachSemantics,
   validateSceneSemantics,
   repairSceneSemantics,
@@ -47,7 +154,28 @@ import {
   alignSemanticsToTiming,
   buildLyricActionPlan,
   detectLanguage,
+  buildLyricTimeline,
+  applyLyricCorrections,
+  validateLyricTimeline,
+  buildLyricActionTimeline,
+  assignLyricLinesToScenes,
+  findCJKViolations,
 } from "../lib/semantics.mjs";
+import {
+  MASTER_SEGMENT_TYPES,
+  MASTER_CLIP_MIN,
+  MASTER_CLIP_MAX,
+  buildMasterTimeline,
+  planTimelineClips,
+  timelineClipsToStoryboard,
+  detectRepeatedLyrics,
+  applyMasterCorrections,
+  approveMasterTimeline,
+  unlockMasterTimeline,
+  validateMasterTimeline,
+  applyApprovedTimelineToScenes,
+} from "../lib/master_timeline.mjs";
+import { splitWhisperTranscript, directorSegmentsToSrt } from "../lib/director_segments.mjs";
 import {
   beatDialogueStatus,
   lineWavFile,
@@ -63,20 +191,28 @@ import {
   SCENE_BATCH_MIN,
   SCENE_BATCH_MAX,
   sceneCountFor,
-  styleLockFor,
   DIRECTOR_SYSTEM,
+  DIRECTOR_PROMPT_RULES,
+  normalizeDirectorPromptSettings,
+  directorPromptAddons,
+  kidsPromptAddons,
+  documentaryPromptAddons,
   stripJson,
   normalizeBlueprint,
   normalizeDialogue,
   normalizeScene,
+  linkSceneTimelineRefs,
+  fillSceneHandoffs,
+  isAbstractOpeningSource,
+  compactSceneGenerationDirections,
   canonicalizeSceneRefs,
   dedupeScenes,
+  flagRepeatStaging,
   sameLine,
   buildBiblePrompt,
   buildScenesPrompt,
   buildRegenPrompt,
   buildAddEntryPrompt,
-  buildBeatsRefreshPrompt,
   buildRegenEntryPrompt,
   normalizeCharacter,
   normalizeLocation,
@@ -90,44 +226,35 @@ import {
   planProgress,
   verifyPlanComplete,
   validateLyricPlan,
-  validateStoryBoard,
   extractPartialScenes,
-  buildLyricCoverageMap,
-  coverageSummary,
   boardLyricLines,
-  scoreDirectorPlan,
-  detectContinuityIssues,
-  buildDirectionRepairPrompt,
-  genreDirectingNotes,
-  learningReviewChecklist,
   validateBibleAnatomy,
   normalizeStoryPlan,
   buildStoryPlan,
-  stageStatus,
   approveGate,
-  chiefApproveStage,
-  uncoveredPhrases,
-  buildShotList,
-  buildCameraMotionPlan,
-  buildLightingPlan,
-  buildBlockingPlan,
-  buildTransitionPlan,
-  validateCinematography,
-  buildCharacterActionPlan,
-  buildInteractionPlan,
-  buildMotionTimeline,
-  buildAudioTimingMap,
-  buildActionSyncPlan,
-  buildLipSyncInstructions,
-  validateMotionPrompts,
-  buildShotPrompts,
-  validateImagePrompt,
-  validateVideoPrompt,
-  buildEditPlan,
-  buildAssemblyTimeline,
-  buildRenderJob,
-  buildQCReport,
+  DIRECTOR_READ_VERSION,
+  directorReadLinesHash,
+  buildDirectorReadPrompt,
+  normalizeDirectorRead,
 } from "../lib/director.mjs";
+import {
+  buildDirectorBlueprint,
+  syncBlueprintShotApprovals,
+  isBlueprintStale,
+  resolveBlueprintShotPrompt,
+  getBlueprintStatus,
+} from "../lib/director_timeline_blueprint.mjs";
+import {
+  STORYBOARD_PHASES,
+  normalizeStoryboardTimeline,
+  storyboardBatchContext,
+  buildStoryboardPromptBlock,
+  auditStoryboardCoverage,
+  validateStoryboardForApproval,
+  repairStoryboardCoverage,
+  buildStoryboardView,
+  buildDirectorHandoff,
+} from "../lib/storyboard_planner.mjs";
 import { storyboardToScenario } from "../lib/project_import.mjs";
 import {
   KIDS_SCHEMA,
@@ -146,10 +273,8 @@ import {
   kidsDashboardMetrics,
   kidsSlug,
   hasScript,
-  directorStyleFor,
   directorLanguageFor,
   directorAspectFor,
-  directorGenreFor,
 } from "../lib/kids.mjs";
 import {
   kidsOptions,
@@ -198,6 +323,16 @@ import {
   kidsListExports,
   kidsInsertFeedback,
   kidsListFeedback,
+  kidsInsertAudioAsset,
+  kidsListAudioAssets,
+  kidsSaveTimeline as kidsSaveUnifiedTimeline,
+  kidsListTimelines,
+  kidsApproveTimeline,
+  kidsSaveBlueprint,
+  kidsListBlueprints,
+  kidsApproveBlueprint,
+  kidsSaveSnapshot,
+  kidsListSnapshots,
 } from "../lib/kids_store.mjs";
 import {
   KIDS_PIPELINE_STAGES,
@@ -222,6 +357,14 @@ import {
   KIDS_LIBRARY_CATEGORIES,
   buildKidsVoiceMap,
 } from "../lib/kids_pipeline.mjs";
+import { buildUnifiedTimeline, validateUnifiedTimeline } from "../lib/studio_engines.mjs";
+import { buildDurationPacingBlueprint } from "../lib/durationPacing.mjs";
+import {
+  resolveProductionMode,
+  canRunDirector,
+  buildDirectorInputSnapshot,
+  isSnapshotStale,
+} from "../lib/production_modes.mjs";
 import {
   DOC_STATUSES,  validateDocBrief,
   normalizeDocCharacter,
@@ -270,6 +413,17 @@ function isSafeSegment(s) {
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, "..");
+const DIRECTOR_PROMPT_SETTINGS_FILE = path.join(ROOT, "data", "director_prompt_settings.json");
+const readDirectorPromptSettings = () => {
+  try { return normalizeDirectorPromptSettings(JSON.parse(fs.readFileSync(DIRECTOR_PROMPT_SETTINGS_FILE, "utf8"))); }
+  catch { return normalizeDirectorPromptSettings(); }
+};
+const writeDirectorPromptSettings = (raw) => {
+  const normalized = normalizeDirectorPromptSettings(raw);
+  fs.mkdirSync(path.dirname(DIRECTOR_PROMPT_SETTINGS_FILE), { recursive: true });
+  fs.writeFileSync(DIRECTOR_PROMPT_SETTINGS_FILE, JSON.stringify(normalized, null, 2), "utf8");
+  return normalized;
+};
 
 // Same tiny .env loader as lib/comfy.mjs (real env vars always win).
 {
@@ -373,7 +527,12 @@ const dbSaveScenario = async (name, cfg) => {
     // folder_name rides inside the config JSON (SQLite has no projects
     // table); the PUT route stamps the immutable value before calling here.
     if (cfg && typeof cfg === "object" && !cfg.folder_name) {
-      cfg = { ...cfg, folder_name: folderName(name) };
+      let existingFolder = null;
+      try {
+        const old = db.prepare("SELECT config FROM scenarios WHERE name = ?").get(name)?.config;
+        existingFolder = old ? JSON.parse(old)?.folder_name : null;
+      } catch { /* malformed legacy config */ }
+      cfg = { ...cfg, folder_name: existingFolder || mintGenerationKey(name) };
     }
     db.prepare(`INSERT INTO scenarios (name, config, updated_at) VALUES (?, ?, ?)
                ON CONFLICT(name) DO UPDATE SET config = excluded.config, updated_at = excluded.updated_at`)
@@ -550,9 +709,14 @@ function mergeStateMains(surviveDir, absorbedDir, from, to) {
 }
 // Legacy rename entry point (prompts JSON only — outputs dirs are immutable
 // storage now and move exclusively via moveOutputDirs during migration).
+// Prompts files are SPACE-FREE (slug names): the old file may exist under the
+// legacy raw display name OR the slug — either source moves to the new slug.
 function renameScenarioFiles(oldName, newName) {
-  const pj = path.join(PROMPTS, oldName + ".json");
-  if (fs.existsSync(pj)) fs.renameSync(pj, path.join(PROMPTS, newName + ".json"));
+  const dst = promptsSlugFile(newName);
+  for (const src of [promptsLegacyFile(oldName), promptsSlugFile(oldName)]) {
+    if (!fs.existsSync(src) || src === dst) continue;
+    try { fs.renameSync(src, dst); break; } catch { /* best-effort */ }
+  }
 }
 // Slugify legacy filenames inside one output dir using the CURRENT config
 // beat titles: "<prefix>_{seq,clip}<n>_<raw title>[(_vN)].<ext>" ->
@@ -594,7 +758,14 @@ function slugifyDirFilenames(dir, prefix, seq) {
 // legacy spaced filenames, and rewrite state.json + DB paths from the exact
 // rename map. Safe no-op when already canonical. Returns the folder.
 async function migrateProjectStorage(displayName) {
-  const stored = pgUp ? await getFolderNameFromRow(displayName) : null;
+  let stored = pgUp ? await getFolderNameFromRow(displayName) : null;
+  if (!stored) {
+    try {
+      const raw = await dbGetScenario(displayName);
+      const configured = raw ? JSON.parse(raw)?.folder_name : null;
+      if (typeof configured === "string" && configured) stored = configured;
+    } catch { /* older project configs have no storage key */ }
+  }
   // Stable folder claim WITHOUT a project row: reuse the slug dir when it
   // is absent or already holds this scenario's own files (prefix match) — so
   // every run for the same unsaved scenario lands in the SAME folder. Only a
@@ -615,7 +786,7 @@ async function migrateProjectStorage(displayName) {
           f === "state.json" || f === "concat_list.txt" || f.startsWith(`${prefix}_`));
       }
     } catch { ours = false; }
-    folder = ours ? base : (pgUp ? await ensureUniqueFolder(displayName, displayName) : base);
+    folder = ours ? base : await ensureUniqueFolder(displayName, displayName);
   }
   if (pgUp && !stored) {
     try {
@@ -736,6 +907,12 @@ const pgPool = new Pool({
   connectionTimeoutMillis: 3000,
 });
 let pgUp = false;
+// NOTE: the old `/api/story/*` audio-analysis scaffolding (an Express-style
+// handler — `req.body` / `res.status().json()` / `require()` — inside this
+// zero-dependency ESM server) crashed with "Unexpected end of JSON input" on
+// the client. Story audio analysis now rides the REAL WhisperX board flow:
+// POST /api/director/boards/:id/audio-upload → POST .../whisperx/analyze →
+// GET .../master-timeline (review + approve). No parallel store.
 // ---------------------------------------------------------------- kids studio store
 // The Sanskriti Kids Studio is a PROJECT LAYER on top of the existing
 // Director pipeline — it never renders on its own. Its own tables live in a
@@ -813,6 +990,28 @@ try {
       try { kidsDb.exec(`ALTER TABLE ${table} ADD COLUMN ${name} ${ddl}`); }
       catch (e) { console.warn(`[kids] sqlite migration ${table}.${name} failed:`, e.message); }
     }
+  }
+  // Seed the configurable option lists (age groups, categories, languages,
+  // platforms, resolutions, visual styles) at startup so the UI always has
+  // defaults even when the Postgres Sanskriti_kids database is unreachable.
+  // This mirrors what kidsInit() does for the PG branch, but uses SQLite
+  // prepared statements so it works independently of the PG connection.
+  try {
+    for (const key of KIDS_OPTION_KEYS) {
+      const defaults = KIDS_DEFAULT_OPTIONS[key] || [];
+      // Check if options already exist (idempotent on restart).
+      const existingRows = kidsDb.prepare(
+        "SELECT option_key, option_value FROM kids_options WHERE option_key = ?").all(key);
+      if (existingRows.length > 0) continue; // already seeded
+      let order = 0;
+      for (const value of defaults) {
+        kidsDb.prepare(
+          "INSERT INTO kids_options (option_key, option_value, sort_order) VALUES (?, ?, ?) ON CONFLICT DO NOTHING")
+          .run(key, String(value).trim(), order++);
+      }
+    }
+  } catch (e) {
+    console.warn("[kids] option seeding failed:", e.message);
   }
 } catch (e) {
   console.warn("[kids] sqlite fallback unavailable:", e.message);
@@ -1139,6 +1338,11 @@ async function pgProjectId(name) {
   const r = await pgPool.query("SELECT project_id FROM projects WHERE name = $1", [name]);
   return r.rows[0]?.project_id ?? null;
 }
+async function pgProjectNameForId(projectId) {
+  if (!pgUp || projectId == null) return null;
+  const r = await pgPool.query("SELECT name FROM projects WHERE project_id = $1", [projectId]);
+  return r.rows[0]?.name ?? null;
+}
 // Project kind (projects.project_type): VIDEO = normal video project,
 // AUDIO = saved from the Create Song tab (audio generation). New rows
 // default to VIDEO; an existing row keeps its value unless an explicit type
@@ -1160,7 +1364,8 @@ async function pgEnsureProject(name, cfg, projectType = undefined) {
   // folder_name is minted ONCE (unique) and then frozen — re-saves and
   // renames never change it, so output dirs and DB paths stay stable.
   let fn = await getFolderNameFromRow(name);
-  if (!fn) fn = await ensureUniqueFolder(name, name);
+  if (!fn) fn = (typeof cfg.folder_name === "string" && isSafe(cfg.folder_name))
+    ? cfg.folder_name : await ensureUniqueFolder(name, name);
   // Explicit type wins (Create Song saves AUDIO); otherwise a new row
   // defaults to VIDEO and an existing row keeps whatever it already has.
   const pt = normalizeProjectType(projectType ?? explicitProjectType(cfg));
@@ -1283,29 +1488,65 @@ async function pgUpsertDirectorBoard(board) {
 // (re-approve / migrate-remaining) and once at boot for older installs.
 // Column, DB JSON and the offline-fallback file are updated together so a
 // later board edit (which upserts the whole object) can never unlink it.
-async function pgLinkDirectorBoards(name, pid) {
+async function pgLinkDirectorBoards(name, pid, boardId = null) {
   if (!pgUp || !name || pid == null) return;
   try {
     await pgPool.query(
       `UPDATE director_boards SET project_id = $2,
-         board = jsonb_set(board, '{project_id}', to_jsonb($2::int))
-       WHERE scenario_name = $1 AND (project_id IS NULL OR project_id <> $2)`,
-      [name, pid]);
+         scenario_name = $1,
+         board = jsonb_set(jsonb_set(board, '{project_id}', to_jsonb($2::int)),
+                           '{scenarioName}', to_jsonb($1::text))
+       WHERE scenario_name = $1 OR ($3::text IS NOT NULL AND board_id = $3)`,
+      [name, pid, boardId == null ? null : String(boardId)]);
     const r = await pgPool.query(
-      "SELECT board_id FROM director_boards WHERE scenario_name = $1", [name]);
+      "SELECT board_id FROM director_boards WHERE scenario_name = $1 OR ($2::text IS NOT NULL AND board_id = $2)",
+      [name, boardId == null ? null : String(boardId)]);
     for (const row of r.rows) {
       const f = path.join(DIRECTOR, `${row.board_id}.json`);
       try {
         if (fs.existsSync(f)) {
           const b = JSON.parse(fs.readFileSync(f, "utf8"));
-          if (b.project_id !== pid) {
+          if (b.project_id !== pid || b.scenarioName !== name) {
             b.project_id = pid;
+            b.scenarioName = name;
             fs.writeFileSync(f, JSON.stringify(b, null, 2));
           }
         }
       } catch { /* file patch is best-effort; the DB row is canonical */ }
     }
   } catch (e) { console.warn("[pg] director board link failed:", e.message); }
+}
+// The durable link witness: every approve/migration writes the board id into
+// the saved scenario config, and every save exports it to prompts/<name>.json
+// in BOTH database modes. Reading that export heals boards whose own link
+// fields were dropped by a planning/manual edit round-trip — no DB query and
+// no story-specific knowledge needed (also works while Postgres is down).
+function linkedScenarioForBoard(boardId) {
+  try {
+    fs.mkdirSync(PROMPTS, { recursive: true });
+    const rows = [];
+    for (const f of fs.readdirSync(PROMPTS)) {
+      if (!f.endsWith(".json")) continue;
+      try {
+        rows.push({
+          name: f.replace(/\.json$/, ""),
+          config: fs.readFileSync(path.join(PROMPTS, f), "utf8"),
+        });
+      } catch { /* skip unreadable JSON export */ }
+    }
+    return boardLinkFromConfigs(boardId, rows);
+  } catch { return null; }
+}
+// Beats a linked board would generate (one per timed shot). Used only when a
+// saved config has no explicit sequence, so cards never show 0 scenes for a
+// board that actually planned shots.
+function directorBeatsForBoardId(id) {
+  if (id == null || !isSafe(String(id))) return null;
+  try {
+    const f = path.join(DIRECTOR, `${String(id)}.json`);
+    if (!fs.existsSync(f)) return null;
+    return directorBeatCount(JSON.parse(fs.readFileSync(f, "utf8")));
+  } catch { return null; }
 }
 // Delete a director board row (called alongside the file delete).
 async function pgDeleteDirectorBoard(id) {
@@ -1453,8 +1694,8 @@ function mainsFor(dirName, cfg) {
 // ('IMAGE' is valid for ad-hoc stills; this pipeline writes KEYFRAME.)
 // Each row has its own prompt/status/file_path/model/workflow/attempts/
 // metadata/started_at/completed_at. Size/dims live inside metadata JSONB.
-const REF_MODEL = "flux-2-klein-9b-fp8";
-const IMG_MODEL = "flux-2-klein-9b-fp8";
+const REF_MODEL = "flux-2-klein-4b-fp8";
+const IMG_MODEL = "flux-2-klein-4b-fp8";
 const LTX_MODEL = "ltx-2.5-22b-distilled-transformer-comfy-int8-convrot";
 const WAN_MODEL = "wan2.1-i2v-14b-480p-Q4_K_M.gguf";
 const REF_WORKFLOW = "flux-t2i";
@@ -1711,14 +1952,17 @@ async function pgSaveVersionDelta(name, prevCfg, cfg, projectType = undefined) {
       const fRow = await client.query("SELECT folder_name FROM projects WHERE name = $1", [name]);
       folder = fRow.rows[0]?.folder_name || null;
     } catch { folder = null; }
-    folder ||= await ensureUniqueFolder(name, name);
+    folder ||= (typeof cfg.folder_name === "string" && isSafe(cfg.folder_name))
+      ? cfg.folder_name : await ensureUniqueFolder(name, name);
     // Same project_type rule as pgEnsureProject: explicit wins, new rows
     // default to VIDEO, existing rows are otherwise preserved.
     const deltaPt = normalizeProjectType(projectType ?? explicitProjectType(cfg));
     const proj = await client.query(
       `INSERT INTO projects (name, folder_name, description, duration, beats, master_prompt, project_type, updated_at)
        VALUES ($1, $2, $3, $4, $5, $6, COALESCE($7, 'VIDEO'), now())
-       ON CONFLICT (name) DO UPDATE SET description = EXCLUDED.description,
+       ON CONFLICT (name) DO UPDATE SET
+         folder_name = COALESCE(NULLIF(projects.folder_name, ''), EXCLUDED.folder_name),
+         description = EXCLUDED.description,
          duration = EXCLUDED.duration, beats = EXCLUDED.beats,
          master_prompt = COALESCE(EXCLUDED.master_prompt, projects.master_prompt),
          project_type = COALESCE($7, projects.project_type, 'VIDEO'),
@@ -1871,7 +2115,8 @@ async function pgSaveVersionInPlace(name, latestVersion, prevCfg, cfg, projectTy
       const fRow = await client.query("SELECT folder_name FROM projects WHERE name = $1", [name]);
       folder = fRow.rows[0]?.folder_name || null;
     } catch { folder = null; }
-    folder ||= await ensureUniqueFolder(name, name);
+    folder ||= (typeof cfg.folder_name === "string" && isSafe(cfg.folder_name))
+      ? cfg.folder_name : await ensureUniqueFolder(name, name);
     const seq = Array.isArray(cfg.sequence) ? cfg.sequence : [];
     // Same project_type rule as pgEnsureProject: explicit wins, new rows
     // default to VIDEO, existing rows are otherwise preserved.
@@ -1879,7 +2124,9 @@ async function pgSaveVersionInPlace(name, latestVersion, prevCfg, cfg, projectTy
     const proj = await client.query(
       `INSERT INTO projects (name, folder_name, description, duration, beats, master_prompt, project_type, updated_at)
        VALUES ($1, $2, $3, $4, $5, $6, COALESCE($7, 'VIDEO'), now())
-       ON CONFLICT (name) DO UPDATE SET description = EXCLUDED.description,
+       ON CONFLICT (name) DO UPDATE SET
+         folder_name = COALESCE(NULLIF(projects.folder_name, ''), EXCLUDED.folder_name),
+         description = EXCLUDED.description,
          duration = EXCLUDED.duration, beats = EXCLUDED.beats,
          master_prompt = COALESCE(EXCLUDED.master_prompt, projects.master_prompt),
          project_type = COALESCE($7, projects.project_type, 'VIDEO'),
@@ -1931,6 +2178,20 @@ async function pgSaveVersionInPlace(name, latestVersion, prevCfg, cfg, projectTy
         changedScenes.push(n);
         changedAssetTypes.push(type);
       }
+    }
+    // Timing-only edits are metadata, not a new render. Refresh the shot
+    // columns on BOTH cuts in place — never reset status/file_path here.
+    // (planDelta intentionally ignores timing so completed assets stay done.)
+    const timingBeats = timingDelta(prevCfg, cfg);
+    for (const n of timingBeats) {
+      const [sceneNumber, shotId, shotNumber, startTime, endTime] = shotColumns(seq[n - 1] || {});
+      await client.query(
+        `UPDATE project_assets SET scene_number=$3, shot_id=$4, shot_number=$5,
+           start_time=$6, end_time=$7
+         WHERE project_id=$1 AND version=$2 AND beat_index=$8
+           AND video_type IN ('YOUTUBE','INSTAGRAM')`,
+        [projectId, version, sceneNumber, shotId, shotNumber, startTime, endTime, n]);
+      if (!changedScenes.includes(n)) changedScenes.push(n);
     }
     await client.query("COMMIT");
     console.log(`[save] ${JSON.stringify({
@@ -2302,6 +2563,29 @@ async function pgRefreshProjectFiles(projectName, outputFolder) {
 // output dirs, filenames and DB paths stay stable and media keeps resolving.
 const folderName = folderSlug;
 
+// INTERNAL KEY vs DISPLAY NAME: the user may type "Pyari billi" in the UI;
+// the application stores and routes everything by a SPACE-FREE key
+// ("pyari_billi" — configSlug, same rule as the storage folder). The key is
+// the scenarios/projects identity: /api/scenario/<key>/... URLs, output
+// dirs, image/video/reference file names all derive from it and never carry
+// a space. The typed name rides along as cfg.display_name for UI labels;
+// the UI falls back to the key when a project has none.
+const spaceFreeName = configSlug;
+
+// Prompts-JSON paths: SPACE-FREE file names like every other storage name.
+// Writers always use the slug (`pyari_billi.json`); readers resolve the slug
+// first and fall back to the legacy raw display-name file so exports written
+// before slugification keep loading. configName (what the CLI runners get via
+// --config-name) stays the display name — the runners do the same fallback.
+const promptsSlugFile = (name) => path.join(PROMPTS, `${configSlug(name)}.json`);
+const promptsLegacyFile = (name) => path.join(PROMPTS, `${String(name ?? "")}.json`);
+function promptsReadFile(name) {
+  const slugF = promptsSlugFile(name);
+  if (fs.existsSync(slugF)) return slugF;
+  const rawF = promptsLegacyFile(name);
+  return fs.existsSync(rawF) ? rawF : slugF;
+}
+
 // Get existing folder_name from the database row for a given project.
 const getFolderNameFromRow = async (name) => {
   if (!pgUp) return null;
@@ -2309,19 +2593,32 @@ const getFolderNameFromRow = async (name) => {
   return r.rows[0]?.folder_name ?? null;
 };
 
+// Mint a stable, name-independent generation key. Display names and scenario
+// slugs can collide (or be reused after deletion), while this key namespaces
+// every output directory and filename for the lifetime of one project.
+const mintGenerationKey = (base) => `${folderName(base).slice(0, 67)}_${crypto.randomUUID().replace(/-/g, "").slice(0, 12)}`;
+
   // Storage folder for a project display name: the stored immutable
   // folder_name when the project row exists, else the slug of the name
   // (legacy rows / PG-down fallback). Never contains spaces.
 
-const folderFor = async (name) =>
-  (await getFolderNameFromRow(name)) || folderName(name);
+const folderFor = async (name) => {
+  const rowFolder = await getFolderNameFromRow(name);
+  if (rowFolder) return rowFolder;
+  try {
+    const raw = await dbGetScenario(name);
+    const configured = raw ? JSON.parse(raw)?.folder_name : null;
+    if (typeof configured === "string" && configured) return configured;
+  } catch { /* slug fallback for legacy projects */ }
+  return folderName(name);
+};
 
 // Storage folder guaranteed unique across projects AND existing output dirs
 // ("my_video", "my_video_2", ...). excludeName skips the caller's own row
 // (edits must keep their folder, never mint a new one).
 async function ensureUniqueFolder(base, excludeName = null) {
-  let candidate = folderName(base);
-  for (let i = 2; ; i++) {
+  for (;;) {
+    const candidate = mintGenerationKey(base);
     let taken = false;
     if (pgUp) {
       try {
@@ -2338,7 +2635,6 @@ async function ensureUniqueFolder(base, excludeName = null) {
       taken = true;
     }
     if (!taken) return candidate;
-    candidate = `${folderName(base).slice(0, 97)}_${i}`;
   }
 }
 
@@ -2467,6 +2763,9 @@ async function pgInit() {
     // Backfill folder_name for existing projects that don't have one.
     await pgPool.query(
       `UPDATE projects SET folder_name = substr(regexp_replace(regexp_replace(lower(name), '[^a-z0-9]+', '_', 'g'), '^_+|_+$', ''), 1, 100) WHERE folder_name IS NULL OR folder_name = ''`);
+    await pgPool.query(`CREATE UNIQUE INDEX IF NOT EXISTS projects_folder_name_unique
+      ON projects(folder_name) WHERE folder_name IS NOT NULL AND folder_name <> ''`)
+      .catch((e) => console.warn("[pg] unique project storage-key index unavailable (legacy duplicate keys may need repair):", e.message));
     // References moved to project_references: drop legacy REFERENCE rows
     // (superseded by the per-dir mains backfilled into the new table below).
     try {
@@ -2779,7 +3078,7 @@ async function llmPostChat(url, payload, { timeoutMs = REQUEST_TIMEOUT_MS, tag =
 // batch finishes (success, salvage or error).
 const directorLive = new Map(); // boardId -> { active, phase, batchFrom, batchTo, startedAt, text }
 const liveBegin = (id, info) => {
-  directorLive.set(id, { active: true, startedAt: Date.now(), text: "", reasoning: "", ...info });
+  directorLive.set(id, { active: true, startedAt: Date.now(), text: "", reasoning: "", llmStartedAt: null, llmAttempts: [], ...info });
 };
 const liveAppend = (id, chunk) => {
   const st = directorLive.get(id);
@@ -2795,6 +3094,22 @@ const liveAppendReasoning = (id, chunk) => {
 const liveReset = (id, note) => {
   const st = directorLive.get(id);
   if (st) { st.text = note ? `${note}\n` : ""; st.reasoning = ""; }
+};
+// Storyboard Planner 2.0 phase labels: updates only the LABEL in the existing
+// read-only buffer. It never resets tokens, changes polling, or calls the LLM.
+const livePhase = (id, phase) => {
+  const st = directorLive.get(id);
+  if (st && st.active) st.phase = phase;
+};
+const liveLlmStart = (id, attempt) => {
+  const st = directorLive.get(id);
+  if (st && st.active) { st.llmStartedAt = Date.now(); st.currentAttempt = attempt; }
+};
+const liveLlmEnd = (id, attempt) => {
+  const st = directorLive.get(id);
+  if (!st || !st.active || !st.llmStartedAt) return;
+  st.llmAttempts.push({ attempt, durationMs: Date.now() - st.llmStartedAt });
+  st.llmStartedAt = null;
 };
 const liveEnd = (id) => { directorLive.delete(id); };
 // Streaming twin of llmChatJson for director scene batches: same payload +
@@ -2816,7 +3131,10 @@ async function llmChatJson({ system, user, maxTokens = 8000, temperature = 0.7, 
   try {
     const d = await llmPostChat(`${base}/v1/chat/completions`, {
       model: LLM_MODEL,
-      messages: [{ role: "system", content: system }, { role: "user", content: user }],
+      // /no_think is the qwen3 soft switch — LM Studio can ignore
+      // enable_thinking:false for qwen3.x, and a thinking-only response is
+      // empty content (the JSON parse fails). Inert text for other models.
+      messages: [{ role: "system", content: `${system}\n/no_think` }, { role: "user", content: user }],
       temperature,
       max_tokens: maxTokens,
       chat_template_kwargs: { enable_thinking: false },
@@ -2825,6 +3143,17 @@ async function llmChatJson({ system, user, maxTokens = 8000, temperature = 0.7, 
     try {
       return stripJson(text);
     } catch (e) {
+      // The same diagnosis the live path gives: content empty + a non-empty
+      // reasoning buffer means the model spent its whole output budget
+      // thinking. Say THAT, not a generic "empty response".
+      const reasoning = String(
+        d.choices?.[0]?.message?.reasoning_content ?? d.choices?.[0]?.message?.reasoning ?? "",
+      ).trim();
+      if (!text.trim() && reasoning) {
+        throw new Error(
+          `LLM returned ONLY reasoning with no JSON content — the model spent its whole output budget thinking. Turn OFF "Thinking" for this model in LM Studio (Developer → model settings → "Thinking"), then retry.`,
+        );
+      }
       if (rawTag) {
         try {
           fs.mkdirSync(DIRECTOR, { recursive: true });
@@ -2836,6 +3165,22 @@ async function llmChatJson({ system, user, maxTokens = 8000, temperature = 0.7, 
   } catch (e) {
     if (e?.name === "AbortError") throw new Error("LLM timed out — the model may still be loading; the story is kept, try again.");
     throw e;
+  }
+}
+
+// The studio is Hindi / English / Hinglish ONLY. Some chat models default to
+// Chinese when the prompt does not pin the language, so every director JSON
+// payload is scanned for CJK / kana / hangul before it is saved. A leak
+// fails honestly (with the offending field paths) instead of persisting
+// Chinese text into the board — retrying usually returns the correct language
+// now that every prompt carries an explicit OUTPUT LANGUAGE rule.
+function assertNoCJK(value, what = "the model response") {
+  const hits = findCJKViolations(value, "", 5);
+  if (hits.length) {
+    throw new Error(
+      `${what} came back in Chinese/Japanese/Korean (fields: ${hits.join(", ")}) — ` +
+      `the studio supports Hindi, English and Hinglish only. Try again; the prompt now pins the output language explicitly.`
+    );
   }
 }
 
@@ -2855,7 +3200,10 @@ async function llmChatJsonLive({ system, user, maxTokens = 16000, temperature = 
         headers: { "Content-Type": "application/json", "Accept": "text/event-stream" },
         body: JSON.stringify({
           model: LLM_MODEL,
-          messages: [{ role: "system", content: system }, { role: "user", content: user }],
+          // /no_think is the qwen3 soft switch — LM Studio can ignore
+          // enable_thinking:false for qwen3.x (a thinking-only stream leaves
+          // content empty). Inert text for other models.
+          messages: [{ role: "system", content: `${system}\n/no_think` }, { role: "user", content: user }],
           temperature,
           max_tokens: maxTokens,
           stream: true,
@@ -2869,6 +3217,13 @@ async function llmChatJsonLive({ system, user, maxTokens = 16000, temperature = 
         if (n >= attempts) break; // exhausted — fall through to the annotated throw below
       } else {
         let text = "";
+        // Thinking-model bookkeeping (see the delta loop below): when the
+        // stream ends with an EMPTY content but a non-empty reasoning buffer,
+        // the model spent its whole output budget thinking (LM Studio does
+        // not honor enable_thinking:false / reasoning_budget:0 for qwen3.5)
+        // and the error should say THAT, not the generic "empty response".
+        let reasoningBuf = "";
+        let finishReason = "";
         const ct = String(r.headers.get("content-type") || "");
         if (ct.includes("text/event-stream") && r.body) {
           // OpenAI-compatible SSE: "data: {...}" per token-batch, "data: [DONE]" at the end.
@@ -2894,7 +3249,12 @@ async function llmChatJsonLive({ system, user, maxTokens = 16000, temperature = 
               // live view shows activity during thinking; `text` (what gets
               // parsed) keeps ONLY the content.
               const think = String(payload?.choices?.[0]?.delta?.reasoning_content || "");
-              if (think && liveId) liveAppendReasoning(liveId, think);
+              if (think) {
+                reasoningBuf += think;
+                if (liveId) liveAppendReasoning(liveId, think);
+              }
+              const fr = payload?.choices?.[0]?.finish_reason;
+              if (fr) finishReason = String(fr);
             }
           }
         } else {
@@ -2902,6 +3262,11 @@ async function llmChatJsonLive({ system, user, maxTokens = 16000, temperature = 
           const d = await r.json();
           text = String(d.choices?.[0]?.message?.content ?? "");
           if (liveId && text) { liveReset(liveId); liveAppend(liveId, text); }
+        }
+        if (!String(text).trim() && reasoningBuf.trim()) {
+          throw new Error(
+            `LLM returned an empty response — the model streamed ONLY reasoning (finish_reason: ${finishReason || "unknown"}) and produced no JSON content. The output limit is spent inside the thinking phase: turn OFF "Thinking" for this model in LM Studio (or raise its output limit), then retry.`,
+          );
         }
         try {
           return stripJson(text);
@@ -2928,8 +3293,11 @@ async function llmChatJsonLive({ system, user, maxTokens = 16000, temperature = 
       lastErr = e;
       if (n >= attempts) break; // exhausted — fall through to the annotated throw below
     } finally { clearTimeout(t); }
+    // `msg` above is catch-block scoped — computing the retry log line from
+    // lastErr (same rule as llmPostChat) instead avoids a ReferenceError that
+    // used to crash the retry path itself as "msg is not defined".
     const wait = Math.min(30000, LLM_RETRY_BASE_MS * 2 ** (n - 1)) + Math.floor(Math.random() * 1000);
-    console.warn(`[llm:${tag}] attempt ${n}/${attempts} failed (${msg.slice(0, 160)}) — retrying in ${wait}ms`);
+    console.warn(`[llm:${tag}] attempt ${n}/${attempts} failed (${String((lastErr && lastErr.message) || lastErr).slice(0, 160)}) — retrying in ${wait}ms`);
     await sleep(wait);
   }
   const err = lastErr instanceof Error ? lastErr : new Error(String(lastErr));
@@ -2951,9 +3319,36 @@ async function llmChatJsonLive({ system, user, maxTokens = 16000, temperature = 
 // there AI Craft + Generate behave like any other project.
 const RESOURCES = path.join(ROOT, "resources");
 const RES_META = path.join(RESOURCES, "meta.json");
+const WHISPERX_UPLOADS = path.join(DATA_DIR, "whisperx-uploads");
+const WHISPERX_JOBS = path.join(DATA_DIR, "whisperx-jobs");
+const WAV_ANALYSIS_DIR = path.join(ROOT, "WavAnalysis");
+fs.mkdirSync(WHISPERX_UPLOADS, { recursive: true });
+fs.mkdirSync(WHISPERX_JOBS, { recursive: true });
 // AI Story Director boards (file-persisted JSON, one per story — resumable,
 // debuggable, works with or without Postgres like prompts/*.json).
 const DIRECTOR = path.join(ROOT, "director");
+const INTERNAL_ID_COUNTERS = path.join(DATA_DIR, "internal_id_counters.json");
+function nextInternalId(prefix, existingDirs = []) {
+  const safePrefix = String(prefix || "").replace(/[^A-Z0-9_]/g, "");
+  if (!safePrefix) throw new Error("invalid internal ID prefix");
+  let counters = {};
+  try { counters = JSON.parse(fs.readFileSync(INTERNAL_ID_COUNTERS, "utf8")); } catch { /* first allocation */ }
+  let max = Number(counters[safePrefix]) || 0;
+  const pattern = new RegExp(`^${safePrefix}_(\\d+)(?:\\.json)?$`, "i");
+  for (const dir of existingDirs) {
+    try {
+      for (const entry of fs.readdirSync(dir)) {
+        const match = pattern.exec(entry);
+        if (match) max = Math.max(max, Number(match[1]) || 0);
+      }
+    } catch { /* missing folder is normal on a fresh install */ }
+  }
+  max += 1;
+  counters[safePrefix] = max;
+  fs.mkdirSync(DATA_DIR, { recursive: true });
+  fs.writeFileSync(INTERNAL_ID_COUNTERS, JSON.stringify(counters, null, 2));
+  return `${safePrefix}_${String(max).padStart(3, "0")}`;
+}
 // Documentary Mode boards (same pattern: documentary/*.json offline fallback,
 // documentary_boards table canonical when Postgres is up).
 const DOCUMENTARY = path.join(ROOT, "documentary");
@@ -2973,8 +3368,12 @@ const resMimeExt = (mime) => ({
 }[String(mime || "").toLowerCase()] ?? null);
 const newResId = () => `res_${Date.now().toString(36)}_${crypto.randomUUID().slice(0, 6)}`;
 // Shell out to ffmpeg/ffprobe (same binaries the stitch path relies on).
+// The bare names are resolved through lib/ffmpeg.mjs so a machine without
+// ffmpeg on PATH uses the static build / FFMPEG_PATH override instead of
+// dying with ENOENT.
 const runCmd = (cmd, args, timeoutMs = 60000) => new Promise((res, rej) => {
-  const p = spawn(cmd, args, { windowsHide: true });
+  const bin = cmd === "ffmpeg" ? FFMPEG : cmd === "ffprobe" ? FFPROBE : cmd;
+  const p = spawn(bin, args, { windowsHide: true });
   let out = "", err = "";
   const t = setTimeout(() => { try { p.kill(); } catch { /* already dead */ } rej(new Error(`${cmd} timed out`)); }, timeoutMs);
   p.stdout.on("data", (c) => (out += c));
@@ -2982,6 +3381,82 @@ const runCmd = (cmd, args, timeoutMs = 60000) => new Promise((res, rej) => {
   p.on("error", (e) => { clearTimeout(t); rej(e); });
   p.on("close", (code) => { clearTimeout(t); code === 0 ? res(out || err) : rej(new Error(`${cmd} exited ${code}: ${err.slice(0, 300)}`)); });
 });
+
+const runCmdStream = (cmd, args, { timeoutMs = 600000, onStderr } = {}) => new Promise((res, rej) => {
+  const p = spawn(cmd, args, { windowsHide: true });
+  let out = "", err = "";
+  const t = timeoutMs > 0 ? setTimeout(() => { try { p.kill(); } catch { /* already dead */ } rej(new Error(`${cmd} timed out`)); }, timeoutMs) : null;
+  p.stdout.on("data", (c) => { out += c.toString(); });
+  p.stderr.on("data", (c) => { const s = c.toString(); err += s; if (typeof onStderr === "function") try { onStderr(s); } catch {} });
+  p.on("error", (e) => { if (t) clearTimeout(t); rej(e); });
+  p.on("close", (code) => { if (t) clearTimeout(t); code === 0 ? res({ out, err, code }) : rej(new Error(`${cmd} exited ${code}: ${err.slice(0, 500)}`)); });
+});
+
+const whisperxJobs = new Map(); // jobId -> { proc, boardId, cancelled, ... }
+
+// WhisperX owns the same GPU the render queue uses. Two large-v2 jobs at once
+// starve VRAM and look like "analysis failed" to the user, so only ONE may run.
+// In-memory jobs are the authority here: a job is active from creation until
+// its close/error handler clears it (the brief window before `proc` is set is
+// still active — checking `proc` used to let a second click through).
+const whisperxActiveJob = () => [...whisperxJobs.values()].find((j) =>
+  (j.status === "pending" || j.status === "running") && !j.cancelled);
+
+// A server restart kills the spawned python but leaves job.json saying
+// "running". Recover those honestly instead of polling a dead job forever.
+for (const name of fs.readdirSync(WHISPERX_JOBS)) {
+  const file = path.join(WHISPERX_JOBS, name, "job.json");
+  if (!fs.existsSync(file)) continue;
+  try {
+    const j = JSON.parse(fs.readFileSync(file, "utf8"));
+    if (j.status === "pending" || j.status === "running") {
+      j.status = "failed";
+      j.error = "server restarted while this WhisperX job was running — run the analysis again";
+      j.proc = undefined;
+      fs.writeFileSync(file, JSON.stringify(j, null, 2));
+    }
+  } catch { /* a corrupt job.json is never a reason to fail boot */ }
+}
+
+const whisperxConfig = () => ({
+  python: process.env.WHISPERX_PYTHON || process.env.PYTHON || "python",
+  whisperxCmd: process.env.WHISPERX_CMD || null,
+  model: process.env.WHISPERX_MODEL || "large-v2",
+  device: process.env.WHISPERX_DEVICE || "cuda",
+  batchSize: process.env.WHISPERX_BATCH_SIZE || "16",
+  computeType: process.env.WHISPERX_COMPUTE_TYPE || "float16",
+});
+
+const whisperxPreflightCheck = async () => {
+  const checks = {};
+  const python = process.env.WHISPERX_PYTHON || process.env.PYTHON || "python";
+  const whisperxCmd = process.env.WHISPERX_CMD || "whisperx";
+  try {
+    const r = await runCmd(python, ["--version"], 10000).catch(() => null);
+    checks.python = { ok: !!r, message: r ? String(r).trim() : "not found" };
+  } catch (e) {
+    checks.python = { ok: false, message: e.message };
+  }
+  try {
+    // try to import whisperx
+    const r = await runCmd(python, ["-c", "import whisperx; print('ok')"], 15000).catch((e) => null);
+    checks.whisperx = { ok: !!r, message: r ? "available" : "not importable" };
+  } catch (e) {
+    checks.whisperx = { ok: false, message: e.message };
+  }
+  try {
+    const r = await runCmd("ffmpeg", ["-version"], 10000).catch(() => null);
+    checks.ffmpeg = { ok: !!r, message: r ? "ok" : "not found" };
+  } catch (e) {
+    checks.ffmpeg = { ok: false, message: e.message };
+  }
+  checks.writable = { ok: fs.existsSync(WHISPERX_UPLOADS) && fs.existsSync(WHISPERX_JOBS), message: "ok" };
+  const ok = checks.python?.ok && checks.whisperx?.ok && checks.ffmpeg?.ok && checks.writable?.ok;
+  // Report WHICH interpreter is used — the dedicated venv (C:\WhisperX-env by
+  // default via .env) is the common source of confusion when a job misbehaves.
+  return { ok, checks, config: whisperxConfig() };
+};
+
 async function videoDurationSec(full) {
   try {
     const out = await runCmd("ffprobe",
@@ -2993,13 +3468,15 @@ async function videoDurationSec(full) {
 async function analyzeDirectorAudio(full) {
   // Decode to low-rate mono float PCM so the analysis remains bounded even
   // for longer songs. The upload itself is never modified.
-  const cacheFile = `${full}.features-v1.json`;
+  const cacheFile = `${full}.features-v2.json`;
   try {
     const cached = JSON.parse(fs.readFileSync(cacheFile, "utf8"));
-    if (cached && cached.version === 1) return cached.analysis;
+    // v2 carries the audio-activity estimate (v1 was shapeless vocalActivity) —
+    // an old v1 cache is treated as stale, never served.
+    if (cached && cached.version === 2) return cached.analysis;
   } catch { /* first analysis or stale/corrupt cache */ }
   const sampleRate = 11025;
-  const child = spawn("ffmpeg", ["-v", "error", "-i", full, "-vn", "-ac", "1", "-ar", String(sampleRate), "-f", "f32le", "pipe:1"], { windowsHide: true });
+  const child = spawn(FFMPEG, ["-v", "error", "-i", full, "-vn", "-ac", "1", "-ar", String(sampleRate), "-f", "f32le", "pipe:1"], { windowsHide: true });
   const chunks = [];
   let bytes = 0, stderr = "";
   const timeout = setTimeout(() => { try { child.kill(); } catch {} }, 240000);
@@ -3014,7 +3491,7 @@ async function analyzeDirectorAudio(full) {
   const pcm = new Float32Array(aligned / 4);
   for (let i = 0; i < pcm.length; i++) pcm[i] = pcmBuffer.readFloatLE(i * 4);
   const analysis = analyzePcm(pcm, sampleRate);
-  try { fs.writeFileSync(cacheFile, JSON.stringify({ version: 1, analysis }), "utf8"); } catch { /* cache is best-effort */ }
+  try { fs.writeFileSync(cacheFile, JSON.stringify({ version: 2, analysis }), "utf8"); } catch { /* cache is best-effort */ }
   return analysis;
 }
 // One song / narration analysis for BOTH the Director and the Sanskriti Kids
@@ -3113,7 +3590,6 @@ async function analyzeSongAudio(body = {}) {
       mood: "cheerful, gentle, child-friendly",
       structure: "verse-chorus with repeating motifs",
       narrationStyle: "warm, expressive, clear pronunciation",
-      visualStyle: "bright, colorful, simple shapes",
       educationalFocus: "learning through repetition",
       segments,
       source: "heuristic",
@@ -3129,12 +3605,11 @@ async function analyzeSongAudio(body = {}) {
   try {
     const raw = await llmChatJson({
       system: audioMode === "story"
-        ? `Analyze uploaded spoken narration/dialogue for a children's story video. Reply JSON only. Use transcript and measured facts provided: infer narration delivery, emotional tone, pauses and broad story-audio sections; do not invent words or measurements and do not impose music/beat-cut rules. Return mood, structure, narrationStyle, visualStyle, educationalFocus and 2-6 segments (start/end seconds, label, mood, action) covering 0-${durationSeconds}s.`
-        : `You analyze children's songs for AI video generation. Reply with JSON only. Given title, lyrics, duration, genre/language and measured audio features, infer mood, likely narrative/song style and visual recommendations. Do not claim audio measurements. When measured beat times exist, use them as anchors and return 2-6 broad musical sections with approximate boundaries; do not claim verse/chorus as certain without lyric evidence. Return mood, structure, narrationStyle, visualStyle, educationalFocus and segments (start/end seconds, label, mood, action). Segment times must cover 0-${durationSeconds}s.`,
+        ? `Analyze uploaded spoken narration/dialogue for a children's story video. Reply JSON only. Use transcript and measured facts provided: infer narration delivery, emotional tone, pauses and broad story-audio sections; do not invent words or measurements and do not impose music/beat-cut rules. Return mood, structure, narrationStyle, educationalFocus and 2-6 segments (start/end seconds, label, mood, action) covering 0-${durationSeconds}s. Write everything in English. NEVER write Chinese, Japanese or Korean.`
+        : `You analyze songs for AI video generation. Reply with JSON only. Given title, lyrics, duration, language and measured audio features, infer mood, likely narrative/song style and visual recommendations. Do not claim audio measurements. When measured beat times exist, use them as anchors and return 2-6 broad musical sections with approximate boundaries; do not claim verse/chorus as certain without lyric evidence. Return mood, structure, narrationStyle, educationalFocus and segments (start/end seconds, label, mood, action). Segment times must cover 0-${durationSeconds}s. Write everything in English. NEVER write Chinese, Japanese or Korean.`,
       user: JSON.stringify({
         title,
         lyrics: hasLyrics ? lyrics.slice(0, 4000) : "(no lyrics — instrumental)",
-        genre,
         language,
         durationSeconds,
         hasLyrics,
@@ -3169,7 +3644,6 @@ async function analyzeSongAudio(body = {}) {
       mood: String(raw.mood || "cheerful, gentle, child-friendly").slice(0, 120),
       structure: String(raw.structure || "verse-chorus").slice(0, 160),
       narrationStyle: String(raw.narrationStyle || "warm, expressive, clear").slice(0, 160),
-      visualStyle: String(raw.visualStyle || "bright, colorful, simple").slice(0, 160),
       educationalFocus: String(raw.educationalFocus || "learning through repetition").slice(0, 160),
       segments: cleanSegments,
       source: "llm",
@@ -3219,6 +3693,10 @@ const arr = (v) => (Array.isArray(v) ? v : []);
 function analyzeLinesDeterministic(lines, { language = "auto", bible = null, genre = "" } = {}) {
   return arr(lines).map((l, i) => analyzeLine(l.text, {
     index: i,
+    // The GLOBAL line id when the caller supplies one (lyric_line_id) —
+    // batch-relative numbering would collide across batches and never match
+    // the planner's line_from/line_to.
+    ...(Number(l.id) > 0 ? { id: Number(l.id) } : {}),
     language,
     bible,
     genre,
@@ -3227,16 +3705,76 @@ function analyzeLinesDeterministic(lines, { language = "auto", bible = null, gen
 }
 
 /**
+ * The lyric lines the CURRENT board would align against: the bible's own
+ * lyric lines when analyzed, else the pasted story. The import, the stale
+ * check, the scene planner and the Director's Read all read this ONE list so
+ * they can never disagree about which lines the timeline is supposed to
+ * cover. MODULE scope: `directorReadForBoard` runs outside the request
+ * handler, where the handler-scoped copy was invisible (a silent
+ * ReferenceError kept the Director's Read from ever running).
+ */
+const lyricTimelineSourceLines = (board) => {
+  // Method B: the user's SAVED authoritative lyrics win over the brief's
+  // story/lyrics — they are what the discrepancy audit compares the ASR
+  // text against, so the analysis must align against the SAME text.
+  const saved = String((board && board.input && board.input.originalLyricsInput) ?? "").trim();
+  if (saved) {
+    const parsed = parseLyricLines(saved);
+    if (parsed.length) return parsed;
+  }
+  const lines = boardLyricLines(board);
+  return lines.length ? lines : parseLyricLines((board && board.input && board.input.story) || "");
+};
+
+/**
+ * The Director's Read: ONE narrative-structure pass per board. The LLM reads
+ * the story like an experienced director — arc, tone, pacing, and where the
+ * reveal lands BY MEANING (epithets, titles, build-up) — and the scene
+ * planner stages within that read. Cached on the board JSON keyed by the
+ * lines+cast hash (an unchanged story never re-runs it); the deterministic
+ * name matching stays only as the offline fallback.
+ */
+async function directorReadForBoard(board) {
+  try {
+    const lines = lyricTimelineSourceLines(board);
+    if (!lines.length) return null;
+    const cast = arr(board.blueprint && board.blueprint.characters);
+    const hash = directorReadLinesHash(lines, cast);
+    const cached = board.director_read;
+    if (cached && cached.version === DIRECTOR_READ_VERSION && cached.lines_hash === hash) return cached;
+    const raw = await llmChatJsonLive({
+      system: "You are an experienced film director doing the first read of a script. Analyze the story's narrative structure and answer with JSON only.",
+      user: buildDirectorReadPrompt(lines, cast, { language: board.input && board.input.language }),
+      maxTokens: 4000,
+      temperature: 0.3,
+      timeoutMs: REQUEST_TIMEOUT_MS,
+      rawTag: `_raw_director_read_${Date.now().toString(36)}.log`,
+      liveId: null,
+      tag: "director_read",
+    });
+    const read = normalizeDirectorRead(raw, { lines, characters: cast });
+    if (!read) return null;
+    read.lines_hash = hash;
+    board.director_read = read;
+    console.log(`[director-read] board ${board.id || "??"}: reveal line ${read.reveal_line_id ?? "none"} — ${read.arc || "no arc stated"}`);
+    return read;
+  } catch (e) {
+    console.warn("[director-read] failed — the deterministic reveal boundary is used:", e.message);
+    return null;
+  }
+}
+
+/**
  * The model-assisted pass. The ORIGINAL text always comes from the source
  * lines — the model can only enrich the reading, never replace the line.
  */
-async function enrichSemanticsWithModel(lines, { language = "auto", bible = null, genre = "", styleLock = "", timeoutMs = REQUEST_TIMEOUT_MS } = {}) {
+async function enrichSemanticsWithModel(lines, { language = "auto", bible = null, timeoutMs = REQUEST_TIMEOUT_MS } = {}) {
   const src = arr(lines);
   if (!src.length) return { rows: [], source: "none" };
   try {
     const raw = await llmChatJsonLive({
       system: SEMANTIC_SYSTEM,
-      user: buildSemanticAnalysisPrompt(src, { language, genre, bible, styleLock }),
+      user: buildSemanticAnalysisPrompt(src, { language, bible }),
       maxTokens: 6000,
       temperature: 0.2,
       timeoutMs,
@@ -3244,7 +3782,12 @@ async function enrichSemanticsWithModel(lines, { language = "auto", bible = null
       liveId: null,
       tag: "semantics",
     });
-    const merged = mergeModelSemantics(raw, src, { language, genre });
+    try {
+      assertNoCJK(raw, "the semantic analysis");
+    } catch (e) {
+      return { rows: [], source: "offline", warning: `${e.message} — the deterministic analysis is used` };
+    }
+    const merged = mergeModelSemantics(raw, src, { language });
     if (!Array.isArray(merged) || merged.length !== src.length) {
       return { rows: [], source: "malformed", warning: "the model returned an unexpected number of lines — the deterministic analysis is used" };
     }
@@ -3283,13 +3826,14 @@ function attachSemanticsToScenes(board, semantics) {
     if (!sem) continue;
     attachSemantics(scene, sem);
     attached += 1;
-    const check = validateSceneSemantics(scene, sem);
-    if (!check.ok) {
-      issues.push(`Scene ${scene.scene_number}: ${check.errors.slice(0, 2).join("; ")}`);
-      // The deterministic repair fills the camera, the action plan and the
-      // beats from the meaning — it never invents a new action.
+    if (!validateSceneSemantics(scene, sem).ok) {
+      // Repair FIRST, then report. A stale 5s beat list on a 3s scene or an
+      // old placeholder action is fixed deterministically here; reporting the
+      // pre-repair state told the user to regenerate a scene we just repaired.
       repairSceneSemantics(scene, sem);
       repaired += 1;
+      const after = validateSceneSemantics(scene, sem);
+      if (!after.ok) issues.push(`Scene ${scene.scene_number}: ${after.errors.slice(0, 2).join("; ")}`);
     }
   }
   return { attached, repaired, issues };
@@ -3305,10 +3849,15 @@ function boardSemanticIssues(board) {
     const from = Number(scene.line_from) || 0;
     const sem = from ? byId.get(from) : null;
     if (!sem) continue;
-    const check = validateSceneSemantics(scene, sem);
+    // Report the REPAIRED state so old boards with stale beats/placeholders
+    // are not flagged for a defect the pure repair already fixes.
+    const check = validateSceneSemantics(repairSceneSemantics({ ...scene }, sem), sem);
     for (const e of check.errors.slice(0, 3)) issues.push(`Scene ${scene.scene_number}: ${e}`);
     for (const w of (check.warnings || []).slice(0, 2)) issues.push(`Scene ${scene.scene_number}: ${w}`);
   }
+  // Camera-only repeats feed the SAME staged repair as the per-scene issues.
+  // Each note names its scene numbers so the repair route auto-targets them.
+  for (const note of flagRepeatStaging(arr(board && board.scenes))) issues.push(note);
   return issues;
 }
 
@@ -3320,6 +3869,25 @@ function semanticsForBatch(board, batchLines) {
   if (!wanted.size) return rows.slice(0, 12);
   const picked = rows.filter((r) => wanted.has(Number(r.line_id)));
   return picked.length ? picked : rows.slice(0, 12);
+}
+
+/**
+ * Meaning-variation guard for THIS batch only. Reads the same stored semantic
+ * rows the real batch just wrote, so Show prompt (prompt-preview) and the real
+ * Generate / Continue call render the identical block. Strict line-id filters
+ * (never the fallback in semanticsForBatch) keep unrelated lines out.
+ */
+function semanticVariationForBatch(board, batchLines, freshRows = null) {
+  const ids = new Set(arr(batchLines)
+    .map((l) => Number(l && (l.lyric_line_id || l.line_id))).filter((n) => n > 0));
+  const texts = new Set(arr(batchLines)
+    .map((l) => String((l && (l.lyric_text ?? l.text ?? l.line)) ?? "")).filter(Boolean));
+  if (!ids.size && !texts.size) return "";
+  const stored = arr(board && board.semantics && board.semantics.lines);
+  const rows = arr(freshRows).length ? arr(freshRows) : stored;
+  const picked = rows.filter((r) => r && (ids.has(Number(r.line_id))
+    || texts.has(String(r.source_text ?? r.text ?? ""))));
+  return buildSemanticVariationContext(picked);
 }
 
 // ---------------------------------------------------------------------------
@@ -3538,6 +4106,7 @@ async function syncLibraryFromStory(store, db, project, story) {
       liveId: null,
       tag: "kids_story",
     });
+    assertNoCJK(raw, "the kids story");
     story = normalizeKidsStory(raw);
   } catch (e) {
     throw kidsFail(`the story could not be written: ${String(e.message || e).slice(0, 300)}`, 502);
@@ -3593,7 +4162,6 @@ async function analyzeKidsLyrics(store, db, project, body = {}) {
         mood: String(raw.mood || "").slice(0, 200),
         structure: String(raw.structure || "").slice(0, 200),
         educational_focus: String(raw.educationalFocus || "").slice(0, 200),
-        visual_style: String(raw.visualStyle || "").slice(0, 200),
         warnings: Array.isArray(raw.warnings) ? raw.warnings.map(String).slice(0, 10) : [],
       };
     } catch (e) {
@@ -3834,7 +4402,6 @@ async function buildKidsTimelineForProject(store, db, project) {
       characters,
       locations,
       props,
-      style: project.visual_style || "",
     });
     return {
       ...row,
@@ -4027,6 +4594,458 @@ function serveKids(res, rel) {
   fs.createReadStream(p).pipe(res);
 }
 
+// ------------------------------------------- Director master asset renders
+// Master reference stills for the Director "Generate Assets" stage. Board JSON
+// is the source of truth (no schema migration); binaries live here and are
+// served auth-gated under /director-assets/... . Renders reuse the Kids
+// reference script — it already sends the saved prompt verbatim and accepts an
+// arbitrary --out path. The pump is serial and shares the ComfyUI queue with
+// the main run + Kids pumps.
+const DIRECTOR_ASSETS_DIR = process.env.DIRECTOR_ASSETS_DIR
+  ? path.resolve(process.env.DIRECTOR_ASSETS_DIR)
+  : path.join(ROOT, "director_assets");
+const DIRECTOR_ASSET_KIND_DIR = { character: "characters", location: "locations", object: "objects", creature: "creatures" };
+let directorAssetPumping = false;
+const directorAssetProcs = new Map();
+
+function serveDirectorAssets(res, rel) {
+  const parts = String(rel || "").split("/");
+  if (parts.some((s) => !isSafeSegment(s))) { res.writeHead(400); return res.end(); }
+  const p = path.join(DIRECTOR_ASSETS_DIR, ...parts);
+  if (!p.startsWith(DIRECTOR_ASSETS_DIR) || !fs.existsSync(p) || !fs.statSync(p).isFile()) {
+    res.writeHead(404); return res.end();
+  }
+  res.writeHead(200, { "Content-Type": MIME[path.extname(p).toLowerCase()] || "application/octet-stream", "Cache-Control": "no-store" });
+  fs.createReadStream(p).pipe(res);
+}
+
+function directorAssetBoardFile(id) {
+  if (!isSafe(id)) return null;
+  return path.join(DIRECTOR, `${id}.json`);
+}
+function directorAssetReadBoard(id) {
+  const f = directorAssetBoardFile(id);
+  return f && fs.existsSync(f) ? JSON.parse(fs.readFileSync(f, "utf8")) : null;
+}
+async function directorComfyProbe() {
+  const base = String(process.env.COMFY_BASE || "").replace(/\/+$/, "");
+  if (!base) return { up: false, error: "COMFY_BASE is not set" };
+  try {
+    const response = await fetch(`${base}/system_stats`, { signal: AbortSignal.timeout(1800) });
+    if (!response.ok) return { up: false, error: `ComfyUI returned HTTP ${response.status}` };
+    return { up: true, error: null };
+  } catch (e) {
+    return { up: false, error: String(e?.message || e || "ComfyUI is unreachable") };
+  }
+}
+function directorAssetFailQueuedJobs(reason) {
+  if (!fs.existsSync(DIRECTOR)) return;
+  for (const file of fs.readdirSync(DIRECTOR)) {
+    if (!file.endsWith(".json")) continue;
+    let board;
+    try { board = directorAssetReadBoard(path.basename(file, ".json")); }
+    catch { continue; }
+    const state = board?.assetProduction;
+    if (!state || !Array.isArray(state.jobs)) continue;
+    let changed = false;
+    for (const job of state.jobs) {
+      if (!job || (job.status !== "PENDING" && job.status !== "PROCESSING")) continue;
+      const message = String(reason || "ComfyUI is unavailable").slice(-600);
+      job.status = "FAILED";
+      job.error = message;
+      job.updated_at = new Date().toISOString();
+      const asset = (state.assets || []).find((row) => row.id === job.asset_id);
+      if (asset) { asset.status = "pending"; asset.error = message; }
+      changed = true;
+    }
+    if (!changed) continue;
+    state.status = (state.assets || []).some((asset) => asset.reference) ? "review" : "idle";
+    state.updatedAt = new Date().toISOString();
+    directorAssetWriteBoard(board);
+  }
+}
+function directorAssetWriteBoard(board) {
+  const f = directorAssetBoardFile(board && board.id);
+  if (!f) throw new Error("bad board id");
+  fs.mkdirSync(DIRECTOR, { recursive: true });
+  board.updatedAt = new Date().toISOString();
+  fs.writeFileSync(f, JSON.stringify(board, null, 2));
+  // Same best-effort mirror the Director routes use — the file write already
+  // succeeded, so a DB hiccup must never fail a generation.
+  void pgUpsertDirectorBoard(board).catch((e) => console.warn("[pg] director asset board mirror failed:", e.message));
+  return board;
+}
+function directorAssetRelPath(boardId, asset, version) {
+  const kind = DIRECTOR_ASSET_KIND_DIR[asset.type] || "objects";
+  const name = isSafe(asset.id) ? asset.id : "asset";
+  const stem = String(asset.name || asset.id || "asset")
+    .normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, "_")
+    .replace(/^_+|_+$/g, "")
+    .slice(0, 72) || name.toLowerCase();
+  return `${boardId}/${kind}/${name}/${stem}_v${Math.max(1, Number(version) || 1)}.png`;
+}
+function directorAssetFileVersion(file) {
+  if (!/\.(png|jpe?g|webp)$/i.test(String(file || ""))) return null;
+  const stem = path.basename(String(file), path.extname(String(file)));
+  if (/^reference$/i.test(stem)) return 1;
+  const match = stem.match(/^reference_v(\d+)$/i) || stem.match(/_v(\d+)$/i);
+  const version = match ? Number(match[1]) : null;
+  return Number.isInteger(version) && version > 0 ? version : null;
+}
+const directorAssetVersionsCache = new Map();
+function directorAssetWithVersions(boardId, state) {
+  const assets = state.assets || [];
+  const stamp = `${String(state.updatedAt || "")}|${assets.map((a) => [a.id, a.status, a.version, a.reference, a.prompt].join("\u0001")).join("\u0002")}`;
+  const cached = directorAssetVersionsCache.get(boardId);
+  if (cached && cached.stamp === stamp) {
+    directorAssetVersionsCache.delete(boardId);
+    directorAssetVersionsCache.set(boardId, cached);
+    return { ...state, assets: cached.assets };
+  }
+  const versionedAssets = assets.map((asset) => {
+    const current = String(asset.reference || "").replace(/\\/g, "/");
+    const currentDir = path.dirname(path.join(DIRECTOR_ASSETS_DIR, ...directorAssetRelPath(boardId, asset, 1).split("/")));
+    const files = new Map();
+    try {
+      // EVERY versioned render on disk is listed (the picker must always show
+      // all of them, even when the saved reference is pinned to an older
+      // version). Two files may map to the same version number
+      // (reference.png and reference_v1.png) — the numbered file wins, and
+      // the saved current reference wins for its own version below.
+      const candidates = fs.readdirSync(currentDir)
+        .filter((file) => directorAssetFileVersion(file) != null)
+        .sort((a, b) => (/^reference\./i.test(a) ? -1 : /^reference\./i.test(b) ? 1 : a.localeCompare(b, undefined, { numeric: true })));
+      for (const file of candidates) {
+        const version = directorAssetFileVersion(file);
+        const rel = `${boardId}/${DIRECTOR_ASSET_KIND_DIR[asset.type] || "objects"}/${isSafe(asset.id) ? asset.id : "asset"}/${file}`;
+        files.set(version, { version, reference: rel });
+      }
+    } catch { /* no render folder yet */ }
+    if (current) {
+      const currentVersion = directorAssetFileVersion(current) || Number(asset.version) || null;
+      if (currentVersion) files.set(currentVersion, { version: currentVersion, reference: current });
+    }
+    if (current && ![...files.values()].some((item) => item.reference === current)) {
+      const inferred = Number(current.match(/_v(\d+)\.png$/i)?.[1]) || Number(asset.version) || 1;
+      files.set(inferred, { version: inferred, reference: current });
+    }
+    const currentVersion = [...files.values()].find((item) => item.reference === current)?.version
+      || Number(asset.version) || [...files.keys()].sort((a, b) => b - a)[0] || 1;
+    const versionPrompts = new Map((state.jobs || [])
+      .filter((job) => job?.asset_id === asset.id && Number(job?.metadata?.version) > 0 && job?.metadata?.prompt)
+      .map((job) => [Number(job.metadata.version), String(job.metadata.prompt)]));
+    const image_versions = [...files.values()].sort((a, b) => a.version - b.version).map((item) => ({
+      ...item,
+      reference_id: assetVersionId(asset, item.version),
+      prompt: versionPrompts.get(item.version) || (item.version === currentVersion ? asset.prompt : ""),
+    }));
+    // The approved render is explicit so the picker can mark the exact chip
+    // the user approved (a review asset has none — its latest render is only
+    // a candidate).
+    const approved_version = String(asset.status) === "approved" ? currentVersion : null;
+    return { ...asset, version: currentVersion, reference_id: assetVersionId(asset, currentVersion), approved_version, image_versions };
+  });
+  directorAssetVersionsCache.set(boardId, { stamp, assets: versionedAssets });
+  // Bound the process cache when a user opens many boards in one session.
+  while (directorAssetVersionsCache.size > 48) {
+    directorAssetVersionsCache.delete(directorAssetVersionsCache.keys().next().value);
+  }
+  return { ...state, assets: versionedAssets };
+}
+// Approved masters ride the SCENE prompt as a compact visual index. This is a
+// text lock, not a pixel anchor: the Flux.1-dev reference workflow is pure
+// text-to-image. Skipped stages contribute nothing (nothing was rendered).
+function directorApprovedAssets(board, stateOverride = null) {
+  const state = stateOverride || directorAssetWithVersions(board.id, getBoardAssetState(board));
+  if (state.status !== "approved" || state.skipped) return [];
+  return compactIndex(state).filter((a) => a.reference);
+}
+
+// Bind approved visual references deterministically after planning. The model
+// still decides which bible entities are visible in each scene/shot; whenever
+// it selects one, its matching approved asset ID is guaranteed to travel with
+// that scene/shot to the image pipeline.
+function bindApprovedSceneAssetRefs(scene, approvedAssets = []) {
+  const byBible = new Map();
+  for (const asset of arr(approvedAssets)) {
+    const kind = String(asset && asset.type || "");
+    const bibleId = String(asset && asset.blueprint_id || "");
+    const ref = String(asset && (asset.reference_id || asset.id) || "");
+    if (kind && bibleId && ref) byBible.set(`${kind}:${bibleId}`, ref);
+  }
+  const bind = (node, fallback = {}) => {
+    const current = node && node.asset_refs && typeof node.asset_refs === "object" ? node.asset_refs : {};
+    const visibleCharacters = arr(node && node.characters).length ? arr(node.characters) : arr(fallback.characters);
+    const visibleObjects = arr(node && node.objects);
+    const visibleLocation = String(node && node.location || fallback.location || "");
+    const collect = (kind, existing, ids) => [...new Set([
+      ...arr(existing).map((x) => String(x || "")).filter(Boolean),
+      ...arr(ids).map((id) => byBible.get(`${kind}:${String(id || "")}`) || "").filter(Boolean),
+    ])];
+    node.asset_refs = {
+      characters: collect("character", current.characters, visibleCharacters),
+      locations: collect("location", current.locations, visibleLocation ? [visibleLocation] : []),
+      objects: collect("object", current.objects, visibleObjects),
+    };
+    return node.asset_refs;
+  };
+  const sceneRefs = bind(scene);
+  const shots = arr(scene && scene.shots);
+  const shotRefs = shots.map((shot) => bind(shot, {
+    characters: arr(scene && scene.characters),
+    location: String(scene && scene.location || ""),
+    objects: arr(scene && scene.objects),
+  }));
+  if (shots.length) {
+    for (const kind of ["characters", "locations", "objects"]) {
+      scene.asset_refs[kind] = [...new Set([...sceneRefs[kind], ...shotRefs.flatMap((refs) => refs[kind])])];
+    }
+  }
+  return scene;
+}
+
+// Resolve compact asset references only at approval time. Scene board rows
+// keep ids and direction; the existing generation scenario receives the
+// approved prompts plus safe local reference paths as ephemeral generation
+// data. The sequence runner can pixel-anchor those references in Flux 2 mode.
+// Scene-level Reference Intelligence (lib/scene_reference_intelligence).
+// Audits ONE beat against the approved masters, stores the audit on the beat
+// (reproducibility) and keeps ONLY the references that are required — or that
+// the user approved explicitly. Optional and rejected references stay in the
+// audit for review; they never reach ComfyUI. Prompts, action and camera are
+// read, never written.
+function applySceneReferenceIntelligence(beat, index, assets) {
+  if (!beat || typeof beat !== "object" || beat.identity_free === true) return;
+  let selection;
+  try {
+    selection = selectSceneReferences(beat, assets || [], beat.reference_overrides);
+  } catch (e) {
+    console.warn(`[director] reference audit skipped for beat ${index + 1}: ${e && e.message ? e.message : e}`);
+    return;
+  }
+  const audited = new Map(selection.references.map((row) => [String(row.asset_id), row]));
+  // A reference the audit never evaluated is kept: nothing is dropped without
+  // a recorded reason.
+  const kept = (Array.isArray(beat.reference_images) ? beat.reference_images : [])
+    .filter((file) => {
+      const row = audited.get(String(file?.asset_id || ""));
+      return !row || row.status === "REQUIRED";
+    });
+  beat.reference_images = kept;
+  const preferred = kept.find((x) => x.type === "character")
+    || kept.find((x) => x.type === "location") || kept.find((x) => x.type === "object");
+  // No required reference means NO pixel anchor for this beat (text-only).
+  beat.reference_image_path = preferred ? preferred.path : null;
+  beat.reference_audit = {
+    scene_id: selection.scene_id,
+    scene_number: selection.scene_number ?? index + 1,
+    analysis_confidence: selection.analysis_confidence,
+    required: selection.required.map((r) => r.asset_id),
+    references: selection.references.map((r) => ({
+      asset_id: r.asset_id, reference_id: r.reference_id, asset_name: r.asset_name,
+      category: r.category, status: r.status, reason: r.reason,
+      relevance_score: r.relevance_score, user_decision: r.user_decision,
+    })),
+    validation: selection.validation,
+  };
+}
+
+// keep ids and direction; the existing generation scenario receives the
+// approved prompts plus safe local reference paths as ephemeral generation
+// data. The sequence runner can pixel-anchor those references in Flux 2 mode.
+// `assets` (the board's approved, versioned masters) switches on the
+// scene-level reference audit; without it the legacy binding is kept.
+function attachDirectorAssetGenerationData(config, assets = null) {
+  const root = path.resolve(DIRECTOR_ASSETS_DIR);
+  const beats = Array.isArray(config?.sequence) ? config.sequence : [];
+  for (const beat of beats) {
+    const missing = [];
+    const files = (Array.isArray(beat.reference_images) ? beat.reference_images : []).flatMap((item) => {
+      const rel = String(item?.path || "").replace(/\\/g, "/");
+      const parts = rel.split("/");
+      if (!rel || parts.some((part) => !isSafeSegment(part))) {
+        missing.push(`${String(item?.asset_id || "asset")}: invalid reference path`);
+        return [];
+      }
+      const absolute = path.resolve(root, ...parts);
+      if (!(absolute === root || absolute.startsWith(`${root}${path.sep}`)) || !fs.existsSync(absolute) || !fs.statSync(absolute).isFile()) {
+        missing.push(`${String(item?.asset_id || "asset")}: reference image is missing from storage`);
+        return [];
+      }
+      return [{ ...item, path: absolute }];
+    });
+    beat.reference_images = files;
+    if (missing.length) beat.asset_reference_issues = [...new Set([...(beat.asset_reference_issues || []), ...missing])];
+    const preferred = files.find((x) => x.type === "character")
+      || files.find((x) => x.type === "location") || files.find((x) => x.type === "object");
+    if (preferred) beat.reference_image_path = preferred.path;
+  }
+  if (Array.isArray(assets)) beats.forEach((beat, index) => applySceneReferenceIntelligence(beat, index, assets));
+  return config;
+}
+
+// A director-approved project anchors its keyframes on the APPROVED master
+// renders. Approvals can change AFTER migration (the user approves a master
+// later, or re-points the approved image), so the frozen absolute paths saved
+// in the project config would keep generating keyframes/clips from the OLD
+// renders. Before a generate run starts, every beat's reference data is
+// re-resolved from the linked board's CURRENT approved assets via the pure
+// approvedReferencePlan (the board's own binding rule). Prompts and every
+// other workspace edit stay untouched — only the reference pixels follow
+// the approval. Files are validated against the board's storage root; a
+// missing render keeps the beat's frozen data rather than breaking the run.
+function refreshDirectorRunReferences(cfg) {
+  const boardId = String(cfg?.director_board_id || "");
+  if (!boardId || !Array.isArray(cfg?.sequence)) return { cfg, changed: false };
+  let board = null;
+  try { board = readDirectorBoard(boardId); } catch { return { cfg, changed: false }; }
+  if (!board) return { cfg, changed: false };
+  const versioned = directorAssetWithVersions(boardId, getBoardAssetState(board));
+  const root = path.resolve(DIRECTOR_ASSETS_DIR);
+  const safeFile = (rel) => {
+    const parts = String(rel || "").split("/");
+    if (!parts.length || !parts.every(isSafeSegment)) return null;
+    const absolute = path.resolve(root, ...parts);
+    if (!absolute.startsWith(`${root}${path.sep}`) || !fs.existsSync(absolute) || !fs.statSync(absolute).isFile()) return null;
+    return absolute;
+  };
+  const next = structuredClone(cfg);
+  let changed = false;
+  // Step 1 — binding: the pure plan resolves each beat's ids onto the CURRENT
+  // approved masters (the board's own rule).
+  const plan = approvedReferencePlan(next.sequence, versioned.assets);
+  next.sequence.forEach((beat, i) => {
+    const rows = plan[i];
+    if (!Array.isArray(rows)) return;
+    const files = [];
+    for (const row of rows) {
+      const absolute = safeFile(row.reference);
+      if (absolute) files.push({ ...row, path: absolute });
+    }
+    const before = JSON.stringify({
+      r: Array.isArray(beat.reference_images) ? beat.reference_images : [],
+      p: beat.reference_image_path || null,
+      a: beat.reference_audit || null,
+    });
+    if (files.length) beat.reference_images = files;
+    if (!(beat.reference_images || []).length && !beat.reference_image_path) return;
+    // Step 2 — relevance: only references the frame actually shows (or the
+    // user approved) reach the runner; the rest stay in the stored audit.
+    applySceneReferenceIntelligence(beat, i, versioned.assets);
+    const after = JSON.stringify({
+      r: beat.reference_images,
+      p: beat.reference_image_path || null,
+      a: beat.reference_audit || null,
+    });
+    if (before !== after) changed = true;
+  });
+  return { cfg: next, changed };
+}
+
+async function directorAssetPumpJobs() {
+  if (directorAssetPumping || !fs.existsSync(DIRECTOR)) return;
+  // One ComfyUI job at a time across ALL generators (the queue is serial).
+  if ([...directorAssetProcs.values()].some((p) => p && p.exitCode === null)) return;
+  if (typeof runs !== "undefined" && [...runs.values()].some((r) => r.status === "running")) return;
+  if (typeof kidsProcs !== "undefined" && [...kidsProcs.values()].some((p) => p && p.exitCode === null)) return;
+  directorAssetPumping = true;
+  try {
+    let picked = null;
+    for (const file of fs.readdirSync(DIRECTOR)) {
+      if (!file.endsWith(".json")) continue;
+      let board;
+      try { board = directorAssetReadBoard(path.basename(file, ".json")); }
+      catch (e) { console.warn(`[director-assets] skipping unreadable board ${file}:`, e.message); continue; }
+      const jobs = board?.assetProduction?.jobs;
+      if (!Array.isArray(jobs)) continue;
+      const job = jobs.find((j) => j && (j.status === "PENDING" || j.status === "PROCESSING"));
+      if (job) { picked = { board, job }; break; }
+    }
+    if (!picked) return;
+    const { board, job } = picked;
+    const comfy = await directorComfyProbe();
+    if (!comfy.up) {
+      directorAssetFailQueuedJobs(`ComfyUI is unavailable: ${comfy.error}. Start ComfyUI and retry asset generation.`);
+      return;
+    }
+    const assets = board.assetProduction.assets || [];
+    const asset = assets.find((a) => a.id === job.asset_id);
+    if (!asset) throw new Error(`asset ${job.asset_id} is missing from this board`);
+    const savedPrompt = String(asset.prompt || "").trim();
+    if (!savedPrompt) throw new Error(`asset ${asset.id} has no saved generation prompt — write one first`);
+
+    const version = Number(asset.version || 0) + 1;
+    const rel = directorAssetRelPath(board.id, asset, version);
+    const outFile = path.join(DIRECTOR_ASSETS_DIR, ...rel.split("/"));
+    fs.mkdirSync(path.dirname(outFile), { recursive: true });
+    const wf = resolveImageWorkflow(String(job.workflow || "flux_text_image"), DEFAULT_IMAGE_WORKFLOW);
+
+    job.status = "PROCESSING";
+    job.updated_at = new Date().toISOString();
+    job.metadata = { ...(job.metadata || {}), file: rel, workflow: wf.id, version, prompt: savedPrompt };
+    asset.status = "generating";
+    asset.error = null;
+    board.assetProduction.status = "generating";
+    board.assetProduction.updatedAt = new Date().toISOString();
+    directorAssetWriteBoard(board);
+
+    const args = [
+      "scripts/kids_reference.mjs", "--workflow", wf.id,
+      "--prompt", savedPrompt, "--out", outFile,
+      "--width", String(wf.width), "--height", String(wf.height),
+      "--steps", String(wf.steps),
+    ];
+    const proc = spawn(process.execPath, args, { cwd: ROOT, env: process.env, windowsHide: true });
+    directorAssetProcs.set(job.id, proc);
+    let log = "";
+    proc.stdout.on("data", (d) => { log += String(d); });
+    proc.stderr.on("data", (d) => { log += String(d); });
+    proc.on("error", (e) => { log += `\n${e && e.message ? e.message : String(e)}`; });
+    proc.on("close", (code) => {
+      directorAssetProcs.delete(job.id);
+      // Re-read: the board may have been edited while the render was running.
+      const fresh = directorAssetReadBoard(board.id);
+      if (!fresh || !fresh.assetProduction) return void directorAssetPumpJobs();
+      const freshJob = (fresh.assetProduction.jobs || []).find((j) => j.id === job.id);
+      const freshAsset = (fresh.assetProduction.assets || []).find((a) => a.id === asset.id);
+      const ok = code === 0 && fs.existsSync(outFile);
+      if (ok && freshJob && freshAsset) {
+        freshJob.status = "COMPLETED";
+        freshJob.updated_at = new Date().toISOString();
+        freshAsset.reference = rel;
+        freshAsset.version = version;
+        freshAsset.status = "review";
+        freshAsset.error = null;
+        freshAsset.workflow = wf.id;
+        freshAsset.model = wf.model;
+        fresh.assetProduction.status = "review";
+      } else {
+        try { if (fs.existsSync(outFile)) fs.unlinkSync(outFile); } catch { /* ignore */ }
+        if (freshJob) {
+          freshJob.status = "FAILED";
+          freshJob.error = (log || "").slice(-600) || `render exited with code ${code}`;
+          freshJob.updated_at = new Date().toISOString();
+        }
+        if (freshAsset) {
+          freshAsset.status = "pending";
+          freshAsset.error = (log || "").slice(-600) || `render exited with code ${code}`;
+        }
+      }
+      fresh.assetProduction.updatedAt = new Date().toISOString();
+      directorAssetWriteBoard(fresh);
+      void directorAssetPumpJobs();
+    });
+  } catch (e) {
+    console.error("[director-assets] pump failed:", e && e.message);
+    directorAssetFailQueuedJobs(`Asset generation could not start: ${e?.message || String(e)}`);
+  } finally {
+    directorAssetPumping = false;
+  }
+}
+
 // ---------------------------------------------------------------- auth
 // Single-user login. Credentials come from env (video_test/.env or real env);
 // defaults are admin / admin — override for anything non-local.
@@ -4143,8 +5162,17 @@ function startRun(scenario, opts = {}) {
     if (engine === "wan") argv.push("--wan");
   } else {
     if (opts.imageMode) argv.push("--image-mode", opts.imageMode);
+    // The CLI documented --flux-steps but startRun never forwarded it, making
+    // the knob dead for every UI-triggered run. cfg.fluxSteps still wins when
+    // no explicit value is supplied.
+    if (opts.fluxSteps != null && Number.isFinite(Number(opts.fluxSteps)))
+      argv.push("--flux-steps", String(Math.min(20, Math.max(1, Math.round(Number(opts.fluxSteps))))));
     if (stitch) argv.push("--stitch");
     if (opts.noDialogue) argv.push("--no-dialogue");
+    if (opts.musicBed === true) argv.push("--music-bed");
+    if (opts.musicBed === false) argv.push("--no-music-bed");
+    // Opt-in quality-for-speed: skip LTX's second sampler + latent upsampler.
+    if (opts.fastVideo) argv.push("--fast-video");
     // Connected movie: beat N>1 carries "seamless continuation" TEXT
     // wording (independent pixels — every clip still animates its own
     // keyframe). Devotional boards also set cfg.chainContinuity, so the
@@ -4370,7 +5398,7 @@ async function dashboardPayload() {
     // as fallback (a project row can exist before its first Save).
     let text = r.configText;
     if (text == null) {
-      try { text = fs.readFileSync(path.join(PROMPTS, r.name + ".json"), "utf8"); }
+      try { text = fs.readFileSync(promptsReadFile(r.name), "utf8"); }
       catch { text = null; }
     }
     try { cfgs.set(r.name, text != null ? JSON.parse(text) : null); }
@@ -4381,13 +5409,40 @@ async function dashboardPayload() {
   // Coverage, thumbs, running-state and the payload all key off it. Legacy
   // display-name dirs are unioned in for reads so assets generated before
   // folder-immutability keep rendering.
-  const fnames = new Map(rows.map((r) => [r.name, r.folder_name ?? null]));
+  const fnames = new Map(rows.map((r) => [r.name, r.folder_name ?? cfgs.get(r.name)?.folder_name ?? null]));
   const folderOf = (n) => fnames.get(n) || folderName(n);
+  // A frozen folder_name can change when a project is re-migrated from a
+  // Director board, leaving the earlier generation folder on disk with all
+  // the real keyframes/clips. Union the whole folder family for reads; the
+  // coverage scanner ignores files with a mismatched prefix, so unrelated
+  // projects sharing the slug prefix can never lend fake media.
+  let outputDirNames = [];
+  try {
+    outputDirNames = fs.readdirSync(OUTPUTS, { withFileTypes: true })
+      .filter((d) => d.isDirectory()).map((d) => d.name);
+  } catch { /* outputs dir not created yet */ }
   const dirsOf = (n) => {
-    const f = folderOf(n);
-    const dirs = allDirsFor(f);
-    if (f !== n) for (const d of allDirsFor(n)) if (!dirs.includes(d)) dirs.push(d);
-    return dirs;
+    const cfg = cfgs.get(n);
+    const extraCfgDirs = [];
+    if (cfg && cfg.director_board_id) {
+      for (const [other, otherCfg] of cfgs) {
+        if (other === n || !otherCfg) continue;
+        if (String(otherCfg.director_board_id || "") === String(cfg.director_board_id)
+            && otherCfg.folder_name) extraCfgDirs.push(otherCfg.folder_name);
+      }
+    }
+    // Sibling folders claimed by a DIFFERENT saved project are excluded —
+    // the prefix scan alone cannot tell two same-name projects apart.
+    const foreignDirs = [];
+    for (const [other, otherCfg] of cfgs) {
+      if (other === n || !otherCfg) continue;
+      if (cfg?.director_board_id != null
+          && String(otherCfg.director_board_id || "") === String(cfg.director_board_id)) continue;
+      for (const f of new Set([otherCfg.folder_name, other].filter(Boolean))) {
+        foreignDirs.push(f, ...allDirsFor(f));
+      }
+    }
+    return projectOutputDirs(n, cfg, outputDirNames, extraCfgDirs, foreignDirs);
   };
   // Heal legacy storage on view (one-time move to folder dirs; no-op after).
   for (const n of names) {
@@ -4423,7 +5478,10 @@ async function dashboardPayload() {
   const projects = rows.map((r) => {
     const cfg = cfgs.get(r.name);
     const seq = Array.isArray(cfg?.sequence) ? cfg.sequence : [];
-    const beats = seq.length;
+    // A board-approved project whose config carries no explicit sequence
+    // still has planned shots — count them from the linked board instead of
+    // showing a zero-scene card.
+    const beats = seq.length || directorBeatsForBoardId(cfg?.director_board_id) || 0;
     const c = covs.get(r.name) || newCoverage();
     const isAudio = (r.project_type ?? "VIDEO") === "AUDIO";
     const total = 1 + 2 * beats; // reference + keyframe + clip per beat
@@ -4450,6 +5508,10 @@ async function dashboardPayload() {
     return {
       name: r.name,
       project_id: pids.get(r.name) ?? null,
+      // Durable Director link from the saved config. Independent projects
+      // never carry it, so cards/chips can show the connection in BOTH views
+      // without name heuristics.
+      director_board_id: cfg?.director_board_id != null ? String(cfg.director_board_id) : null,
       folder_name: folderOf(r.name),
       // Project kind: VIDEO (normal video project) vs AUDIO (Create Song).
       project_type: r.project_type ?? "VIDEO",
@@ -4549,7 +5611,7 @@ async function loadStoredBrief(name) {
     if (raw) return { config: JSON.parse(raw), from: "database" };
   } catch { /* fall through to the JSON export */ }
   try {
-    const f = path.join(PROMPTS, name + ".json");
+    const f = promptsReadFile(name);
     if (fs.existsSync(f)) return { config: JSON.parse(fs.readFileSync(f, "utf8")), from: "json" };
   } catch { /* no stored brief */ }
   return null;
@@ -4626,17 +5688,17 @@ async function buildCraftPreview({ description = "", masterPrompt = "", topic = 
 // visual direction; the Description provides the story/content. Empty layers are skipped.
 // Rule-free crafts (rulesDisabled) omit the preset block entirely.
   const briefParts = [];
-  // Preset rules (video-type) — highest priority system rules
-  if (presetContent) {
-    briefParts.push(`Video-type rules (preset "${presetMeta.name}") — follow these for the referencePrompt and every image + motion prompt:\n${presetContent}`);
+  // Description — the user's story/brief (always included when present)
+  if (idea && String(idea).trim()) {
+    briefParts.push(`Description: ${idea}`);
   }
   // Project Master Prompt — visual direction from the project
   if (details && String(details).trim()) {
     briefParts.push(`Master prompt / visual direction: ${details}`);
   }
-  // Description — the user's story/brief (always included when present)
-  if (idea && String(idea).trim()) {
-    briefParts.push(`Description: ${idea}`);
+  // Preset rules (video-type) — highest priority system rules
+  if (presetContent) {
+    briefParts.push(`Video-type rules (preset "${presetMeta.name}") — follow these for the referencePrompt and every image + motion prompt:\n${presetContent}`);
   }
   const user = reference
     ? `Reference example (match its style and level of detail, NOT its subject):\n${JSON.stringify(reference, null, 2)}\n\nNew scenario to craft:\n${briefParts.join("\n\n")}`
@@ -5060,8 +6122,20 @@ async function outputsPayload(name) {
   // from the owning project row (legacy dirs fall back to suffix-stripping).
   let cfg = null;
   const { base: folderBase } = splitDirSuffix(name);
-  const cfgName = (pgUp ? await displayNameForFolder(folderBase) : null) || cfgNameFor(name);
-  const cfgPath = path.join(PROMPTS, cfgName + ".json");
+  let cfgName = (pgUp ? await displayNameForFolder(folderBase) : null) || null;
+  if (!cfgName || cfgName === folderBase) {
+    try {
+      const rows = await dbListScenarios();
+      const match = rows.find((row) => {
+        try { return JSON.parse(row.config)?.folder_name === folderBase; } catch { return false; }
+      });
+      if (match) cfgName = match.name;
+    } catch { /* project store unavailable */ }
+  }
+  cfgName ||= cfgNameFor(name);
+  // SPACE-FREE prompts files: resolve the slug-named export first, legacy
+  // raw display-name file second (see promptsReadFile).
+  const cfgPath = promptsReadFile(cfgName);
   try {
     if (fs.existsSync(cfgPath)) cfg = JSON.parse(fs.readFileSync(cfgPath, "utf8"));
   } catch { cfg = null; }
@@ -5069,6 +6143,17 @@ async function outputsPayload(name) {
     try {
       const raw = await dbGetScenario(cfgName);
       if (raw) cfg = JSON.parse(raw);
+    } catch { cfg = null; }
+  }
+  if (!cfg) {
+    try {
+      // Folder-keyed fallback: the config may live only in the store under a
+      // legacy display name whose slug IS this folder ("Pyari billi_2" ->
+      // "pyari_billi_2"). Slug-matching finds it in SQLite mode too (where
+      // the projects table can't map folder -> display name).
+      const rows = await dbListScenarios();
+      const hit = rows.find((r) => configSlug(r.name) === configSlug(folderBase));
+      if (hit) cfg = JSON.parse(hit.config);
     } catch { cfg = null; }
   }
   if (files.length && cfg?.referencePrompt && Array.isArray(cfg?.sequence)) {
@@ -5149,7 +6234,9 @@ const server = http.createServer(async (req, res) => {
     }
     if (p === "/api/me" && req.method === "GET") {
       const user = authedUser(req);
-      return user ? json(res, 200, { user }) : json(res, 401, { error: "unauthorized" });
+      // Session bootstrap is a normal unauthenticated state, not an API
+      // failure. Returning null avoids noisy 401s in the browser console.
+      return json(res, 200, { user: user ?? null });
     }
     // Public read so the login screen + first paint already use the saved
     // theme (writes stay behind auth below).
@@ -5158,8 +6245,424 @@ const server = http.createServer(async (req, res) => {
     }
 
     // Everything below (API + generated outputs) requires a session.
-    if ((p.startsWith("/api/") || p.startsWith("/outputs/") || p.startsWith("/resources/") || p.startsWith("/kids/")) && !authedUser(req))
+    if ((p.startsWith("/api/") || p.startsWith("/outputs/") || p.startsWith("/resources/") || p.startsWith("/kids/") || p.startsWith("/director-assets/")) && !authedUser(req))
       return json(res, 401, { error: "unauthorized" });
+
+    // Movie module: isolated identity records and reference files. These
+    // routes do not touch Director boards, assets, prompts, or workflows.
+    if (p === "/api/movie/capabilities" && req.method === "GET") {
+      const base = String(process.env.COMFY_BASE || "").replace(/\/+$/, "");
+      let inventory = { status: "not-configured", detail: "COMFY_BASE is not configured" };
+      if (base) {
+        try {
+          const [nodeResponse, modelResponse] = await Promise.all([
+            fetch(`${base}/object_info`, { signal: AbortSignal.timeout(2500) }),
+            fetch(`${base}/models/checkpoints`, { signal: AbortSignal.timeout(2500) }),
+          ]);
+          if (!nodeResponse.ok) throw new Error(`ComfyUI node inventory returned HTTP ${nodeResponse.status}`);
+          const nodes = await nodeResponse.json();
+          const models = modelResponse.ok ? await modelResponse.json() : [];
+          const names = Object.keys(nodes || {});
+          inventory = { status: "available", node_count: names.length,
+            identity_reference_nodes: names.filter((name) => /ip.?adapter|instant.?id|pulid|reactor|face.?ip|referencelatent|reference.*(image|embed)|.*reference.*video/i.test(name)),
+            checkpoint_models: Array.isArray(models) ? models : [],
+            model_inventory_status: modelResponse.ok ? "available" : `unavailable (HTTP ${modelResponse.status})` };
+        } catch (e) { inventory = { status: "unavailable", detail: String(e?.message || e) }; }
+      }
+      return json(res, 200, { workflows: movieCapabilityRegistry(), inventory });
+    }
+    if (p === "/api/movie/director-references" && req.method === "GET") {
+      const results = [];
+      if (fs.existsSync(DIRECTOR)) for (const file of fs.readdirSync(DIRECTOR).filter((name) => name.endsWith(".json"))) {
+        const boardId = path.basename(file, ".json");
+        let board;
+        try { board = directorAssetReadBoard(boardId); } catch { continue; }
+        if (!board) continue;
+        for (const asset of getBoardAssetState(board).assets || []) {
+          if (!["character", "location", "object"].includes(asset.type) || asset.status !== "approved" || !asset.reference) continue;
+          const rel = String(asset.reference).replaceAll("\\", "/");
+          if (rel.split("/").some((part) => part === ".." || part === "")) continue;
+          const full = path.resolve(DIRECTOR_ASSETS_DIR, ...rel.split("/"));
+          if (!full.startsWith(path.resolve(DIRECTOR_ASSETS_DIR) + path.sep) || !fs.existsSync(full)) continue;
+          results.push({ board_id: boardId, asset_id: asset.id, blueprint_id: asset.blueprint_id || "", type: asset.type, name: asset.name,
+            prompt: asset.prompt || "", description: asset.description || asset.prompt || "", reference: rel, preview_url: `/director-assets/${rel.split("/").map(encodeURIComponent).join("/")}` });
+        }
+      }
+      return json(res, 200, results);
+    }
+    if (p === "/api/movie/projects" && req.method === "GET") return json(res, 200, listMovieProjects());
+    if (p === "/api/movie/projects" && req.method === "POST") {
+      const body = await readJson(req);
+      if (!String(body.title || "").trim()) return json(res, 400, { error: "Movie title is required" });
+      return json(res, 201, createMovieProject(String(body.title).trim()));
+    }
+    const movieProjectMatch = p.match(/^\/api\/movie\/projects\/([^/]+)$/);
+    const movieProductionMatch = p.match(/^\/api\/movie\/projects\/([^/]+)\/production$/);
+    if (movieProductionMatch && req.method === "GET") {
+      const project = getMovieProject(decodeURIComponent(movieProductionMatch[1]));
+      return project ? json(res, 200, { screenplay: project.screenplay, scenes: project.scenes }) : json(res, 404, { error: "Movie not found" });
+    }
+    if (movieProductionMatch && req.method === "PUT") {
+      try {
+        const movieId = decodeURIComponent(movieProductionMatch[1]), body = await readJson(req), project = getMovieProject(movieId);
+        if (!project) return json(res, 404, { error: "Movie not found" });
+        if (!Array.isArray(body.scenes) || body.scenes.some((scene) => !Number.isInteger(Number(scene.scene_number)) || !Array.isArray(scene.shots))) return json(res, 400, { error: "Production data needs numbered scenes with shot arrays" });
+        const characterIds = new Set(project.characters.map((character) => character.character_id));
+        const environmentAssets = new Map((project.environment_assets || []).map((asset) => [asset.asset_id, asset]));
+        for (const scene of body.scenes) for (const shot of scene.shots) {
+          for (const characterId of shot.character_ids || []) if (!characterIds.has(String(characterId)))
+            return json(res, 409, { error: `Shot ${shot.shot_id} references unresolved character ${characterId}` });
+          for (const [kind, ids] of [["location", shot.location_ids || []], ["object", shot.object_ids || []]]) for (const id of ids) {
+            const asset = environmentAssets.get(String(id));
+            if (!asset || asset.kind !== kind) return json(res, 409, { error: `Shot ${shot.shot_id} references an unresolved ${kind} ${id}` });
+          }
+        }
+        return json(res, 200, saveMovieProduction(movieId, body.screenplay || {}, body.scenes));
+      } catch (e) { return json(res, 400, { error: e.message }); }
+    }
+    const movieJobsMatch = p.match(/^\/api\/movie\/projects\/([^/]+)\/jobs$/);
+    if (movieJobsMatch && req.method === "GET") {
+      const movieId = decodeURIComponent(movieJobsMatch[1]);
+      if (!getMovieProject(movieId)) return json(res, 404, { error: "Movie not found" });
+      // Jobs are persisted, but their renderer processes are in-memory. After a
+      // server restart an old queued/running row would otherwise keep the UI
+      // showing "Generating keyframe…" forever even though no render exists.
+      const stranded = movieDb.prepare("SELECT job_id FROM movie_generation_jobs WHERE movie_id=? AND status IN ('queued','running')").all(movieId)
+        .filter(({ job_id }) => !movieGenerationProcesses.has(job_id));
+      for (const { job_id } of stranded) updateMovieJob(job_id, { status: "failed", error: "Renderer process is no longer active. Retry keyframe generation." });
+      return json(res, 200, listMovieJobs(movieId));
+    }
+    const movieShotAction = p.match(/^\/api\/movie\/shots\/([^/]+)\/(keyframe|reference-packets|assets)$/);
+    if (movieShotAction && req.method === "POST" && movieShotAction[2] === "keyframe") {
+      const shotId = decodeURIComponent(movieShotAction[1]), found = findMovieShot(shotId);
+      if (!found) return json(res, 404, { error: "Movie shot not found" });
+      const { project, scene, shot } = found;
+      try {
+        const characterPackets = moviePacketsForShot(project, scene, shot);
+        const environment = movieEnvironmentForShot(project, scene, shot);
+        if (!characterPackets.length && !environment.locations.length && !environment.objects.length)
+          return json(res, 409, { error: "Assign a locked character or add a named, locked location/object reference for this shot before generating." });
+        const comfy = await directorComfyProbe();
+        if (!comfy.up) return json(res, 503, { error: `ComfyUI is unavailable: ${comfy.error}` });
+        const active = movieDb.prepare("SELECT job_id FROM movie_generation_jobs WHERE shot_id=? AND kind='keyframe' AND status IN ('queued','running')").get(shotId);
+        if (active) return json(res, 409, { error: "A keyframe is already generating for this shot", job_id: active.job_id });
+        const inventoryResponse = await fetch(`${String(process.env.COMFY_BASE).replace(/\/+$/, "")}/object_info`, { signal: AbortSignal.timeout(2500) });
+        if (!inventoryResponse.ok) return json(res, 503, { error: "Could not inspect the ComfyUI node inventory; keyframe generation was not queued." });
+        const inventory = await inventoryResponse.json();
+        const requiredReferenceNodes = ["ReferenceLatent", "ImageScaleToTotalPixels", "LoadImage", "VAEEncode"];
+        const missingReferenceNodes = requiredReferenceNodes.filter((node) => !inventory[node]);
+        if (missingReferenceNodes.length) return json(res, 503, { error: `The installed ComfyUI is missing Movie reference nodes: ${missingReferenceNodes.join(", ")}.` });
+        const prompt = buildMovieKeyframePrompt({ characters: characterPackets.map(({ character, costume, state, packet }) => ({ character, costume, state,
+          secondary_reference_type: [packet.face_profile_view?.replaceAll("_", " ") || "", packet.costume_reference ? "costume" : packet.body_reference ? "full-body" : ""].filter(Boolean).join(" then ") })),
+          locations: environment.locations, objects: environment.objects, shot, scene });
+        const workflow = resolveImageWorkflow("flux", "flux");
+        const job = createMovieJob({ movie_id: project.movie_id, shot_id: shotId, kind: "keyframe", prompt, workflow: workflow.id, model: workflow.model });
+        const safeMovie = project.movie_id.replace(/[^A-Za-z0-9_-]/g, "_");
+        const safeShot = shotId.replace(/[^A-Za-z0-9_-]/g, "_");
+        const version = Number(movieDb.prepare("SELECT COALESCE(MAX(version),0)+1 AS n FROM movie_shot_assets WHERE shot_id=? AND kind='keyframe'").get(shotId).n);
+        const movieRoot = path.dirname(movieFilesDir);
+        const output = path.join(movieRoot, "Movies", safeMovie, "Scenes", String(scene.scene_number), "Shots", safeShot, `keyframe_v${version}_${job.job_id}.png`);
+        const relativeOutput = path.relative(ROOT, output).replaceAll("\\", "/");
+        const jobDir = path.join(movieRoot, "jobs"); fs.mkdirSync(jobDir, { recursive: true });
+        const jobFile = path.join(jobDir, `${job.job_id}.json`);
+        const environment_references = [...environment.locations, ...environment.objects].map(({ asset_id, kind, name, description, identity_version, reference_path }) => ({ asset_id, kind, name, description, identity_version, reference_path }));
+        fs.writeFileSync(jobFile, JSON.stringify({ job_id: job.job_id, prompt, packets: characterPackets.map((entry) => entry.packet), environment_references, workflow: workflow.id, model: workflow.model,
+          prefix: `movie/${safeMovie}/scene_${scene.scene_number}/${safeShot}/${job.job_id}` }, null, 2));
+        updateMovieJob(job.job_id, { status: "running" });
+        let proc;
+        try {
+          proc = spawn(process.execPath, [path.join(ROOT, "scripts/movie_keyframe.mjs"), "--job-file", jobFile, "--out", output],
+            { cwd: ROOT, env: process.env, windowsHide: true });
+        } catch (error) {
+          movieGenerationProcesses.delete(job.job_id);
+          updateMovieJob(job.job_id, { status: "failed", error: `Could not start Movie keyframe renderer: ${String(error.message || error).slice(-900)}` });
+          return json(res, 500, { error: "Could not start the keyframe renderer. The job was marked failed; retry generation." });
+        }
+        movieGenerationProcesses.set(job.job_id, proc);
+        let log = "";
+        proc.stdout?.on("data", (chunk) => { log = `${log}${chunk}`.slice(-12000); });
+        proc.stderr?.on("data", (chunk) => { log = `${log}${chunk}`.slice(-12000); });
+        proc.on("error", (error) => {
+          movieGenerationProcesses.delete(job.job_id);
+          updateMovieJob(job.job_id, { status: "failed", error: String(error.message || error).slice(-1000) });
+        });
+        proc.on("close", (code) => {
+          movieGenerationProcesses.delete(job.job_id);
+          if (code === 0 && fs.existsSync(output)) {
+            addMovieShotAsset({ shot_id: shotId, job_id: job.job_id, kind: "keyframe", version, file_path: relativeOutput,
+              prompt, workflow: workflow.id, model: workflow.model });
+            updateMovieJob(job.job_id, { status: "review", asset_path: relativeOutput });
+          } else updateMovieJob(job.job_id, { status: "failed", error: (log || `renderer exited with code ${code}`).slice(-1000) });
+        });
+        return json(res, 202, { job, workflow: workflow.id, model: workflow.model, message: `Keyframe generation started with ${characterPackets.length} character packet(s), ${environment.locations.length} location reference(s), and ${environment.objects.length} object reference(s). The result will appear here for review when rendering completes.` });
+      } catch (e) { return json(res, 409, { error: e.message }); }
+    }
+    if (movieShotAction && req.method === "GET" && movieShotAction[2] === "assets") {
+      const found = findMovieShot(decodeURIComponent(movieShotAction[1]));
+      if (!found) return json(res, 404, { error: "Movie shot not found" });
+      return json(res, 200, { assets: movieDb.prepare("SELECT * FROM movie_shot_assets WHERE shot_id=? ORDER BY kind,version DESC").all(found.shot.shot_id),
+        jobs: movieDb.prepare("SELECT * FROM movie_generation_jobs WHERE shot_id=? ORDER BY created_at DESC").all(found.shot.shot_id) });
+    }
+    const movieShotPacketMatch = p.match(/^\/api\/movie\/shots\/([^/]+)\/reference-packets$/);
+    if (movieShotPacketMatch && req.method === "GET") {
+      const shotId = decodeURIComponent(movieShotPacketMatch[1]);
+      const project = listMovieProjects().map((row) => getMovieProject(row.movie_id)).find((row) => row.scenes.some((scene) => scene.shots.some((shot) => shot.shot_id === shotId)));
+      const scene = project?.scenes.find((row) => row.shots.some((shot) => shot.shot_id === shotId));
+      const shot = scene?.shots.find((row) => row.shot_id === shotId);
+      if (!project || !scene || !shot) return json(res, 404, { error: "Movie shot not found" });
+      try {
+        const packets = moviePacketsForShot(project, scene, shot).map((entry) => entry.packet);
+        const environment = movieEnvironmentForShot(project, scene, shot);
+        return json(res, 200, { movie_id: project.movie_id, scene_id: scene.scene_id, shot_id: shot.shot_id, packets, environment });
+      } catch (e) { return json(res, 409, { error: e.message }); }
+    }
+    if (movieProjectMatch && req.method === "GET") {
+      const project = getMovieProject(decodeURIComponent(movieProjectMatch[1]));
+      return project ? json(res, 200, project) : json(res, 404, { error: "Movie not found" });
+    }
+    const movieCharacterMatch = p.match(/^\/api\/movie\/projects\/([^/]+)\/characters$/);
+    if (movieCharacterMatch && req.method === "POST") {
+      try {
+        const body = await readJson(req);
+        return json(res, 201, addMovieCharacter(decodeURIComponent(movieCharacterMatch[1]), normalizeMovieCharacter(body)));
+      } catch (e) { return json(res, 400, { error: e.message }); }
+    }
+    const characterRoute = p.match(/^\/api\/movie\/characters\/([^/]+)(?:\/(approve|unlock|references|canonical|costumes|packet))?$/);
+    if (characterRoute) {
+      const id = decodeURIComponent(characterRoute[1]), action = characterRoute[2];
+      if (!action && req.method === "PUT") {
+        try { const body = await readJson(req); const old = getMovieCharacter(id); if (!old) return json(res, 404, { error: "Character not found" });
+          return json(res, 200, updateMovieCharacter(id, normalizeMovieCharacter(body, old), body.create_identity_version === true));
+        } catch (e) { return json(res, 409, { error: e.message }); }
+      }
+      if (action === "approve" && req.method === "POST") {
+        try { return json(res, 200, setCharacterApproval(id, "approved")); } catch (e) { return json(res, 400, { error: e.message }); }
+      }
+      if (action === "unlock" && req.method === "POST") {
+        try { return json(res, 200, setCharacterApproval(id, "draft")); } catch (e) { return json(res, 400, { error: e.message }); }
+      }
+      if (action === "references" && req.method === "POST") {
+        try {
+          const body = await readJson(req), match = String(body.data_url || "").match(/^data:image\/(png|jpeg|webp);base64,([A-Za-z0-9+/=]+)$/);
+          if (!match) return json(res, 400, { error: "Upload a PNG, JPEG, or WebP image" });
+          const bytes = Buffer.from(match[2], "base64");
+          if (bytes.length > 12 * 1024 * 1024) return json(res, 413, { error: "Reference image must be under 12 MB" });
+          const ref = addCharacterReference(id, String(body.view || "canonical"), "");
+          const ext = match[1] === "jpeg" ? "jpg" : match[1], file = `${ref.reference_id}.${ext}`, full = path.join(movieFilesDir, file);
+          fs.writeFileSync(full, bytes);
+          const relative = path.relative(ROOT, full).replaceAll("\\", "/");
+          movieDb.prepare("UPDATE movie_character_references SET file_path=? WHERE reference_id=?").run(relative, ref.reference_id);
+          return json(res, 201, { ...ref, file_path: relative });
+        } catch (e) { return json(res, 400, { error: e.message }); }
+      }
+      if (action === "references" && req.method === "PUT") {
+        try {
+          const body = await readJson(req), boardId = String(body.board_id || ""), assetId = String(body.asset_id || "");
+          if (!isSafe(boardId)) return json(res, 400, { error: "Invalid Director board id" });
+          const board = directorAssetReadBoard(boardId);
+          if (!board) return json(res, 404, { error: "Director board not found" });
+          const asset = (getBoardAssetState(board).assets || []).find((row) => row.id === assetId && row.type === "character" && row.status === "approved" && row.reference);
+          if (!asset) return json(res, 409, { error: "Select an approved Director character reference" });
+          const rel = String(asset.reference).replaceAll("\\", "/");
+          if (rel.split("/").some((part) => part === ".." || part === "")) return json(res, 400, { error: "Invalid Director reference path" });
+          const full = path.resolve(DIRECTOR_ASSETS_DIR, ...rel.split("/"));
+          if (!full.startsWith(path.resolve(DIRECTOR_ASSETS_DIR) + path.sep) || !fs.existsSync(full)) return json(res, 404, { error: "Approved Director reference file is missing" });
+          return json(res, 200, importMovieCharacterReference(id, "canonical_face", path.relative(ROOT, full).replaceAll("\\", "/"), boardId, assetId));
+        } catch (e) { return json(res, 400, { error: e.message }); }
+      }
+      if (action === "canonical" && req.method === "PUT") {
+        try { const body = await readJson(req); return json(res, 200, setCanonicalReference(id, body.reference_id)); } catch (e) { return json(res, 400, { error: e.message }); }
+      }
+      if (action === "costumes" && req.method === "POST") {
+        try {
+          const body = await readJson(req);
+          if (!String(body.name || "").trim()) return json(res, 400, { error: "Costume name is required" });
+          let reference_path = null;
+          if (body.reference_data_url) {
+            const match = String(body.reference_data_url).match(/^data:image\/(png|jpeg|webp);base64,([A-Za-z0-9+/=]+)$/);
+            if (!match) return json(res, 400, { error: "Upload a PNG, JPEG, or WebP costume image" });
+            const bytes = Buffer.from(match[2], "base64");
+            if (bytes.length > 12 * 1024 * 1024) return json(res, 413, { error: "Costume reference must be under 12 MB" });
+            const ext = match[1] === "jpeg" ? "jpg" : match[1];
+            const full = path.join(movieFilesDir, `costume_${crypto.randomBytes(8).toString("hex")}.${ext}`);
+            fs.writeFileSync(full, bytes); reference_path = path.relative(ROOT, full).replaceAll("\\", "/");
+          }
+          return json(res, 201, addMovieCostume(id, { ...body, reference_path }));
+        } catch (e) { return json(res, 400, { error: e.message }); }
+      }
+      if (action === "packet" && req.method === "POST") {
+        try {
+          const body = await readJson(req), project = getMovieProject(body.movie_id);
+          const character = project?.characters.find((row) => row.character_id === id);
+          if (!character) return json(res, 404, { error: "Movie character not found" });
+          const costume = character.costumes.find((row) => row.costume_id === body.costume_id && row.approval_status === "approved") ?? null;
+          const packet = buildMovieReferencePacket({ movieId: project.movie_id, character, costume, expression: body.expression, state: body.state, shot: body.shot });
+          return json(res, 200, resolveMoviePacketFiles(packet));
+        } catch (e) { return json(res, 409, { error: e.message }); }
+      }
+    }
+    const refReview = p.match(/^\/api\/movie\/references\/([^/]+)\/(approve|reject|image)$/);
+    if (refReview && req.method === "POST" && refReview[2] !== "image") {
+      try { return json(res, 200, reviewCharacterReference(decodeURIComponent(refReview[1]), refReview[2] === "approve" ? "approved" : "rejected")); } catch (e) { return json(res, 404, { error: e.message }); }
+    }
+    if (refReview && req.method === "GET" && refReview[2] === "image") {
+      const ref = movieDb.prepare("SELECT file_path FROM movie_character_references WHERE reference_id=?").get(decodeURIComponent(refReview[1]));
+      if (!ref?.file_path) return json(res, 404, { error: "Image not found" });
+      const full = path.resolve(ROOT, ref.file_path);
+      const withinAllowedStore = [movieFilesDir, DIRECTOR_ASSETS_DIR].some((dir) => full.startsWith(path.resolve(dir) + path.sep));
+      if (!withinAllowedStore || !fs.existsSync(full)) return json(res, 404, { error: "Image not found" });
+      res.writeHead(200, { "Content-Type": full.endsWith(".png") ? "image/png" : full.endsWith(".webp") ? "image/webp" : "image/jpeg", "Cache-Control": "private, max-age=60" });
+      return fs.createReadStream(full).pipe(res);
+    }
+    const costumeImage = p.match(/^\/api\/movie\/costumes\/([^/]+)\/image$/);
+    if (costumeImage && req.method === "GET") {
+      const row = movieDb.prepare("SELECT reference_path FROM movie_costumes WHERE costume_id=?").get(decodeURIComponent(costumeImage[1]));
+      if (!row?.reference_path) return json(res, 404, { error: "Costume image not found" });
+      const full = path.resolve(ROOT, row.reference_path);
+      if (!full.startsWith(path.resolve(movieFilesDir) + path.sep) || !fs.existsSync(full)) return json(res, 404, { error: "Costume image not found" });
+      res.writeHead(200, { "Content-Type": full.endsWith(".png") ? "image/png" : full.endsWith(".webp") ? "image/webp" : "image/jpeg", "Cache-Control": "private, max-age=60" });
+      return fs.createReadStream(full).pipe(res);
+    }
+    const costumeReview = p.match(/^\/api\/movie\/costumes\/([^/]+)\/approve$/);
+    if (costumeReview && req.method === "POST") {
+      try { return json(res, 200, reviewCostume(decodeURIComponent(costumeReview[1]), "approved")); } catch (e) { return json(res, 404, { error: e.message }); }
+    }
+    const movieEnvironmentProject = p.match(/^\/api\/movie\/projects\/([^/]+)\/environment-assets$/);
+    const movieEnvironmentDirectorImport = p.match(/^\/api\/movie\/projects\/([^/]+)\/environment-assets\/director-reference$/);
+    if (movieEnvironmentDirectorImport && req.method === "POST") {
+      try {
+        const movieId = decodeURIComponent(movieEnvironmentDirectorImport[1]);
+        if (!getMovieProject(movieId)) return json(res, 404, { error: "Movie not found" });
+        const body = await readJson(req), boardId = String(body.board_id || ""), assetId = String(body.asset_id || "");
+        if (!isSafe(boardId) || !assetId) return json(res, 400, { error: "Choose an approved Director location or object reference" });
+        const board = directorAssetReadBoard(boardId);
+        const asset = (board && getBoardAssetState(board).assets || []).find((row) => row.id === assetId && ["location", "object"].includes(row.type) && row.status === "approved" && row.reference);
+        if (!asset) return json(res, 409, { error: "Select an approved Director location or object reference" });
+        const rel = String(asset.reference).replaceAll("\\", "/");
+        if (rel.split("/").some((part) => part === ".." || part === "")) return json(res, 400, { error: "Invalid Director reference path" });
+        const full = path.resolve(DIRECTOR_ASSETS_DIR, ...rel.split("/"));
+        if (!full.startsWith(path.resolve(DIRECTOR_ASSETS_DIR) + path.sep) || !fs.existsSync(full) || !fs.statSync(full).isFile())
+          return json(res, 404, { error: "Approved Director reference file is missing" });
+        const kind = asset.type === "location" ? "location" : "object";
+        const imported = addMovieEnvironmentAsset(movieId, { kind, name: String(asset.name || asset.id), description: String(asset.description || asset.prompt || "") });
+        setMovieEnvironmentReference(imported.asset_id, path.relative(ROOT, full).replaceAll("\\", "/"));
+        reviewMovieEnvironmentReference(imported.asset_id, "approved");
+        return json(res, 201, setMovieEnvironmentLock(imported.asset_id, true));
+      } catch (e) { return json(res, 409, { error: e.message }); }
+    }
+    if (movieEnvironmentProject && req.method === "POST") {
+      try {
+        const body = await readJson(req);
+        const aliases = Array.isArray(body.aliases) ? body.aliases : String(body.aliases || "").split(",");
+        return json(res, 201, addMovieEnvironmentAsset(decodeURIComponent(movieEnvironmentProject[1]), { ...body, aliases }));
+      } catch (e) { return json(res, 400, { error: e.message }); }
+    }
+    const movieEnvironmentRoute = p.match(/^\/api\/movie\/environment-assets\/([^/]+)(?:\/(reference(?:\/approve)?|lock|unlock|image))?$/);
+    if (movieEnvironmentRoute) {
+      const id = decodeURIComponent(movieEnvironmentRoute[1]), action = movieEnvironmentRoute[2];
+      if (!action && req.method === "PUT") {
+        try {
+          const body = await readJson(req), aliases = Array.isArray(body.aliases) ? body.aliases : String(body.aliases || "").split(",");
+          return json(res, 200, updateMovieEnvironmentAsset(id, { ...body, aliases }));
+        } catch (e) { return json(res, 409, { error: e.message }); }
+      }
+      if (action === "reference" && req.method === "POST") {
+        try {
+          const body = await readJson(req), match = String(body.data_url || "").match(/^data:image\/(png|jpeg|webp);base64,([A-Za-z0-9+/=]+)$/);
+          if (!match) return json(res, 400, { error: "Upload a PNG, JPEG, or WebP reference image" });
+          const bytes = Buffer.from(match[2], "base64");
+          if (bytes.length > 12 * 1024 * 1024) return json(res, 413, { error: "Reference image must be under 12 MB" });
+          const ext = match[1] === "jpeg" ? "jpg" : match[1], filename = `${id}_${crypto.randomBytes(6).toString("hex")}.${ext}`;
+          const full = path.join(movieFilesDir, filename); fs.writeFileSync(full, bytes);
+          const relative = path.relative(ROOT, full).replaceAll("\\", "/");
+          return json(res, 200, setMovieEnvironmentReference(id, relative));
+        } catch (e) { return json(res, 409, { error: e.message }); }
+      }
+      if (action === "reference/approve" && req.method === "POST") {
+        try { return json(res, 200, reviewMovieEnvironmentReference(id, "approved")); } catch (e) { return json(res, 409, { error: e.message }); }
+      }
+      if (action === "lock" && req.method === "POST") {
+        try { return json(res, 200, setMovieEnvironmentLock(id, true)); } catch (e) { return json(res, 409, { error: e.message }); }
+      }
+      if (action === "unlock" && req.method === "POST") {
+        try { return json(res, 200, setMovieEnvironmentLock(id, false)); } catch (e) { return json(res, 409, { error: e.message }); }
+      }
+      if (action === "image" && req.method === "GET") {
+        const row = movieDb.prepare("SELECT reference_path FROM movie_environment_assets WHERE asset_id=?").get(id);
+        if (!row?.reference_path) return json(res, 404, { error: "Environment reference image not found" });
+        const full = path.resolve(ROOT, row.reference_path);
+        if (!full.startsWith(path.resolve(movieFilesDir) + path.sep) || !fs.existsSync(full)) return json(res, 404, { error: "Environment reference image not found" });
+        res.writeHead(200, { "Content-Type": full.endsWith(".png") ? "image/png" : full.endsWith(".webp") ? "image/webp" : "image/jpeg", "Cache-Control": "private, max-age=60" });
+        return fs.createReadStream(full).pipe(res);
+      }
+    }
+    const movieShotAssetRoute = p.match(/^\/api\/movie\/shot-assets\/([^/]+)\/(approve|reject|image|media|delete)$/);
+    if (movieShotAssetRoute && req.method === "POST" && !["image", "media", "delete"].includes(movieShotAssetRoute[2])) {
+      try { return json(res, 200, reviewMovieShotAsset(decodeURIComponent(movieShotAssetRoute[1]), movieShotAssetRoute[2])); }
+      catch (e) { return json(res, 400, { error: e.message }); }
+    }
+    if (movieShotAssetRoute && req.method === "DELETE" && movieShotAssetRoute[2] === "delete") {
+      const asset = getMovieShotAsset(decodeURIComponent(movieShotAssetRoute[1]));
+      if (!asset) return json(res, 404, { error: "Shot media not found" });
+      const full = path.resolve(ROOT, asset.file_path), movieOutputRoot = path.resolve(path.dirname(movieFilesDir), "Movies");
+      if (!full.startsWith(movieOutputRoot + path.sep)) return json(res, 404, { error: "Shot media not found" });
+      try {
+        if (fs.existsSync(full)) fs.unlinkSync(full);
+        const deleted = deleteMovieShotAsset(asset.asset_id);
+        return json(res, 200, { deleted: true, asset_id: deleted.asset_id });
+      } catch (e) { return json(res, 500, { error: `Could not delete Movie media: ${e.message}` }); }
+    }
+    if (movieShotAssetRoute && req.method === "GET" && ["image", "media"].includes(movieShotAssetRoute[2])) {
+      const asset = getMovieShotAsset(decodeURIComponent(movieShotAssetRoute[1]));
+      if (!asset) return json(res, 404, { error: "Shot media not found" });
+      const full = path.resolve(ROOT, asset.file_path), movieOutputRoot = path.resolve(path.dirname(movieFilesDir), "Movies");
+      if (!full.startsWith(movieOutputRoot + path.sep) || !fs.existsSync(full)) return json(res, 404, { error: "Shot media not found" });
+      const ext = path.extname(full).toLowerCase();
+      const contentType = ({ ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".webp": "image/webp", ".mp4": "video/mp4", ".webm": "video/webm", ".mov": "video/quicktime" })[ext];
+      if (!contentType) return json(res, 415, { error: "Unsupported Movie media format" });
+      const size = fs.statSync(full).size, range = req.headers.range;
+      if (range && contentType.startsWith("video/")) {
+        const match = /^bytes=(\d*)-(\d*)$/.exec(range);
+        if (!match) return json(res, 416, { error: "Invalid media range" });
+        const start = match[1] ? Number(match[1]) : Math.max(0, size - Number(match[2]));
+        const end = match[1] ? Math.min(Number(match[2] || size - 1), size - 1) : size - 1;
+        if (start >= size || end < start) { res.writeHead(416, { "Content-Range": `bytes */${size}` }); return res.end(); }
+        res.writeHead(206, { "Content-Type": contentType, "Cache-Control": "private, max-age=60", "Accept-Ranges": "bytes", "Content-Range": `bytes ${start}-${end}/${size}`, "Content-Length": end - start + 1 });
+        return fs.createReadStream(full, { start, end }).pipe(res);
+      }
+      res.writeHead(200, { "Content-Type": contentType, "Cache-Control": "private, max-age=60", "Accept-Ranges": "bytes", "Content-Length": size });
+      return fs.createReadStream(full).pipe(res);
+    }
+
+    if (p === "/api/settings/director-prompts" && req.method === "GET") {
+      const settings = readDirectorPromptSettings();
+      return json(res, 200, {
+        catalog: DIRECTOR_PROMPT_RULES.map(({ id, scope, title, description, defaultEnabled, text }) => ({ id, scope, title, description, defaultEnabled, defaultText: text })),
+        settings,
+        appendedText: directorPromptAddons(settings),
+        appendedTextByWorkflow: {
+          director: directorPromptAddons(settings),
+          kids: kidsPromptAddons(settings),
+          documentary: documentaryPromptAddons(settings),
+        },
+      });
+    }
+    if (p === "/api/settings/director-prompts" && req.method === "PUT") {
+      let body;
+      try { body = await readJson(req); }
+      catch { return json(res, 400, { error: "bad json" }); }
+      const settings = writeDirectorPromptSettings(body);
+      return json(res, 200, {
+        catalog: DIRECTOR_PROMPT_RULES.map(({ id, scope, title, description, defaultEnabled, text }) => ({ id, scope, title, description, defaultEnabled, defaultText: text })),
+        settings,
+        appendedText: directorPromptAddons(settings),
+        appendedTextByWorkflow: {
+          director: directorPromptAddons(settings),
+          kids: kidsPromptAddons(settings),
+          documentary: documentaryPromptAddons(settings),
+        },
+      });
+    }
 
     if (p === "/api/scenarios" && req.method === "GET") {
       const favs = readFavs();
@@ -5187,16 +6690,25 @@ const server = http.createServer(async (req, res) => {
         const c = JSON.parse(r.config);
         return {
           name: r.name,
+          // The user-typed project name ("Pyari billi") — the identity `name`
+          // is the space-free internal KEY ("pyari_billi"). UI labels prefer
+          // display_name and fall back to the key.
+          display_name: (c && typeof c === "object" && typeof c.display_name === "string" && c.display_name.trim()) || null,
           // A character-sequence project = has a sequence array. The Master
           // Prompt is optional (blank = AI prompt only), so it must not
           // gate listing — otherwise master-less projects vanish.
           isSequence: Array.isArray(c.sequence),
+          // Durable Director link (written by every approve/migration). The
+          // sidebar uses it as a third signal when a board edit dropped its
+          // own scenarioName/project_id fields.
+          director_board_id: c && typeof c === "object" && c.director_board_id != null
+            ? String(c.director_board_id) : null,
           // node-pg returns BIGINT as string — coerce so the UI gets a real
           // epoch-ms number (a string renders as NaN-undefined-NaN).
           mtimeMs: Number(r.updated_at),
           favorite: favs.includes(r.name),
           project_id: pidMap.has(r.name) ? pidMap.get(r.name) : null,
-          folder_name: folderMap.get(r.name) ?? null,
+          folder_name: folderMap.get(r.name) ?? c.folder_name ?? null,
           project_type: typeMap.get(r.name) ?? "VIDEO",
           createdAt: createdMap.has(r.name) ? createdMap.get(r.name) : null,
         };
@@ -5222,8 +6734,14 @@ const server = http.createServer(async (req, res) => {
       let converted;
       try { converted = storyboardToScenario(raw); }
       catch (e) { return json(res, 400, { error: e instanceof Error ? e.message : "invalid project JSON" }); }
-      const wanted = body && typeof body.name === "string" && body.name.trim() ? body.name.trim() : converted.name;
+      const wantedRaw = body && typeof body.name === "string" && body.name.trim() ? body.name.trim() : converted.name;
+      // INTERNAL KEY: the import name becomes a space-free scenario key; the
+      // typed name rides along as display_name for UI labels.
+      const wanted = spaceFreeName(wantedRaw);
       if (!isSafe(wanted)) return json(res, 400, { error: "bad name" });
+      if (converted.config && typeof converted.config === "object" && !converted.config.display_name) {
+        converted.config.display_name = wantedRaw;
+      }
       const overwrite = !!(body && body.overwrite);
       let prevRaw = null;
       try { prevRaw = await dbGetScenario(wanted); }
@@ -5235,10 +6753,12 @@ const server = http.createServer(async (req, res) => {
       const explicitType = explicitProjectType(cfg);
       if (cfg && typeof cfg === "object") delete cfg.project_type;
       if (cfg && typeof cfg === "object") { delete cfg.topic; delete cfg.requirements; }
-      const storedFolder = pgUp ? await getFolderNameFromRow(wanted) : null;
-      let folder = storedFolder;
-      if (!folder && pgUp) {
-        folder = await ensureUniqueFolder(wanted, wanted);
+      let storedFolder = pgUp ? await getFolderNameFromRow(wanted) : null;
+      if (!storedFolder && prevRaw) {
+        try { storedFolder = JSON.parse(prevRaw)?.folder_name || null; } catch { /* malformed legacy row */ }
+      }
+      let folder = storedFolder || (prevRaw ? folderName(wanted) : await ensureUniqueFolder(wanted, wanted));
+      if (!storedFolder && pgUp) {
         try {
           await pgPool.query(
             "UPDATE projects SET folder_name = $2 WHERE name = $1 AND (folder_name IS NULL OR folder_name = '')",
@@ -5246,16 +6766,16 @@ const server = http.createServer(async (req, res) => {
         } catch { /* row may not exist yet — claimed on version save */ }
       }
       if (typeof cfg === "object" && cfg) {
-        if (!storedFolder || !cfg.folder_name) cfg.folder_name = folder || folderName(wanted);
+        cfg.folder_name = folder;
       }
       if (USE_SQLITE) {
         await dbSaveScenario(wanted, cfg);
-        fs.writeFileSync(path.join(PROMPTS, wanted + ".json"), JSON.stringify(cfg, null, 2));
+        fs.writeFileSync(promptsSlugFile(wanted), JSON.stringify(cfg, null, 2));
         pgSaveScenarioMirror(wanted, cfg).catch((e) => console.warn("[pg] scenario mirror failed:", e.message));
       } else {
         if (!pgUp) return json(res, 503, { error: "database unavailable" });
         await dbSaveScenario(wanted, cfg);
-        fs.writeFileSync(path.join(PROMPTS, wanted + ".json"), JSON.stringify(cfg, null, 2));
+        fs.writeFileSync(promptsSlugFile(wanted), JSON.stringify(cfg, null, 2));
       }
       let version = null;
       let project_id = null;
@@ -5320,7 +6840,12 @@ const server = http.createServer(async (req, res) => {
       const parts = p.split("/");
       const name = pathName(parts[3]);
       if (!isSafe(name)) return json(res, 400, { error: "bad name" });
-      if (!pgUp) return json(res, 503, { error: "database unavailable" });
+      // Version history exists only in the Postgres catalog. When it is
+      // unavailable (or SQLite mode is active), keep the current disk-backed
+      // project usable and report an empty history for list requests.
+      if (!pgUp) return parts.length >= 6 && parts[5]
+        ? json(res, 503, { error: "version history unavailable" })
+        : json(res, 200, []);
       if (parts.length >= 6 && parts[5]) {
         const v = Number(parts[5]);
         if (!Number.isInteger(v)) return json(res, 400, { error: "bad version" });
@@ -5376,8 +6901,17 @@ const server = http.createServer(async (req, res) => {
       return json(res, 200, { name, config: JSON.parse(raw), ...(project_type ? { project_type } : {}) });
     }
     if (p.startsWith("/api/scenario/") && req.method === "PUT" && p.split("/").length === 4) {
-      const name = pathName(p.split("/")[3]);
+      let name = pathName(p.split("/")[3]);
       if (!isSafe(name)) return json(res, 400, { error: "bad name" });
+      // INTERNAL KEY: a NEW project whose URL name is a display name (spaces/
+      // caps) is stored under its space-free key ("Pyari billi" ->
+      // "pyari_billi") so /api/scenario/<key>/... URLs never need %20. A
+      // legacy row saved under the raw spelling keeps working untouched
+      // (renaming it migrates it).
+      if (/\s/.test(name)) {
+        const legacy = await dbGetScenario(name).catch(() => null);
+        if (legacy == null) name = spaceFreeName(name);
+      }
       const cfg = await readJson(req);
       // project_type is a projects-TABLE column (VIDEO/AUDIO), not scenario
       // content: extract it as the save signal, then strip it so it never
@@ -5389,10 +6923,13 @@ const server = http.createServer(async (req, res) => {
       // folder_name is minted ONCE (unique) and frozen: creation stamps it
       // from the project name, edits/renames never change it — output dirs,
       // filenames and DB paths stay stable so media keeps resolving.
-      const storedFolder = pgUp ? await getFolderNameFromRow(name) : null;
-      let folder = storedFolder;
-      if (!folder && pgUp) {
-        folder = await ensureUniqueFolder(name, name);
+      let storedFolder = pgUp ? await getFolderNameFromRow(name) : null;
+      const rawExistingForFolder = await dbGetScenario(name).catch(() => null);
+      if (!storedFolder && rawExistingForFolder) {
+        try { storedFolder = JSON.parse(rawExistingForFolder)?.folder_name || null; } catch { /* malformed legacy row */ }
+      }
+      let folder = storedFolder || (rawExistingForFolder ? folderName(name) : await ensureUniqueFolder(name, name));
+      if (!storedFolder && pgUp) {
         try {
           await pgPool.query(
             "UPDATE projects SET folder_name = $2 WHERE name = $1 AND (folder_name IS NULL OR folder_name = '')",
@@ -5403,7 +6940,7 @@ const server = http.createServer(async (req, res) => {
         // A fresh claim always wins — never inherit another project's folder
         // from a duplicated/copied config. A stored folder is never
         // overwritten, only backfilled when the config lacks it.
-        if (!storedFolder || !cfg.folder_name) cfg.folder_name = folder || folderName(name);
+        cfg.folder_name = folder;
       }
       // Retired fields — never persist even if an old client/draft sends them.
       if (cfg && typeof cfg === "object") { delete cfg.topic; delete cfg.requirements; }
@@ -5428,7 +6965,7 @@ const server = http.createServer(async (req, res) => {
             try { await pgUpsertProjectSong(name, cfg, project_id, folder); }
             catch (e) { console.warn("[pg] song upsert failed:", e.message); }
             // An approved storyboard waiting on this project links now.
-            try { await pgLinkDirectorBoards(name, project_id); }
+            try { await pgLinkDirectorBoards(name, project_id, cfg?.director_board_id ?? null); }
             catch (e) { console.warn("[pg] director board link failed:", e.message); }
             // An approved documentary waiting on this project links now.
             try { await pgLinkDocBoards(name, project_id); }
@@ -5440,14 +6977,14 @@ const server = http.createServer(async (req, res) => {
       if (USE_SQLITE) {
         await dbSaveScenario(name, cfg);
         // Keep the JSON export for the CLI runners.
-        fs.writeFileSync(path.join(PROMPTS, name + ".json"), JSON.stringify(cfg, null, 2));
+        fs.writeFileSync(promptsSlugFile(name), JSON.stringify(cfg, null, 2));
         pgSaveScenarioMirror(name, cfg).catch((e) => console.warn("[pg] scenario mirror failed:", e.message));
       } else {
         // Postgres is the canonical store: persist first, fail loudly when down.
         if (!pgUp) return json(res, 503, { error: "database unavailable" });
         await dbSaveScenario(name, cfg);
         // Keep the JSON export for the CLI runners.
-        fs.writeFileSync(path.join(PROMPTS, name + ".json"), JSON.stringify(cfg, null, 2));
+        fs.writeFileSync(promptsSlugFile(name), JSON.stringify(cfg, null, 2));
       }
       // Explicit save updates the CURRENT project in place — never a new
       // project row and never a new version row. The scenarios row, the
@@ -5484,7 +7021,7 @@ const server = http.createServer(async (req, res) => {
           try { await pgUpsertProjectSong(name, cfg, project_id, folder); }
           catch (e) { console.warn("[pg] song upsert failed:", e.message); }
           // An approved storyboard waiting on this project links now.
-          try { await pgLinkDirectorBoards(name, project_id); }
+          try { await pgLinkDirectorBoards(name, project_id, cfg?.director_board_id ?? null); }
           catch (e) { console.warn("[pg] director board link failed:", e.message); }
           // An approved documentary waiting on this project links now.
           try { await pgLinkDocBoards(name, project_id); }
@@ -5492,7 +7029,7 @@ const server = http.createServer(async (req, res) => {
         }
         catch (e) { console.warn("[pg] version save failed:", e.message); }
       }
-      return json(res, 200, { ok: true, version, project_id, updated: true });
+      return json(res, 200, { ok: true, version, project_id, updated: true, name });
     }
     // Rename a project (POST /api/scenario/:name/rename { newName }).
     // DISPLAY NAME ONLY: scenarios, scenario_versions, projects.name,
@@ -5506,7 +7043,10 @@ const server = http.createServer(async (req, res) => {
       let body;
       try { body = await readJson(req); }
       catch { return json(res, 400, { error: "bad json" }); }
-      const newName = String(body.newName || "").trim();
+      // SPACE-FREE: the new name is stored without whitespace (underscore),
+      // so the renamed project's URLs never carry %20. Renaming a legacy
+      // space-named project to its own name migrates it to the clean spelling.
+      const newName = spaceFreeName(String(body.newName || "").trim());
       if (!isSafe(oldName) || !isSafe(newName)) return json(res, 400, { error: "bad name" });
       if (oldName === newName) return json(res, 200, { ok: true, name: newName });
       let oldRaw;
@@ -5522,6 +7062,18 @@ const server = http.createServer(async (req, res) => {
       try {
         await dbRenameScenario(oldName, newName);
         renameScenarioFiles(oldName, newName);
+        // Keep the display name in sync with what the user typed (the KEY is
+        // the slug; display_name carries the raw text for UI labels).
+        try {
+          const moved = await dbGetScenario(newName);
+          if (moved != null) {
+            const movedCfg = JSON.parse(moved);
+            if (typeof movedCfg === "object" && movedCfg) {
+              movedCfg.display_name = String(body.newName || "").trim() || movedCfg.display_name;
+              await dbSaveScenario(newName, movedCfg);
+            }
+          }
+        } catch { /* display sync is best-effort */ }
         try { await renameDirectorBoardsForProject(oldName, newName); }
         catch (e) { console.warn("[pg] director boards rename failed:", e.message); }
         const favs = readFavs();
@@ -5556,7 +7108,7 @@ const server = http.createServer(async (req, res) => {
           const cfg = nxt.rows[0].config;
           latest = nxt.rows[0].version;
           await dbSaveScenario(name, cfg);
-          fs.writeFileSync(path.join(PROMPTS, name + ".json"), JSON.stringify(cfg, null, 2));
+          fs.writeFileSync(promptsSlugFile(name), JSON.stringify(cfg, null, 2));
           if (USE_SQLITE) pgSaveScenarioMirror(name, cfg).catch((e) => console.warn("[pg] scenario mirror failed:", e.message));
         }
       }
@@ -5572,8 +7124,10 @@ const server = http.createServer(async (req, res) => {
       catch (e) { return json(res, 503, { error: "database unavailable" }); }
       if (raw === null) return json(res, 404, { error: "no such scenario" });
       await dbDeleteScenario(name);
-      const f = path.join(PROMPTS, name + ".json");
-      if (fs.existsSync(f)) fs.unlinkSync(f);
+      // Remove the slug-named export AND any legacy raw display-name file.
+      for (const f of [promptsSlugFile(name), promptsLegacyFile(name)]) {
+        try { if (fs.existsSync(f)) fs.unlinkSync(f); } catch { /* best-effort */ }
+      }
       // Linked storyboards go with the project (DB rows cascade via the FK;
       // files are removed here so the file backfill can't resurrect them).
       try {
@@ -5601,6 +7155,28 @@ const server = http.createServer(async (req, res) => {
         // Resolve (and heal) immutable storage before spawning: the script
         // writes to outputs/<folder>/ while reading prompts/<scenario>.json.
         const folder = await migrateProjectStorage(body.scenario);
+        // Director-approved projects anchor keyframes on the APPROVED master
+        // renders. Approvals can change after migration, so the saved config's
+        // frozen reference paths are re-resolved from the linked board's
+        // CURRENT approved assets before every generate run — prompts and all
+        // other workspace edits stay untouched.
+        let refreshed = 0;
+        try {
+          const raw = (await dbGetScenario(body.scenario).catch(() => null))
+            ?? (() => { try { return fs.readFileSync(promptsReadFile(body.scenario), "utf8"); } catch { return null; } })();
+          const parsed = raw ? JSON.parse(raw) : null;
+          if (parsed) {
+            const { cfg, changed } = refreshDirectorRunReferences(parsed);
+            if (changed) {
+              fs.writeFileSync(promptsSlugFile(body.scenario), JSON.stringify(cfg, null, 2));
+              await dbSaveScenario(body.scenario, cfg).catch(() => { /* the runner reads the prompts file */ });
+              refreshed = 1;
+              console.log(`[run] ${body.scenario}: reference images re-resolved from the linked board's approved masters`);
+            }
+          }
+        } catch (e) {
+          console.warn(`[run] ${body.scenario}: reference refresh failed (frozen config used): ${e && e.message ? e.message : e}`);
+        }
         const run = startRun(body.scenario, {
           stitch: !!body.stitch,
           engine: body.engine || "ltx",
@@ -5621,9 +7197,124 @@ const server = http.createServer(async (req, res) => {
           storageFolder: folder,
           configName: body.scenario,
         });
-        return json(res, 200, { id: run.id, folder });
+        return json(res, 200, { id: run.id, folder, references_refreshed: refreshed > 0 });
       } catch (e) {
         return json(res, 409, { error: String(e.message || e) });
+      }
+    }
+
+    // Standalone reference image generation: accept prompt + multiple ref data URLs,
+    // upload refs to ComfyUI input folder, build a Flux t2i graph with references,
+    // and queue it on ComfyUI. Keeps the page independent of any project scenario.
+    if (p === "/api/reference-images/generate" && req.method === "POST") {
+      const body = await readJson(req);
+      const prompt = String(body.prompt || "").trim();
+      const refDataUrls = Array.isArray(body.referenceImages) ? body.referenceImages : [];
+      const imageMode = String(body.imageMode || "flux");
+      if (!prompt) return json(res, 400, { error: "prompt is required" });
+      if (refDataUrls.length === 0) return json(res, 400, { error: "at least one reference image is required" });
+      if (!["flux", "flux_text_image", "flux_reference_image"].includes(imageMode))
+        return json(res, 400, { error: "invalid imageMode" });
+
+      try {
+        const BASE = (process.env.COMFY_BASE || "").replace(/\/+$/, "");
+        if (!BASE) return json(res, 500, { error: "COMFY_BASE not configured" });
+
+        // Upload each reference image to ComfyUI's input folder
+        const uploadedFilenames = [];
+        for (let i = 0; i < refDataUrls.length; i++) {
+          const dataUrl = refDataUrls[i];
+          const m = dataUrl.match(/^data:image\/(\w+);base64,(.+)$/s);
+          if (!m) return json(res, 400, { error: `invalid data URL at index ${i}` });
+          const ext = m[1];
+          const uniqueName = `ref_${Date.now()}_${i}.${ext}`;
+          const buf = Buffer.from(m[2], "base64");
+          const fd = new FormData();
+          fd.append("image", new Blob([buf]), uniqueName);
+          fd.append("overwrite", "false");
+          let uploadRsp;
+          for (let attempt = 0; attempt < 8; attempt++) {
+            const uploadReq = await fetch(`${BASE}/upload/image`, { method: "POST", body: fd, signal: AbortSignal.timeout(30_000) });
+            const ct = uploadReq.headers.get("content-type") || "";
+            if (ct.includes("application/json")) {
+              uploadRsp = await uploadReq.json();
+              if (!uploadReq.ok) throw new Error("UPLOAD ERROR: " + JSON.stringify(uploadRsp));
+              uploadedFilenames.push(uploadRsp.name || uniqueName);
+              break;
+            }
+            await new Promise(r => setTimeout(r, 5000 * (attempt + 1)));
+          }
+          if (!uploadRsp) throw new Error("ComfyUI API offline: upload gave up");
+        }
+
+        // Build the Flux 2 Klein graph with dynamic multi-reference
+        // conditioning via buildSceneFluxGraph (lib/comfy.mjs). The server
+        // must never statically import lib/comfy.mjs (it process.exit(1)
+        // without COMFY_BASE), so we import dynamically inside this route
+        // after the BASE check above.
+        const { buildSceneFluxGraph } = await import("../lib/comfy.mjs");
+        const graph = buildSceneFluxGraph({
+          prompt,
+          referenceImages: uploadedFilenames,
+          width: 1280,
+          height: 768,
+          steps: 4,
+          prefix: "out/ref-test",
+          save: true,
+        });
+
+        // Queue the graph on ComfyUI
+        const promptId = await fetchJson(`${BASE}/prompt`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ prompt: graph }),
+        });
+
+        // Start watching the run
+        let lineBuf = "";
+        const pollId = setInterval(async () => {
+          try {
+            const history = await fetchJson(`${BASE}/history/${promptId.prompt_id}`);
+            const entry = history[promptId.prompt_id];
+            if (!entry) return;
+            if (entry.status?.messages?.some((m) => m[0] === "execution_error")) {
+              clearInterval(pollId);
+              // Read output files
+              const outputs = await listOutputs("reference-test");
+              setGeneratedUrl(outputs?.files?.[0] || null);
+              setStatus(`Generation complete.`);
+              setGenerating(false);
+              clearInterval(pollId);
+              return;
+            }
+            // Check if complete
+            if (entry.status?.last_frame !== undefined || entry.status?.performance_count) {
+              clearInterval(pollId);
+              const outputs = await listOutputs("reference-test");
+              setGeneratedUrl(outputs?.files?.[0] || null);
+              setStatus(`Generation complete.`);
+              setGenerating(false);
+              clearInterval(pollId);
+              return;
+            }
+          } catch (e) {
+            // ignore poll errors, try again
+          }
+        }, 2000);
+
+        setStatus(`Run queued on ComfyUI (prompt ID: ${promptId.prompt_id}). Checking status...`);
+        setGenerating(false);
+
+        // Return success with prompt ID for SSE tracking
+        return json(res, 200, {
+          ok: true,
+          prompt_id: promptId.prompt_id,
+          uploaded_references: uploadedFilenames,
+          message: "Generation started - check status below",
+        });
+      } catch (e) {
+        console.error("Reference image generation error:", e);
+        return json(res, 500, { error: e?.message || "Failed to start reference generation." });
       }
     }
     if (p === "/api/runs" && req.method === "GET")
@@ -5663,6 +7354,90 @@ const server = http.createServer(async (req, res) => {
         } catch { /* read anyway */ }
       }
       return json(res, 200, await outputsPayload(dir));
+    }
+    if (p === "/api/outputs/delete-beats" && req.method === "POST") {
+      let body;
+      try { body = await readJson(req); }
+      catch { return json(res, 400, { error: "bad json" }); }
+      const requested = String(body?.scenario || "");
+      if (!isSafe(requested) || !Array.isArray(body?.beats)) return json(res, 400, { error: "scenario and beats[] are required" });
+      if (!body.beats.every((n) => Number.isInteger(n) && n > 0))
+        return json(res, 400, { error: "beats[] must contain positive integer beat numbers" });
+      const beats = [...new Set(body.beats)].sort((a, b) => a - b);
+      if (!beats.length || beats.length > 500) return json(res, 400, { error: "select between 1 and 500 valid beats" });
+      const dirName = await storageDirFor(requested);
+      if (!isSafe(dirName)) return json(res, 400, { error: "bad output key" });
+      const matchingRun = [...runs.values()].find((run) => run.status === "running"
+        && outDirName(run.folder, run.engine, run.format) === dirName);
+      if (matchingRun) return json(res, 409, { error: "stop the active project run before deleting generated media" });
+
+      const { base } = splitDirSuffix(dirName);
+      let owner = pgUp ? await displayNameForFolder(base) : null;
+      if (!owner || owner === base) {
+        try {
+          const rows = await dbListScenarios();
+          const match = rows.find((row) => {
+            try { return JSON.parse(row.config)?.folder_name === base; } catch { return false; }
+          });
+          if (match) owner = match.name;
+        } catch { /* prompts JSON fallback below */ }
+      }
+      owner ||= cfgNameForDir(dirName);
+      let cfg = null;
+      try {
+        const file = promptsReadFile(owner);
+        if (fs.existsSync(file)) cfg = JSON.parse(fs.readFileSync(file, "utf8"));
+      } catch { cfg = null; }
+      if (!cfg) {
+        try { const raw = await dbGetScenario(owner); if (raw) cfg = JSON.parse(raw); }
+        catch { /* no saved scenario */ }
+      }
+      if (!Array.isArray(cfg?.sequence)) return json(res, 404, { error: "project prompts were not found" });
+      if (beats.some((n) => n > cfg.sequence.length)) return json(res, 400, { error: "a selected beat is outside this project's sequence" });
+
+      const outDir = path.join(OUTPUTS, dirName);
+      const prefix = prefixFor(dirName);
+      const removed = { keyframes: 0, clips: 0 };
+      for (const n of beats) {
+        const title = cfg.sequence[n - 1]?.title;
+        for (const [kind, ext, label] of [["seq", ".png", "keyframes"], ["clip", ".mp4", "clips"]]) {
+          for (const version of versionsOf(outDir, prefix, kind, n, ext, title)) {
+            const full = path.join(outDir, version.file);
+            try {
+              if (fs.existsSync(full) && fs.statSync(full).isFile()) {
+                fs.unlinkSync(full);
+                removed[label] += 1;
+              }
+            } catch (e) { return json(res, 500, { error: `failed to delete ${version.file}: ${e.message}` }); }
+          }
+        }
+      }
+      // Drop main/pin/ref-from pointers for those media only. Prompts remain
+      // in the scenario config and catalog rows below.
+      const statePath = path.join(outDir, "state.json");
+      if (fs.existsSync(statePath)) {
+        const state = loadState(outDir);
+        if (!state.beats || typeof state.beats !== "object") state.beats = {};
+        for (const n of beats) delete state.beats[String(n)];
+        saveState(outDir, state);
+      }
+      // Keep project_assets prompt history, but mark these outputs pending so
+      // dashboards and progress do not claim deleted files are complete.
+      if (pgUp) {
+        try {
+          const pid = await pgProjectId(owner);
+          if (pid != null) await pgPool.query(
+            `UPDATE project_assets
+                SET status = 'PENDING', file_path = NULL, error_message = NULL,
+                    started_at = NULL, completed_at = NULL,
+                    metadata = COALESCE(metadata, '{}'::jsonb) - 'file' - 'bytes' - 'mime' - 'w' - 'h'
+              WHERE project_id = $1 AND beat_index = ANY($2::int[])
+                AND asset_type IN ('KEYFRAME', 'VIDEO') AND video_type = $3
+                AND file_path LIKE $4`,
+            [pid, beats, /_vertical$/.test(dirName) ? "INSTAGRAM" : "YOUTUBE", `outputs/${dirName}/%`]);
+        } catch (e) { console.warn("[pg] deleted-media status sync failed:", e.message); }
+      }
+      return json(res, 200, { ok: true, beats, deleted: removed, outputs: await outputsPayload(dirName) });
     }
     if (p === "/api/outputs/select" && req.method === "POST") {
       const body = await readJson(req);
@@ -5871,7 +7646,11 @@ const server = http.createServer(async (req, res) => {
       // New project FROM this resource: the caption becomes the Master
       // Prompt and the pixels become the pinned reference visual — then the
       // exact Project workflow takes over (AI Craft beats, Generate).
-      const newName = String(body.name || body.project || "").trim();
+      // INTERNAL KEY: the resource title (which may contain spaces) becomes
+      // the space-free scenario key; the typed title rides along as
+      // display_name for UI labels.
+      const rawName = String(body.name || body.project || "").trim();
+      const newName = spaceFreeName(rawName);
       if (!isSafe(newName)) return json(res, 400, { error: "project name required" });
       let taken = false;
       try { taken = (await dbGetScenario(newName)) !== null; }
@@ -5883,7 +7662,7 @@ const server = http.createServer(async (req, res) => {
           if (r.rowCount > 0) return json(res, 409, { error: "a project with that name already exists" });
         } catch { /* row check best-effort — the scenario check above governs */ }
       }
-      const cfg = { description: "", referencePrompt: refPrompt, duration: 3, sequence: [] };
+      const cfg = { description: "", referencePrompt: refPrompt, duration: 3, sequence: [], ...(rawName ? { display_name: rawName } : {}) };
       if (pgUp) {
         try {
           await pgEnsureProject(newName, cfg);
@@ -5891,9 +7670,9 @@ const server = http.createServer(async (req, res) => {
           if (claimed) cfg.folder_name = claimed;
         } catch (e) { console.warn("[pg] resource project ensure failed:", e.message); }
       }
-      if (!cfg.folder_name) cfg.folder_name = folderName(newName);
+      if (!cfg.folder_name) cfg.folder_name = await ensureUniqueFolder(newName, newName);
       await dbSaveScenario(newName, cfg);
-      fs.writeFileSync(path.join(PROMPTS, newName + ".json"), JSON.stringify(cfg, null, 2));
+      fs.writeFileSync(promptsSlugFile(newName), JSON.stringify(cfg, null, 2));
       let project_id = null;
       if (pgUp) {
         try {
@@ -5972,16 +7751,16 @@ const server = http.createServer(async (req, res) => {
         await pgEnsureProject(name, cfg);
         folder = await getFolderNameFromRow(name);
       } else {
-        folder = folderName(name);
+        folder = await ensureUniqueFolder(name, name);
       }
       cfg.folder_name = folder;
       if (USE_SQLITE) {
         await dbSaveScenario(name, cfg);
-        fs.writeFileSync(path.join(PROMPTS, name + ".json"), JSON.stringify(cfg, null, 2));
+        fs.writeFileSync(promptsSlugFile(name), JSON.stringify(cfg, null, 2));
         pgSaveScenarioMirror(name, cfg).catch((e) => console.warn("[pg] scenario mirror failed:", e.message));
       } else {
         await dbSaveScenario(name, cfg);
-        fs.writeFileSync(path.join(PROMPTS, name + ".json"), JSON.stringify(cfg, null, 2));
+        fs.writeFileSync(promptsSlugFile(name), JSON.stringify(cfg, null, 2));
       }
       // Install every resource's pixels under the pipeline filename pattern.
       // Images convert to real PNG via ffmpeg (the keyframe scanner only
@@ -6138,7 +7917,7 @@ const server = http.createServer(async (req, res) => {
       const { base: kfBase } = splitDirSuffix(scenario);
       const kfOwner = (pgUp ? await displayNameForFolder(kfBase) : null) || cfgNameFor(scenario);
       let title = null;
-      const cfgPath = path.join(PROMPTS, kfOwner + ".json");
+      const cfgPath = promptsReadFile(kfOwner);
       try {
         if (fs.existsSync(cfgPath)) {
           const seq = JSON.parse(fs.readFileSync(cfgPath, "utf8")).sequence;
@@ -6169,7 +7948,7 @@ const server = http.createServer(async (req, res) => {
     }
     // ------------------------------------------------- AI Story Director
     // Story-to-Video workflow on top of the existing pipeline: the director
-    // authors a storyboard (analysis -> bibles -> beats -> scenes) via the
+    // authors a storyboard (analysis -> asset bible -> source-grounded scenes) via the
     // local LLM; APPROVE hands a standard scenario config to the EXISTING
     // save/generation pipeline (client calls saveScenario, then opens the
     // workspace). No separate image/video implementation exists here.
@@ -6183,14 +7962,338 @@ const server = http.createServer(async (req, res) => {
       if (!fs.existsSync(f)) throw new Error("board not found");
       return JSON.parse(fs.readFileSync(f, "utf8"));
     };
-    const writeDirectorBoard = (board) => {
+    const writeDirectorBoard = (board, opts = {}) => {
       fs.mkdirSync(DIRECTOR, { recursive: true });
+      // The project link is STICKY: a planning batch or manual edit that
+      // round-trips an older board object must never unlink an approved
+      // project. The file on disk and the saved scenario config are the two
+      // witnesses (pure helper in lib/director_link.mjs).
+      const f = directorBoardFile(board.id);
+      let stored = null;
+      try { if (fs.existsSync(f)) stored = JSON.parse(fs.readFileSync(f, "utf8")); }
+      catch { /* corrupt old file — treat as no stored link */ }
+      healBoardLink(board, stored, linkedScenarioForBoard(board.id));
       board.updatedAt = new Date().toISOString();
-      fs.writeFileSync(directorBoardFile(board.id), JSON.stringify(board, null, 2));
+      fs.writeFileSync(f, JSON.stringify(board, null, 2));
       // Mirror into Postgres — Saved Storyboards are DB-backed for the UI
       // (fire-and-forget; the file write above already succeeded).
-      pgUpsertDirectorBoard(board).catch((e) => console.warn("[pg] director board mirror failed:", e.message));
+      if (opts.skipMirror !== true)
+        pgUpsertDirectorBoard(board).catch((e) => console.warn("[pg] director board mirror failed:", e.message));
       return board;
+    };
+    // Writes whose caller answers immediately after them (coverage repair and
+    // approve's autoRepair) must OBSERVE the PG mirror before responding: the
+    // next read is PG-first, so a fire-and-forget upsert can serve a stale
+    // pre-repair board. A failure is logged AND thrown — never claim a board
+    // was persisted when the mirror the UI reads did not accept it.
+    const writeDirectorBoardAwaited = async (board) => {
+      const saved = writeDirectorBoard(board, { skipMirror: true });
+      if (pgUp) {
+        try { await pgUpsertDirectorBoard(saved); }
+        catch (e) {
+          console.warn("[pg] director board mirror failed:", e.message);
+          throw new Error(`director board mirror failed: ${e.message || e}`);
+        }
+      }
+      return saved;
+    };
+    // DB-first board read for read-only projections. Boards are mirrored into
+    // Postgres on every write, so a board that exists only there must still
+    // drive the Storyboard Planner routes when the JSON file is absent.
+    const loadDirectorBoard = async (id) => {
+      if (!isSafe(id)) throw new Error("bad board id");
+      if (pgUp) {
+        try {
+          const r = await pgPool.query(
+            "SELECT board, scenario_name, project_id FROM director_boards WHERE board_id = $1", [id]);
+          const raw = r.rows[0]?.board;
+          if (raw) {
+            const b = typeof raw === "string" ? JSON.parse(raw) : raw;
+            if (!b.scenarioName && r.rows[0].scenario_name) b.scenarioName = r.rows[0].scenario_name;
+            if (b.project_id == null && r.rows[0].project_id != null) b.project_id = r.rows[0].project_id;
+            return b;
+          }
+        } catch (e) { console.warn("[pg] director board read failed:", e.message); }
+      }
+      return readDirectorBoard(id);
+    };
+    const storyboardBoard = async (id) => {
+      const linked = linkedScenarioForBoard(id);
+      return clearOrphanBoardLink(healBoardLink(await loadDirectorBoard(id), null, linked), linked);
+    };
+    // Writes must start from the RAW board, not the read-only projection above:
+    // clearOrphanBoardLink() deliberately hides a stale scenarioName for display,
+    // and persisting that projection would silently unlink the board and drop
+    // migratedScenes. The on-disk board is the authoritative write copy; a board
+    // that only exists in the mirror falls back to the PG-first raw read.
+    const writableStoryboardBoard = async (id) => {
+      try { return readDirectorBoard(id); }
+      catch (e) {
+        if (!/\bboard not found\b/i.test(String((e && e.message) || e))) throw e;
+        return loadDirectorBoard(id);
+      }
+    };
+    // The new storyboard routes return an honest 4xx for a missing/invalid
+    // board instead of leaking a global 500. Older Director routes are untouched.
+    const storyboardRouteBoard = async (res, id, load = () => storyboardBoard(id)) => {
+      if (!isSafe(id)) { json(res, 400, { error: "invalid storyboard board id" }); return null; }
+      try { return await load(); }
+      catch (e) {
+        if (/\bboard not found\b/i.test(String((e && e.message) || e))) {
+          json(res, 404, { error: `storyboard board not found: ${id}` });
+          return null;
+        }
+        throw e;
+      }
+    };
+    // Connected boards get deterministic previous/next handoffs on every scene.
+    // A coverage repair inserts scenes with empty continuity, so it needs the
+    // same pass the scene-batching path applies before the board is persisted.
+    const restoreBoardHandoffs = (board) => {
+      if (board && board.input && board.input.chainContinuity === true && Array.isArray(board.scenes)) {
+        board.scenes = fillSceneHandoffs(board.scenes);
+      }
+      return board;
+    };
+    // Codes the pure coverage repair can actually fix. Any other validation
+    // error is a board problem autoRepair cannot resolve — the approval 409
+    // must say so instead of blaming missing audio coverage.
+    const storyboardCoverageRepairCodes = new Set([
+      "FIRST_SCENE_NOT_AT_ZERO", "LAST_SCENE_NOT_AT_DURATION", "UNPLANNED_GAP",
+      "SCENE_OVERLAP", "INCOMPLETE_AUDIO_COVERAGE", "ENDING_UNCOVERED",
+      "OUTSIDE_AUDIO_CLOCK", "LYRIC_UNCOVERED", "NARRATIVE_UNCOVERED",
+      "INSTRUMENTAL_UNPLANNED", "APPROVED_TIMING_CHANGED", "MISSING_SCENE_PROMPT",
+    ]);
+    // The audio length a lyric timeline is measured against: the uploaded song
+    // wins (that IS the audio), then the Story/Song workspace's own WAV upload
+    // (`whisperxAudio` — its duration is measured at upload time), then the
+    // planned story duration, else unknown.
+    const lyricTimelineDuration = (board) => {
+      const song = board && board.input && board.input.song;
+      const wx = board && board.input && board.input.whisperxAudio;
+      const d = Number(song && song.durationSeconds) || Number(wx && wx.durationSeconds)
+        || Number(board && board.input && board.input.targetSeconds) || 0;
+      return d > 0 ? d : 0;
+    };
+    const wavAnalysisSlug = (board) => configSlug(
+      board.wav_analysis_project_slug || board.scenarioName || board.input?.title || board.id || "project",
+    ) || "project";
+    const srtTime = (seconds) => {
+      const ms = Math.max(0, Math.round((Number(seconds) || 0) * 1000));
+      const hh = String(Math.floor(ms / 3600000)).padStart(2, "0");
+      const mm = String(Math.floor(ms / 60000) % 60).padStart(2, "0");
+      const ss = String(Math.floor(ms / 1000) % 60).padStart(2, "0");
+      return `${hh}:${mm}:${ss},${String(ms % 1000).padStart(3, "0")}`;
+    };
+    const vttTime = (seconds) => srtTime(seconds).replace(",", ".");
+    const timelineSrt = (rows, textOf) => arr(rows).filter((r) => Number.isFinite(Number(r.start_seconds)) && Number.isFinite(Number(r.end_seconds)) && Number(r.end_seconds) > Number(r.start_seconds))
+      .map((r, i) => `${i + 1}\n${srtTime(r.start_seconds)} --> ${srtTime(r.end_seconds)}\n${textOf(r) || ""}`).join("\n\n") + "\n";
+    const persistWavAnalysis = (board, rawWhisper = null) => {
+      const timeline = board.lyric_timeline;
+      if (!timeline?.whisper?.segments?.length) return null;
+      const slug = wavAnalysisSlug(board);
+      board.wav_analysis_project_slug ||= slug;
+      timeline.analysis_id ||= `analysis_${String(timeline.imported_at || Date.now()).replace(/[^a-zA-Z0-9]/g, "")}`;
+      const root = path.join(WAV_ANALYSIS_DIR, slug);
+      const run = path.join(root, "runs", configSlug(timeline.analysis_id) || "analysis");
+      fs.mkdirSync(run, { recursive: true });
+      const whisperData = rawWhisper && typeof rawWhisper === "object" ? rawWhisper : timeline.whisper;
+      const transcriptSegments = arr(whisperData?.segments).filter((s) => typeof (s.text || "") === "string").map((s) => ({
+        start_seconds: Number(s.start_seconds ?? s.start), end_seconds: Number(s.end_seconds ?? s.end), text: String(s.text || "").trim(),
+      })).filter((s) => Number.isFinite(s.start_seconds) && Number.isFinite(s.end_seconds) && s.end_seconds > s.start_seconds);
+      const whisperSrt = timelineSrt(transcriptSegments, (s) => s.text);
+      const whisperVtt = "WEBVTT\n\n" + transcriptSegments.map((s, i) => `${i + 1}\n${vttTime(s.start_seconds)} --> ${vttTime(s.end_seconds)}\n${s.text}`).join("\n\n") + "\n";
+      const whisperTsv = ["start\tend\ttext", ...transcriptSegments.map((s) => `${Math.round(s.start_seconds * 1000)}\t${Math.round(s.end_seconds * 1000)}\t${s.text.replace(/[\r\n\t]+/g, " ")}`)].join("\n") + "\n";
+      let directorSegments = null;
+      try { directorSegments = splitWhisperTranscript({ segments: timeline.whisper.segments }); } catch { /* transcript artifact remains available */ }
+      const lyricJson = { board_id: board.id, project_slug: slug, analysis_id: timeline.analysis_id, timeline, master: timeline.master || null };
+      const masterRows = arr(timeline.master?.segments);
+      const artifacts = {
+        "whisperx.json": JSON.stringify(whisperData, null, 2),
+        "whisperx_raw.json": JSON.stringify(whisperData, null, 2),
+        "whisperx.srt": whisperSrt,
+        "whisperx.tsv": whisperTsv,
+        "whisperx.txt": transcriptSegments.map((s) => s.text).join("\n") + "\n",
+        "whisperx.vtt": whisperVtt,
+        "original_lyrics_alignment.json": JSON.stringify(lyricJson, null, 2),
+        "original_lyrics_alignment.srt": timelineSrt(timeline.lines, (l) => l.lyric_text),
+        "master_timeline.json": JSON.stringify({ board_id: board.id, project_slug: slug, analysis_id: timeline.analysis_id, master: timeline.master || null }, null, 2),
+        "master_timeline.srt": timelineSrt(masterRows, (s) => s.lyric_text || `[${s.type || "instrumental"}]`),
+      };
+      if (directorSegments) {
+        artifacts["director_segments.json"] = JSON.stringify(directorSegments, null, 2);
+        artifacts["director_segments.srt"] = directorSegmentsToSrt(directorSegments.segments);
+      }
+      const manifest = {
+        board_id: board.id, project_slug: slug, project_name: board.scenarioName || board.input?.title || board.id,
+        analysis_id: timeline.analysis_id, exported_at: new Date().toISOString(), duration_seconds: timeline.duration_seconds,
+        audio_file: board.input?.whisperxAudio?.fileName || board.input?.sourceAudio?.fileName || null,
+        artifacts: [...Object.keys(artifacts), "analysis_manifest.json"],
+      };
+      artifacts["analysis_manifest.json"] = JSON.stringify(manifest, null, 2);
+      for (const [name, content] of Object.entries(artifacts)) {
+        for (const folder of [root, run]) {
+          const target = path.join(folder, name);
+          const temp = `${target}.${process.pid}.tmp`;
+          fs.writeFileSync(temp, content, "utf8");
+          fs.renameSync(temp, target);
+        }
+      }
+      const audio = board.input?.whisperxAudio;
+      if (audio?.file) {
+        const source = path.join(WHISPERX_UPLOADS, path.basename(audio.file));
+        if (fs.existsSync(source)) {
+          const ext = path.extname(source) || ".wav";
+          const target = path.join(run, `source_audio${ext}`);
+          if (!fs.existsSync(target)) fs.copyFileSync(source, target);
+        }
+      }
+      return { folder: path.relative(ROOT, root).replace(/\\/g, "/"), run_folder: path.relative(ROOT, run).replace(/\\/g, "/"), artifacts: manifest.artifacts };
+    };
+    // A stored lyric timeline is STALE when the board's current lines no longer
+    // match it (the story was edited/rewritten after the import): the measured
+    // windows no longer belong to these lines, so the planner falls back to the
+    // honest estimate and the Lyric panel asks for a re-import instead of
+    // silently timing new scenes with old audio.
+    const lyricTimelineStale = (board, timeline) => {
+      const storedRows = arr(timeline && timeline.lines).filter((l) => Number.isFinite(Number(l.line_id)));
+      if (!storedRows.length) return false;
+      const currentRows = lyricTimelineSourceLines(board).filter((l) => Number.isFinite(Number(l.lyric_line_id)));
+      const current = currentRows.map((l) => Number(l.lyric_line_id));
+      if (!current.length) return false;
+      const byId = new Map(storedRows.map((l) => [Number(l.line_id), l]));
+      const normalizeText = (value) => String(value || "").normalize("NFKC").toLocaleLowerCase().replace(/[^\p{L}\p{N}\s]/gu, " ").replace(/\s+/g, " ").trim();
+      return currentRows.some((line) => {
+        const prior = byId.get(Number(line.lyric_line_id));
+        return !prior || normalizeText(prior.lyric_text) !== normalizeText(line.lyric_text ?? line.text);
+      });
+    };
+    // Ask the configured local model to match uncertain lyric lines to spans
+    // in measured WhisperX words. It can cite word indices only; the server
+    // derives timestamps and never accepts replacement lyric text.
+    if (p.match(/^\/api\/director\/boards\/[^/]+\/lyric-timeline\/ai-correct$/) && req.method === "POST") {
+      const id = decodeURIComponent(p.split("/")[4] || "");
+      const board = readDirectorBoard(id);
+      const timeline = board.lyric_timeline;
+      if (!timeline?.lines?.length || !timeline?.whisper?.segments?.length) return json(res, 409, { error: "analyze audio with WhisperX before running AI correction" });
+      if (lyricTimelineStale(board, timeline)) return json(res, 409, { error: "the board lyrics changed after this audio analysis — re-import WhisperX before auto-correcting" });
+      if (timeline.master?.approved) return json(res, 409, { error: "unlock the approved master timeline before AI correction" });
+      const words = arr(timeline.whisper.segments).flatMap((s) => arr(s.words)).sort((a, b) => Number(a.start_seconds) - Number(b.start_seconds))
+        .map((w, word_index) => ({ word_index, word: String(w.word || ""), start_seconds: Number(w.start_seconds), end_seconds: Number(w.end_seconds), confidence: Number.isFinite(Number(w.confidence)) ? Number(w.confidence) : null }));
+      if (!words.length) return json(res, 409, { error: "WhisperX has no word-level timings; AI correction needs word timings" });
+      const targets = arr(timeline.lines).filter((l) => !l.manual && l.timing !== "manual" && (l.start_seconds == null || l.timing !== "measured" || l.low_confidence || Number(l.match_score) < 0.62));
+      if (!targets.length) return json(res, 200, { board_id: id, corrected: 0, needs_review: [], message: "all lyric lines already have confident measured timing", timeline });
+      const proposals = await llmChatJson({
+        system: "Align user-provided lyric lines to the existing WhisperX transcript. Return JSON only: {\"matches\":[{\"line_id\":number,\"start_word\":number,\"end_word\":number,\"confidence\":number}]}. Indices refer to the supplied words array. Select only a contiguous span in audio order that corresponds to the complete lyric line. Omit uncertain lines. Never invent indices, timestamps, words, or modify lyrics. Repeated lines use distinct occurrences in chronological order.",
+        user: JSON.stringify({ lyrics: targets.map((l) => ({ line_id: l.line_id, occurrence: l.occurrence, lyric_text: l.lyric_text })), words }),
+        maxTokens: Math.min(8000, Math.max(1200, targets.length * 100)), temperature: 0, rawTag: id + "_lyric_ai_correct_raw.log",
+      });
+      const matches = arr(proposals?.matches);
+      const targetById = new Map(targets.map((l) => [Number(l.line_id), l]));
+      const targetIds = new Set(targets.map((l) => Number(l.line_id)));
+      const token = (v) => String(v || "").normalize("NFKC").toLocaleLowerCase().replace(/[^\p{L}\p{N}]+/gu, "");
+      const lyricTokens = (v) => String(v || "").split(/\s+/).map(token).filter(Boolean);
+      const equivalent = (a, b) => a === b || (a.length >= 3 && b.length >= 3 && (a.startsWith(b) || b.startsWith(a)));
+      const lockedWords = new Set();
+      for (const line of arr(timeline.lines)) if (!targetIds.has(Number(line.line_id)) && (line.timing === "measured" || line.timing === "manual")) {
+        for (const w of arr(line.words)) if (Number.isInteger(Number(w.word_index))) lockedWords.add(Number(w.word_index));
+      }
+      const accepted = [], needsReview = [], seen = new Set();
+      const matchById = new Map(matches.map((m) => [Number(m?.line_id), m]));
+      let priorAcceptedEnd = -1;
+      for (const line of targets) {
+        const m = matchById.get(Number(line.line_id));
+        if (!m) { needsReview.push({ line_id: line.line_id, occurrence: line.occurrence, reason: "AI found no safe transcript match" }); continue; }
+        const lineId = Number(m?.line_id), startWord = Number(m?.start_word), endWord = Number(m?.end_word);
+        if (seen.has(lineId)) continue;
+        seen.add(lineId);
+        const confidence = Number(m.confidence);
+        if (!Number.isInteger(startWord) || !Number.isInteger(endWord) || startWord < 0 || endWord < startWord || endWord >= words.length || !Number.isFinite(confidence) || confidence < 0.5) {
+          needsReview.push({ line_id: lineId, occurrence: line.occurrence, reason: "AI confidence or word span was not strong enough" }); continue;
+        }
+        const span = words.slice(startWord, endWord + 1), source = lyricTokens(line.lyric_text), heard = span.map((w) => token(w.word)).filter(Boolean);
+        const coverage = source.length ? source.filter((t) => heard.some((h) => equivalent(t, h))).length / source.length : 0;
+        const spanDuration = span.at(-1).end_seconds - span[0].start_seconds;
+        if (coverage < 0.75 || !(spanDuration > 0 && spanDuration <= 30) || span.some((w) => !Number.isFinite(w.start_seconds) || !Number.isFinite(w.end_seconds))) {
+          needsReview.push({ line_id: lineId, occurrence: line.occurrence, reason: "transcript words do not sufficiently cover the original lyric" }); continue;
+        }
+        const indexes = Array.from({ length: endWord - startWord + 1 }, (_, i) => startWord + i);
+        if (startWord <= priorAcceptedEnd || indexes.some((n) => lockedWords.has(n)) || accepted.some((a) => indexes.some((n) => n >= a.start_word && n <= a.end_word))) {
+          needsReview.push({ line_id: lineId, occurrence: line.occurrence, reason: "proposed words overlap another line's measured match" }); continue;
+        }
+        accepted.push({ line_id: lineId, start_seconds: span[0].start_seconds, end_seconds: span.at(-1).end_seconds, start_word: startWord, end_word: endWord, confidence, coverage });
+        priorAcceptedEnd = endWord;
+      }
+      if (accepted.length) {
+        const corrected = applyLyricCorrections(timeline, accepted);
+        const acceptedIds = new Set(accepted.map((a) => a.line_id));
+        corrected.lines = corrected.lines.map((l) => {
+          const match = accepted.find((a) => a.line_id === Number(l.line_id));
+          if (!match || !acceptedIds.has(Number(l.line_id))) return l;
+          const span = words.slice(match.start_word, match.end_word + 1);
+          return { ...l, words: span.map((w) => ({ word_index: w.word_index, word: w.word, start_seconds: w.start_seconds, end_seconds: w.end_seconds, confidence: w.confidence, timing: "measured" })), heard_text: span.map((w) => w.word).join(" "), match_score: match.coverage, timing: "measured", match: "whisperx", manual: false, ai_corrected: true, ai_match_confidence: match.confidence };
+        });
+        corrected.stats = { ...corrected.stats, measured: corrected.lines.filter((l) => l.timing === "measured").length, manual: corrected.lines.filter((l) => l.timing === "manual" || l.manual === true).length, estimated: corrected.lines.filter((l) => l.timing === "estimated").length };
+        corrected.validation = validateLyricTimeline(corrected, { duration: lyricTimelineDuration(board) });
+        corrected.actions = buildLyricActionTimeline(corrected.lines, (board.semantics && board.semantics.lines) || [], { scenes: board.scenes || [] });
+        corrected.scene_map = assignLyricLinesToScenes(corrected.lines, board.scenes || []);
+        const input = board.input || {};
+        const master = buildMasterTimeline({
+          lyricTimeline: corrected,
+          vocalActivity: corrected.vocal_activity || input.whisperxAudio?.activity || null,
+          duration: lyricTimelineDuration(board),
+          characters: arr(board.blueprint?.characters),
+          style: [],
+          semantics: (board.semantics && board.semantics.lines) || [],
+          previous: corrected.master || null,
+        });
+        if (master) { master.approved = false; master.corrections = arr(timeline.master?.corrections); corrected.master = master; }
+        board.lyric_timeline = corrected;
+        const exportInfo = persistWavAnalysis(board);
+        writeDirectorBoard(board);
+        return json(res, 200, { board_id: id, corrected: accepted.length, auto_corrected: accepted, needs_review: needsReview, timeline: board.lyric_timeline, export: exportInfo });
+      }
+      return json(res, 200, { board_id: id, corrected: 0, auto_corrected: [], needs_review: needsReview, timeline, message: "no suggestions passed the evidence checks" });
+    }
+
+    // ---- Master timeline (audio-aligned chronological segments) -----------
+    // DERIVED from the stored lyric timeline + the board's current cast and
+    // meaning layer, so it can never drift from them; the stored `master`
+    // object only carries the manual corrections and the approval state.
+    const mstr = (v) => String(v ?? "").trim();
+    const boardVisualStyles = () => [];
+    const castForBoard = (board) => arr(board && board.blueprint && board.blueprint.characters);
+    const characterIdentityOf = (board) => {
+      const cast = castForBoard(board);
+      const map = new Map(cast.map((c) => {
+        const id = mstr(c.character_id ?? c.name ?? c.id);
+        const identity = mstr(c.visual_identity_prompt || c.identity || c.description).slice(0, 300)
+          || mstr(c.name || id);
+        return [id, identity];
+      }));
+      return (id) => (id && map.get(mstr(id))) || "";
+    };
+    const masterViewForBoard = (board, timeline = (board && board.lyric_timeline) || null) => {
+      if (!timeline || !Array.isArray(timeline.lines) || !timeline.lines.length) return null;
+      const duration = lyricTimelineDuration(board);
+      const view = buildMasterTimeline({
+        lyricTimeline: timeline,
+        vocalActivity: timeline.vocal_activity || (board.input && board.input.whisperxAudio && board.input.whisperxAudio.activity) || null,
+        duration,
+        characters: castForBoard(board),
+        style: boardVisualStyles(),
+        semantics: (board.semantics && board.semantics.lines) || [],
+        previous: timeline.master || null,
+      });
+      return view;
+    };
+    const persistMaster = (board, view) => {
+      // The corrections list lives on the stored object so every later rebuild
+      // (GET) re-applies it — the derivation itself stays pure.
+      board.lyric_timeline.master = view;
+      persistWavAnalysis(board);
+      writeDirectorBoard(board);
+      return view;
     };
     // Connected-OFF scrub: a normalized scene (or shot) on a board with
     // chainContinuity !== true must carry no handoff state — clear the
@@ -6231,32 +8334,33 @@ const server = http.createServer(async (req, res) => {
       }
       return s;
     };
-    const directorBoardMeta = (b) => ({
-      id: b.id,
-      title: b.input?.title ?? b.id,
-      status: b.status,
-      scenes: Array.isArray(b.scenes) ? b.scenes.length : 0,
-      sceneCount: b.sceneCount ?? 0,
-      // Timed shots planned so far (mirrors the shot_count scalar; computed
-      // here from the board JSON the list endpoint already reads).
-      shots: Array.isArray(b.scenes)
-        ? b.scenes.reduce((a, s) => a + Math.max(1, Array.isArray(s.shots) ? s.shots.length : 0), 0)
-        : 0,
-      scenarioName: b.scenarioName ?? null,
-      // Approved storyboard -> generated project link (integer projects id).
-      project_id: Number.isInteger(b.project_id) ? b.project_id : null,
-      updatedAt: b.updatedAt ?? null,
-      // Card fields for the Saved Storyboards grid.
-      createdAt: b.createdAt ?? null,
-      genre: b.input?.genre ?? null,
-      visualStyle: b.input?.visualStyle ?? null,
-      language: b.input?.language ?? null,
-      aspectRatio: b.input?.aspectRatio ?? null,
-      targetSeconds: b.input?.targetSeconds ?? null,
-      logline: b.blueprint?.logline ?? null,
-    });
-    const DIRECTOR_GENRES = ["Kids", "Devotional", "Adventure", "Fantasy", "Horror", "Comedy", "Educational", "Custom"];
-    const DIRECTOR_STYLES = ["3D Preschool Animation", "3D Cinematic", "Realistic", "Anime", "Cartoon", "Indian Mythological", "Fantasy", "Custom"];
+    const directorBoardMeta = (raw) => {
+      // Heal from the saved config's director_board_id so the Saved
+      // Storyboards grid and the project sidebar keep showing the link even
+      // if this board's own fields were dropped by an older edit.
+      const linked = linkedScenarioForBoard(raw?.id);
+      const b = clearOrphanBoardLink(healBoardLink({ ...raw }, null, linked), linked);
+      return {
+        id: b.id,
+        title: b.input?.title ?? b.id,
+        status: b.status,
+        scenes: Array.isArray(b.scenes) ? b.scenes.length : 0,
+        sceneCount: b.sceneCount ?? 0,
+        // Timed shots planned so far (mirrors the shot_count scalar; computed
+        // here from the board JSON the list endpoint already reads).
+        shots: directorBeatCount(b),
+        scenarioName: b.scenarioName ?? null,
+        // Approved storyboard -> generated project link (integer projects id).
+        project_id: Number.isInteger(b.project_id) ? b.project_id : null,
+        updatedAt: b.updatedAt ?? null,
+        // Card fields for the Saved Storyboards grid.
+        createdAt: b.createdAt ?? null,
+        language: b.input?.language ?? null,
+        aspectRatio: b.input?.aspectRatio ?? null,
+        targetSeconds: b.input?.targetSeconds ?? null,
+        logline: b.blueprint?.logline ?? null,
+      };
+    };
     const DIRECTOR_LANGS = ["Hindi", "English", "Hinglish"];
     const DIRECTOR_ASPECTS = ["16:9", "9:16", "1:1"];
     const DIRECTOR_AUDIO_EXTS = { ".mp3": "audio/mpeg", ".wav": "audio/wav", ".m4a": "audio/mp4" };
@@ -6300,8 +8404,6 @@ const server = http.createServer(async (req, res) => {
         ? "paste the song lyrics (20+ characters), or leave them empty for an instrumental visual story"
         : "story is too short — paste the full story");
       const language = DIRECTOR_LANGS.includes(b.language) ? b.language : "English";
-      const genre = DIRECTOR_GENRES.includes(b.genre) ? b.genre : "Adventure";
-      const visualStyle = DIRECTOR_STYLES.includes(b.visualStyle) ? b.visualStyle : "3D Cinematic";
       const aspectRatio = DIRECTOR_ASPECTS.includes(b.aspectRatio) ? b.aspectRatio : "16:9";
       // Song mode: the timeline IS the song length (rounded, clamped).
       const audioDuration = song?.durationSeconds || sourceAudio?.durationSeconds;
@@ -6315,20 +8417,15 @@ const server = http.createServer(async (req, res) => {
       return {
         title,
         story,
+        analyzerType: ["story_director", "song_director", "story_from_song_director", "kids_director", "devotional_director"].includes(String(b.analyzerType || ""))
+          ? String(b.analyzerType) : "story_director",
         language,
         // The language of the SOURCE TEXT for the meaning analysis
         // (auto | hi | en | hinglish) — the spoken language stays separate.
         semanticsLanguage: ["auto", "hi", "en", "hinglish"].includes(String(b.semanticsLanguage || "").trim().toLowerCase())
           ? String(b.semanticsLanguage || "auto").trim().toLowerCase()
           : "auto",
-        genre,
-        genreCustom: genre === "Custom" ? String(b.genreCustom || "").trim() : "",
-        visualStyle,
-        styleCustom: visualStyle === "Custom" ? String(b.styleCustom || "").trim() : "",
-        // Master Prompt: the UI auto-fills it from the visual-style preset and
-        // the user may edit it — a non-empty value becomes THE style lock
-        // (styleLockFor prefers it over the preset/custom text).
-        masterPrompt: String(b.masterPrompt || "").trim().slice(0, 2000),
+        directorTemplate: b.directorTemplate === "mahadev_devotional" ? "mahadev_devotional" : "standard",
         targetSeconds,
         sceneSeconds,
         aspectRatio,
@@ -6383,7 +8480,6 @@ const server = http.createServer(async (req, res) => {
       if (!ext) return json(res, 400, { error: `unsupported audio type ${mime} — upload mp3 or wav` });
       const buf = Buffer.from(m[2], "base64");
       if (!buf.length) return json(res, 400, { error: "empty file" });
-      if (buf.length > 30 * 1024 * 1024) return json(res, 400, { error: "song over 30MB — trim it and re-upload" });
       const file = `song_${Date.now().toString(36)}_${crypto.randomUUID().slice(0, 6)}${ext}`;
       fs.mkdirSync(DIRECTOR, { recursive: true });
       fs.writeFileSync(path.join(DIRECTOR, file), buf);
@@ -6441,17 +8537,32 @@ const server = http.createServer(async (req, res) => {
       const finalDur = await videoDurationSec(path.join(full, from));
       return json(res, 200, { file: out, from, songDuration: songDur, finalDuration: finalDur });
     }
+    // WhisperX preflight
+    if (p === "/api/whisperx/preflight" && req.method === "GET") {
+      try {
+        const resPre = await whisperxPreflightCheck();
+        return json(res, 200, resPre);
+      } catch (e) {
+        return json(res, 200, { ok: false, checks: { error: { ok: false, message: e.message } } });
+      }
+    }
+
     if (p === "/api/director/boards" && req.method === "GET") {
       fs.mkdirSync(DIRECTOR, { recursive: true });
       // DB-first: every board write is mirrored into director_boards.
       const seen = new Map();
       if (pgUp) {
         try {
-          const r = await pgPool.query("SELECT board_id, board FROM director_boards");
+          const r = await pgPool.query("SELECT board_id, board, scenario_name, project_id FROM director_boards");
           for (const row of r.rows) {
             try {
               const b = typeof row.board === "string" ? JSON.parse(row.board) : row.board;
-              if (b && b.id) seen.set(String(b.id), directorBoardMeta(b));
+              if (!b || !b.id) continue;
+              // Link columns survive board-JSON rewrites — use them as the
+              // first witness before falling back to the saved config.
+              if (!b.scenarioName && row.scenario_name) b.scenarioName = row.scenario_name;
+              if (b.project_id == null && row.project_id != null) b.project_id = row.project_id;
+              seen.set(String(b.id), directorBoardMeta(b));
             } catch { /* skip corrupt rows */ }
           }
         } catch (e) { console.warn("[pg] director boards list failed:", e.message); }
@@ -6534,6 +8645,71 @@ const server = http.createServer(async (req, res) => {
           : null,
       });
     }
+    // Optimize the full Director prompt (system + user + master prompt) as a
+    // dry-run preview: the AI tightens the combined brief while keeping every
+    // constraint, id list and JSON-shape instruction intact. Nothing is saved
+    // and nothing is sent to the planner — the result is shown in the Show
+    // Prompt popup only, with token-reduction stats.
+    if (p === "/api/director/optimize-full-prompt" && req.method === "POST") {
+      const body = await readJson(req);
+      const system = String(body.system || "").trim();
+      const user = String(body.user || "").trim();
+      const title = String(body.title || "").trim().slice(0, 120);
+      if (!user && !system) return json(res, 400, { error: "nothing to optimize — system and user are both empty" });
+      const combined = [
+        system ? `SYSTEM:\n${system}` : null,
+        user ? `USER:\n${user}` : null,
+      ].filter(Boolean).join("\n\n");
+      if (combined.length < 40) return json(res, 400, { error: "nothing to optimize — the prompt is empty or too short" });
+      if (combined.length > 120000) return json(res, 400, { error: "prompt too long to optimize (120000 character cap)" });
+      const base = (process.env.LLM_BASE || "").replace(/\/+$/, "");
+      if (!base) throw new Error("LLM_BASE not set — the director needs the local LLM (LM Studio / llama-server).");
+      const est = (t) => Math.round(String(t).length / 4);
+      const d = await llmPostChat(`${base}/v1/chat/completions`, {
+        model: LLM_MODEL,
+        messages: [
+          { role: "system", content: "You are a prompt-optimization assistant for an AI video director. Optimize the given directing prompt (SYSTEM + USER): make it clearer, better structured and free of redundancy so a local LLM follows it more reliably. STRICT RULES: keep EVERY constraint, id list, JSON-shape instruction, duration, placeholder and layout intact; never invent new story details, characters or requirements; never answer the prompt yourself; keep the same language(s). The optimized_prompt value MUST stay PLAIN TEXT in the SAME format as the original prompt — never convert it to JSON, YAML, a table or a summary, never shorten it below half its length, and never wrap the whole prompt in a new data structure. Reply with JSON only: { \"optimized_prompt\": \"<the complete optimized prompt>\" }." },
+          { role: "user", content: JSON.stringify({ ...(title ? { title } : {}), prompt: combined }) },
+        ],
+        temperature: 0.3,
+        max_tokens: 8000,
+        chat_template_kwargs: { enable_thinking: false },
+      }, { tag: "optimize-full-prompt" });
+      const text = String(d.choices?.[0]?.message?.content ?? "");
+      let optimized = "";
+      try {
+        const raw = stripJson(text);
+        optimized = String(raw.optimized_prompt || raw.optimizedPrompt || raw.prompt || "").trim();
+      } catch {
+        let s = text.trim();
+        const fence = s.match(/```(?:json)?\s*([\s\S]*?)\s*```/i);
+        if (fence) s = fence[1].trim();
+        optimized = s.replace(/^optimized[_ ]?prompt\s*:\s*/i, "").trim();
+      }
+      if (!optimized) throw new Error("the optimizer returned an empty prompt — try again");
+      const originalIsJson = combined.startsWith("{");
+      const optimizedIsJson = optimized.startsWith("{") && /"\s*:\s*["{[]/.test(optimized.slice(0, 400));
+      if (!originalIsJson && optimizedIsJson)
+        throw new Error("the optimizer converted the prompt into a data structure instead of plain text — try again (or optimize manually)");
+      const originalChars = combined.length;
+      const optimizedChars = optimized.length;
+      return json(res, 200, {
+        optimized: optimized.slice(0, 120000),
+        tokens: { original: est(combined), optimized: est(optimized) },
+        chars: { original: originalChars, optimized: optimizedChars },
+        reductionPct: originalChars > 0 ? Math.round(((originalChars - optimizedChars) / originalChars) * 100) : 0,
+        savings: originalChars - optimizedChars,
+        usage: d.usage && typeof d.usage === "object"
+          ? { prompt_tokens: Number(d.usage.prompt_tokens) || null, completion_tokens: Number(d.usage.completion_tokens) || null }
+          : null,
+      });
+    }
+    // Story audio analysis rides the REAL WhisperX board flow:
+    // POST /api/director/boards/:id/audio-upload → .../whisperx/analyze →
+    // .../master-timeline (see AGENTS.md). The old /api/story/* stub routes
+    // were removed — they were Express-style handlers inside this zero-dep
+    // server and returned an empty body (client: "Unexpected end of JSON
+    // input").
     if (p === "/api/director/analyze" && req.method === "POST") {
       const bodyRaw = await readJson(req);
       const input = directorValidateInput(bodyRaw);
@@ -6564,10 +8740,20 @@ const server = http.createServer(async (req, res) => {
       } finally {
         if (liveId) liveEnd(liveId);
       }
+      assertNoCJK(raw, "the director bible");
       const blueprint = normalizeBlueprint(raw);
-      if (!blueprint.characters.length && !blueprint.beats.length)
+      if (!blueprint.characters.length && !blueprint.locations.length && !blueprint.objects.length
+        && !blueprint.logline && !Object.values(blueprint.analysis || {}).some((value) => Array.isArray(value) ? value.length : Boolean(value)))
         throw new Error("director returned an empty blueprint — try again");
-      const id = slug(input.title) || `story_${Date.now().toString(36)}`;
+      // Human titles remain display data. Internal Director IDs are numbered,
+      // space-free keys and also namespace every Director asset path.
+      let id;
+      do {
+        id = nextInternalId("DIRECTOR", [DIRECTOR]);
+        if (!pgUp) break;
+        const exists = await pgPool.query("SELECT 1 FROM director_boards WHERE board_id = $1 LIMIT 1", [id]);
+        if (!exists.rows.length) break;
+      } while (true);
       // The MEANING pass runs right after the bible: every source line is
       // analysed (language, meaning, visible action, camera) BEFORE any scene
       // is planned. The deterministic pass is instant; the model enrichment
@@ -6577,7 +8763,6 @@ const server = http.createServer(async (req, res) => {
       const semanticRows = analyzeLinesDeterministic(sourceLines, {
         language: String(input.semanticsLanguage || "auto"),
         bible: blueprint,
-        genre: input.genre,
       });
       const board = writeDirectorBoard({
         id,
@@ -6595,7 +8780,6 @@ const server = http.createServer(async (req, res) => {
         storyPlan: buildStoryPlan({ input, blueprint }),
         scenes: [],
         sceneCount: sceneCountFor(input.targetSeconds, input.sceneSeconds),
-        styleLock: styleLockFor(input.visualStyle, input.styleCustom, input.masterPrompt),
         scenarioName: null,
         error: null,
         createdAt: new Date().toISOString(),
@@ -6679,6 +8863,27 @@ const server = http.createServer(async (req, res) => {
       }
     }
     {
+      // Read-only Story Plan view. The board itself remains the source of
+      // truth; this route only projects the derived plan so the UI can show
+      // staged artefacts without re-running analysis.
+      if (p.match(/\/api\/director\/boards\/[^/]+\/plan$/) && req.method === "GET") {
+        const id = decodeURIComponent(p.slice("/api/director/boards/".length, -"/plan".length));
+        let board = null;
+        if (pgUp) {
+          try {
+            const r = await pgPool.query(
+              "SELECT board, scenario_name, project_id FROM director_boards WHERE board_id = $1", [id]);
+            const raw = r.rows[0]?.board;
+            if (raw) board = typeof raw === "string" ? JSON.parse(raw) : raw;
+          } catch (e) { console.warn("[pg] director plan read failed:", e.message); }
+        }
+        if (!board) board = readDirectorBoard(id);
+        const linked = linkedScenarioForBoard(id);
+        board = clearOrphanBoardLink(healBoardLink(board, null, linked), linked);
+        return json(res, 200, board.storyPlan ?? null);
+      }
+    }
+    {
       // Board-scoped routes: GET/PUT/DELETE /api/director/boards/:id (board id
       // never contains slashes — isSafe enforced on read).
       const mBoard = p.match(/^\/api\/director\/boards\/([^/]+)$/);
@@ -6688,14 +8893,21 @@ const server = http.createServer(async (req, res) => {
           // DB-first, file fallback (missing DB rows are backfilled).
           if (pgUp) {
             try {
-              const r = await pgPool.query("SELECT board FROM director_boards WHERE board_id = $1", [id]);
+              const r = await pgPool.query("SELECT board, scenario_name, project_id FROM director_boards WHERE board_id = $1", [id]);
               if (r.rows[0]?.board) {
                 const b = typeof r.rows[0].board === "string" ? JSON.parse(r.rows[0].board) : r.rows[0].board;
-                return json(res, 200, b);
+                // Scalar columns are authoritative for the link even when an
+                // older board JSON lost its fields; the config id is the
+                // durable witness for boards mirrored while PG was down.
+                if (!b.scenarioName && r.rows[0].scenario_name) b.scenarioName = r.rows[0].scenario_name;
+                if (b.project_id == null && r.rows[0].project_id != null) b.project_id = r.rows[0].project_id;
+                const linked = linkedScenarioForBoard(id);
+                return json(res, 200, clearOrphanBoardLink(healBoardLink(b, null, linked), linked));
               }
             } catch (e) { console.warn("[pg] director board read failed:", e.message); }
           }
-          return json(res, 200, readDirectorBoard(id));
+          const linked = linkedScenarioForBoard(id);
+          return json(res, 200, clearOrphanBoardLink(healBoardLink(readDirectorBoard(id), null, linked), linked));
         }
         if (req.method === "DELETE") {
           readDirectorBoard(id); // throws when missing
@@ -6723,26 +8935,10 @@ const server = http.createServer(async (req, res) => {
             }
             if (typeof patch.input.language === "string" && DIRECTOR_LANGS.includes(patch.input.language))
               board.input.language = patch.input.language;
-            if (typeof patch.input.genre === "string" && DIRECTOR_GENRES.includes(patch.input.genre))
-              board.input.genre = patch.input.genre;
-            if (typeof patch.input.genreCustom === "string")
-              board.input.genreCustom = patch.input.genreCustom.trim().slice(0, 40);
-            if (typeof patch.input.visualStyle === "string" && DIRECTOR_STYLES.includes(patch.input.visualStyle)) {
-              board.input.visualStyle = patch.input.visualStyle;
-              // Keep the server-side style lock in step so future batches
-              // ground on the newly chosen style.
-              try { board.styleLock = styleLockFor(board.input.visualStyle, board.input.styleCustom); } catch { /* keep old lock */ }
-            }
-            if (typeof patch.input.styleCustom === "string") {
-              board.input.styleCustom = patch.input.styleCustom.trim().slice(0, 120);
-              try { board.styleLock = styleLockFor(board.input.visualStyle, board.input.styleCustom, board.input.masterPrompt); } catch { /* keep old lock */ }
-            }
-            if (typeof patch.input.masterPrompt === "string") {
-              board.input.masterPrompt = patch.input.masterPrompt.trim().slice(0, 2000);
-              // The Master Prompt is THE style lock when set — refresh so
-              // future batches ground on the edited text.
-              try { board.styleLock = styleLockFor(board.input.visualStyle, board.input.styleCustom, board.input.masterPrompt); } catch { /* keep old lock */ }
-            }
+            if (typeof patch.input.analyzerType === "string" && ["story_director", "song_director", "story_from_song_director", "kids_director", "devotional_director"].includes(patch.input.analyzerType))
+              board.input.analyzerType = patch.input.analyzerType;
+            // Legacy fields (genre/visualStyle/masterPrompt/styleCustom) are
+            // accepted but ignored — the app no longer uses them.
             // Song boards lock their timeline to the uploaded song length —
             // ignore target edits there (scene pacing stays editable).
             const hasSong = !!(board.input.song && board.input.song.durationSeconds);
@@ -6823,7 +9019,17 @@ const server = http.createServer(async (req, res) => {
             if (board.input.chainContinuity !== true) {
               for (const s of board.scenes) scrubSceneContinuity(s);
             }
-            board.sceneCount = board.scenes.length;
+            if (board.scenes.length) {
+              board.sceneCount = board.scenes.length;
+            } else {
+              // Deleting all scenes resets planning to the full duration-based
+              // cap; zero would make the next Generate Scenes call a no-op.
+              const target = Number(board.input?.song?.durationSeconds)
+                || Number(board.input?.targetSeconds)
+                || Number(board.input?.sourceAudio?.durationSeconds)
+                || 0;
+              board.sceneCount = sceneCountFor(target, board.input?.sceneSeconds);
+            }
           }
           board.status = board.scenes.length ? "ready" : (board.blueprint ? "analyzed" : board.status);
           board.error = null;
@@ -6855,13 +9061,25 @@ const server = http.createServer(async (req, res) => {
           line: String((d && d.line) || "").slice(0, 160),
         })) : [],
       }));
+      // Thinking models (qwen3.5 on LM Studio — enable_thinking:false and
+      // reasoning_budget:0 are both ignored) stream delta.reasoning_content
+      // for the WHOLE thinking phase before the first content token, so
+      // st.text stays empty and the LIVE row would show nothing while the
+      // model is visibly generating. Surface the reasoning buffer too.
+      const reasoning = String(st.reasoning || "");
       return json(res, 200, {
         active: true,
         phase: st.phase || "scenes",
         batchFrom: st.batchFrom ?? null,
         batchTo: st.batchTo ?? null,
         startedAt: st.startedAt,
+        elapsedMs: Math.max(0, Date.now() - st.startedAt),
+        llmElapsedMs: st.llmStartedAt ? Math.max(0, Date.now() - st.llmStartedAt) : null,
+        currentAttempt: st.currentAttempt || null,
+        llmAttempts: st.llmAttempts || [],
         chars: st.text.length,
+        thinking: !st.text && !!reasoning,
+        reasoning: reasoning.slice(-4000),
         scenes,
         tail: st.text.slice(-900),
       });
@@ -6897,13 +9115,25 @@ const server = http.createServer(async (req, res) => {
       // Duration-driven planning: the timeline (not the scene cap) is the
       // source of truth. Close enough counts as covered so a 299.5s plan
       // never spawns another scene for half a second.
-      const songTarget = board.input && board.input.song && board.input.song.durationSeconds
-        ? Math.round(Number(board.input.song.durationSeconds)) : null;
-      const planTarget = songTarget || Math.round(Number(board.input.targetSeconds)) || 0;
+      const measuredAudioTarget = Number(board.input && board.input.song && board.input.song.durationSeconds)
+        || Number(board.input && board.input.sourceAudio && board.input.sourceAudio.durationSeconds)
+        || Number(board.input && board.input.whisperxAudio && board.input.whisperxAudio.durationSeconds)
+        || 0;
+      const planTarget = Math.round(measuredAudioTarget || Number(board.input.targetSeconds)) || 0;
       const prog = planProgress(board.scenes, planTarget);
       const avgScene = Math.max(1, Number(board.input.sceneSeconds) || 3);
       const DONE_TOL = Math.max(1, avgScene / 2);
       const timeCovered = planTarget > 0 && (planTarget - prog.plannedSeconds) <= DONE_TOL;
+      // Old/empty boards can have sceneCount=0 (for example, saving an empty
+      // scene array). Recover the duration-based cap before the ready check;
+      // otherwise Continue immediately returns an empty board forever.
+      if (!done && !(Number(board.sceneCount) > 0)) {
+        const recoveredCount = sceneCountFor(planTarget, avgScene);
+        if (recoveredCount > 0) {
+          board.sceneCount = recoveredCount;
+          console.warn(`[director:${id}] recovered empty scene cap as ${recoveredCount} from ${planTarget}s / ${avgScene}s`);
+        }
+      }
       let remaining = board.sceneCount - done;
       if (timeCovered) {
         board.sceneCount = board.scenes.length;
@@ -6941,7 +9171,6 @@ const server = http.createServer(async (req, res) => {
       const budget = planTarget > 0
         ? Math.max(avgScene, Math.min(n * avgScene, remainingSecs + avgScene / 2))
         : n * avgScene;
-      const beats = (board.blueprint.beats || []).slice();
       const prevScene = done > 0 ? board.scenes[done - 1] : null;
       // Prior spoken lines so the prompt can forbid verbatim repeats (late
       // batches used to re-plan the opening and copy scene-1 dialogue).
@@ -6963,12 +9192,129 @@ const server = http.createServer(async (req, res) => {
       // batch receives only the lines overlapping its time window.
       let lyricTiming = [];
       let lineRange = [];
+      // The approved-master slice for this batch (null without an approved
+      // timeline) — declared out here so the return below sees it even when
+      // the timing derivation above throws (it is best-effort).
+      let masterTiming = null;
+      let approvedApplied = false;
+      let storedTimingUsable = false;
+      // Storyboard Planner 2.0: the richer read-only 19-track context. Built
+      // from the SAME approved master (never a second clock) and sliced to the
+      // identical batch window as masterTiming above. Null => old prompt.
+      let cinematicContext = null;
       try {
         const song = board.input && board.input.song;
         const transcriptSegments = Array.isArray(board.input?.songAnalysis?.transcript?.segments)
           ? board.input.songAnalysis.transcript.segments : [];
         const withWhisperTimes = (lines) => timeLinesFromTranscript(lines, transcriptSegments, planTarget);
-        if (song && song.hasLyrics !== false) {
+        // A reviewed WhisperX import wins: it is the ONLY word-accurate,
+        // user-approved timing on the board (a manual correction is marked
+        // `manual` and must never be replaced by the plain estimate). It is
+        // used ONLY while it still covers every line of the CURRENT story —
+        // an edited story would otherwise be timed by stale windows, so it
+        // falls back to the honest estimate instead (the Lyric panel flags
+        // the stale timeline and asks for a re-import).
+        // OPTIMIZATION: When an approved master timeline is present and covers
+        // the current lines, skip the stored timing analysis entirely since
+        // the approved master is the authoritative timing reference.
+        const masterStored = board.lyric_timeline && board.lyric_timeline.master;
+        const timingFresh = !lyricTimelineStale(board, board.lyric_timeline);
+        const approvedMaster = timingFresh && masterStored && masterStored.approved
+          && Array.isArray(masterStored.segments) && masterStored.segments.length
+          ? masterStored : null;
+        const currentLineIds = lyricTimelineSourceLines(board)
+          .map((l) => Number(l.lyric_line_id)).filter((n) => Number.isFinite(n));
+        let storedTiming = [];
+        let storedCoversCurrent = false;
+        storedTimingUsable = false;
+        if (approvedMaster) {
+          const approvedTiming = approvedMaster.segments
+            .filter((s) => Number(s.lyric_line_id) > 0 && Number.isFinite(Number(s.start_seconds)) && Number(s.end_seconds) > Number(s.start_seconds))
+            .map((s) => ({
+              lyric_line_id: Number(s.lyric_line_id),
+              lyric_text: String(s.lyric_text || ""),
+              song_start_time: Number(s.start_seconds),
+              song_end_time: Number(s.end_seconds),
+              timing: s.timing_source === "manual" ? "manual" : "whisperx",
+            }));
+          const approvedIds = new Set(approvedTiming.map((l) => l.lyric_line_id));
+          approvedApplied = currentLineIds.length > 0
+            && currentLineIds.every((id) => approvedIds.has(id));
+          if (!approvedApplied) {
+            console.warn(`[director:${id}] approved master timeline does not cover every current source line; scene batches will use complete source-line timing instead`);
+          }
+          if (approvedApplied && approvedTiming.length) {
+            lyricTiming = approvedTiming;
+          }
+        }
+        if (!approvedApplied) {
+          // Fall back to stored timeline analysis
+          const storedTimeline = timingFresh && Array.isArray(board.lyric_timeline && board.lyric_timeline.lines)
+            ? board.lyric_timeline.lines : [];
+          storedTiming = storedTimeline
+            .filter((l) => Number.isFinite(Number(l.start_seconds)) && Number.isFinite(Number(l.end_seconds)))
+            .map((l) => ({
+              lyric_line_id: Number(l.line_id) || 0,
+              lyric_text: String(l.lyric_text || ""),
+              song_start_time: Number(l.start_seconds),
+              song_end_time: Number(l.end_seconds),
+              timing: String(l.timing || "estimated"),
+            }))
+            .filter((l) => l.song_end_time > l.song_start_time);
+          storedCoversCurrent = storedTiming.length > 0 && currentLineIds.length > 0
+            && currentLineIds.every((id) => storedTiming.some((l) => l.lyric_line_id === id));
+          const sourceOrderedTiming = [...storedTiming].sort((a, b) => a.lyric_line_id - b.lyric_line_id);
+          const chronological = sourceOrderedTiming.every((line, i) => i === 0
+            || line.song_start_time + 0.25 >= sourceOrderedTiming[i - 1].song_start_time);
+          storedTimingUsable = storedCoversCurrent && chronological;
+          if (storedCoversCurrent && !chronological) {
+            console.warn(`[director:${id}] stored WhisperX line windows run backward in source order; using ordered source-line timing estimates`);
+          }
+          if (storedTimingUsable) {
+            lyricTiming = storedTiming;
+          }
+        }
+        // An APPROVED master timeline outranks even the raw stored windows:
+        // the user reviewed and locked those segments (manual corrections
+        // included), so they are the authoritative timing reference for scene
+        // planning (priority: user-approved > validated alignment > estimate).
+        // Its lyric-carrying segments become the timed line list, and the
+        // batch prompt receives the approved slice (segments + clips) for
+        // this batch's time window so the scenes are planned ON the timeline.
+        // (lyricTiming and approvedApplied already set above)
+        const winFrom = prog.plannedSeconds;
+        const winTo = prog.plannedSeconds + budget;
+        const inWin = (t) => Number(t.end_seconds ?? t.end) > winFrom - 0.001
+          && Number(t.start_seconds ?? t.start) < winTo + 0.001;
+        // A partial approved timeline cannot drive batching: otherwise the
+        // scene planner may receive only the covered subset (or conflicting
+        // instrumental/unknown labels) while omitting source lines. It is an
+        // authority only when every current source line is represented.
+        if (approvedApplied && approvedMaster) {
+          const slimSegs = approvedMaster.segments.filter(inWin).map((s) => ({
+            segment_id: s.segment_id, type: s.type,
+            start_seconds: Number(s.start_seconds), end_seconds: Number(s.end_seconds),
+            lyric_text: s.lyric_text, character_id: s.character_id, action: s.action,
+            repeat_group: s.repeat_group || null,
+          }));
+          if (slimSegs.length) {
+            masterTiming = {
+              approved_at: approvedMaster.approved || null,
+              duration_seconds: Number(approvedMaster.duration_seconds) || null,
+              from: winFrom, to: winTo,
+              segments: slimSegs,
+              clips: arr(approvedMaster.clips).filter(inWin).map((c) => ({
+                clip_id: c.clip_id, kind: c.kind,
+                start_seconds: Number(c.start_seconds), end_seconds: Number(c.end_seconds),
+              })),
+            };
+          }
+        }
+        if (approvedApplied) {
+          // Complete approved timelines are the exact timing authority.
+        } else if (storedTimingUsable) {
+          lyricTiming = storedTiming;
+        } else if (song && song.hasLyrics !== false) {
           const parsed = parseLyricLines(board.input.story);
           if (parsed.length) {
             // Prefer the bible's own line analysis when present; fall back
@@ -6994,315 +9340,1181 @@ const server = http.createServer(async (req, res) => {
           if (!lineRange.length) lineRange = lyricTiming.slice();
         }
       } catch { /* line timing is best-effort; the batch runs without it */ }
-      return { ready: false, done, planTarget, prog, avgScene, remaining, n, budget, beats, prevScene, priorDialogue, lyricTiming, lineRange };
+      // Best-effort additive context: a board WITHOUT an approved timeline
+      // keeps the historical prompt byte-for-byte (normalize is read-only).
+      try {
+        const sbTimeline = normalizeStoryboardTimeline({ board });
+        if (sbTimeline.available) {
+          const ctx = storyboardBatchContext({
+            board,
+            timeline: sbTimeline,
+            from: prog.plannedSeconds,
+            to: prog.plannedSeconds + budget,
+          });
+          cinematicContext = buildStoryboardPromptBlock(ctx);
+        }
+      } catch (e) {
+        console.warn(`[director:${id}] cinematic context skipped: ${String(e?.message || e).slice(0, 160)}`);
+      }
+      // masterTiming stays the LAST field: existing wiring tests pin that
+      // exact tail, and the planning engine still reads it the same way.
+      return { ready: false, done, planTarget, prog, avgScene, remaining, n, budget, prevScene, priorDialogue, lyricTiming, lineRange, cinematicContext, masterTiming };
     };
-    // Prompt preview (dry run): the EXACT system + user messages the next
-    // Continue would send to the LLM — built by the same planner above, but
-    // no model call and nothing saved. Powers Show prompt popup.
-    // Chief Director Story Plan + stage pipeline — read-only. Returns the
-    // authoritative plan (built lazily from the bible for pre-plan boards,
-    // never persisted by this route) plus per-stage done/ready/blocked
-    // status. Powers the storyboard's Story Plan panel. No LLM, no mutation.
-    if (p.match(/^\/api\/director\/boards\/[^/]+\/plan$/) && req.method === "GET") {
+    // -----------------------------------------------------------------------
+    // Storyboard Planner 2.0 — READ-ONLY views over the SAME board and the
+    // SAME approved timeline. No route here writes the board, moves a window,
+    // approves anything, or starts a run. They power the cinematic workspace
+    // without giving it a second planning engine.
+    // -----------------------------------------------------------------------
+    if (p.match(/^\/api\/director\/boards\/[^/]+\/storyboard$/) && req.method === "GET") {
       const id = decodeURIComponent(p.split("/")[4] || "");
-      const board = readDirectorBoard(id);
-      const storyPlan = (board.storyPlan && typeof board.storyPlan === "object" && Object.keys(board.storyPlan).length)
-        ? normalizeStoryPlan(board.storyPlan)
-        : (board.blueprint ? buildStoryPlan({ input: board.input, blueprint: board.blueprint }) : normalizeStoryPlan(null));
-      return json(res, 200, { board_id: id, storyPlan, stages: stageStatus({ ...board, storyPlan }) });
+      const board = await storyboardRouteBoard(res, id, () => storyboardBoard(id));
+      if (!board) return;
+      const timeline = normalizeStoryboardTimeline({ board });
+      const audit = auditStoryboardCoverage({ board, timeline });
+      return json(res, 200, buildStoryboardView({ board, timeline, audit }));
     }
-    // Intelligent Director: Lyric Coverage Map (spec §3) — read-only.
-    // Every lyric line with its meaningful phrases, assigned scenes/shots and
-    // coverage status, plus the phrase totals. Powers the UI coverage view and
-    // lyric<->shot navigation. No LLM, no board mutation.
-    if (p.match(/^\/api\/director\/boards\/[^/]+\/coverage$/) && req.method === "GET") {
+    if (p.match(/^\/api\/director\/boards\/[^/]+\/storyboard\/timeline$/) && req.method === "GET") {
       const id = decodeURIComponent(p.split("/")[4] || "");
-      const board = readDirectorBoard(id);
-      const map = buildLyricCoverageMap(board.scenes, boardLyricLines(board));
-      return json(res, 200, { board_id: id, lines: map, summary: coverageSummary(map) });
+      const board = await storyboardRouteBoard(res, id, () => storyboardBoard(id));
+      if (!board) return;
+      const timeline = normalizeStoryboardTimeline({ board });
+      return json(res, 200, { board_id: id, timeline, readOnly: true });
     }
-    // Intelligent Director: quality-control validation pass (spec §12) —
-    // configurable 0–100 score with explicit rule-based breakdown (lyric
-    // coverage, action clarity, continuity, timing, prompt completeness) plus
-    // the structural story-board gate. Read-only; issues are actionable.
-    if (p.match(/^\/api\/director\/boards\/[^/]+\/semantics$/) && req.method === "GET") {
+    if (p.match(/^\/api\/director\/boards\/[^/]+\/storyboard\/context$/) && req.method === "GET") {
       const id = decodeURIComponent(p.split("/")[4] || "");
-      const board = readDirectorBoard(id);
-      return json(res, 200, {
-        board_id: id,
-        semantics: board.semantics || { language: "auto", lines: [], source: "none" },
-        issues: boardSemanticIssues(board),
+      const board = await storyboardRouteBoard(res, id, () => storyboardBoard(id));
+      if (!board) return;
+      const timeline = normalizeStoryboardTimeline({ board });
+      const q = new URL(req.url, "http://local").searchParams;
+      const ctx = storyboardBatchContext({
+        board, timeline,
+        from: Number(q.get("from")) || 0,
+        to: Number(q.get("to")) || 0,
       });
+      return json(res, 200, { board_id: id, context: ctx, readOnly: true });
     }
-    // Run (or re-run) the meaning analysis. body: { useModel?: boolean }
-    // The model pass is opt-in per call (it is slow on a local model) — the
-    // deterministic pass always runs and is stored either way.
-    if (p.match(/^\/api\/director\/boards\/[^/]+\/semantics$/) && req.method === "POST") {
+    if (p.match(/^\/api\/director\/boards\/[^/]+\/storyboard\/coverage$/) && req.method === "GET") {
       const id = decodeURIComponent(p.split("/")[4] || "");
-      const board = readDirectorBoard(id);
-      const body = await readJson(req).catch(() => ({}));
-      const language = String(body.language || (board.input && board.input.semanticsLanguage) || "auto");
-      const lines = directorSourceLines(board);
-      if (!lines.length) {
-        return json(res, 400, { error: "this board has no source lines to analyse" });
+      const board = await storyboardRouteBoard(res, id, () => storyboardBoard(id));
+      if (!board) return;
+      const timeline = normalizeStoryboardTimeline({ board });
+      return json(res, 200, { board_id: id, coverage: auditStoryboardCoverage({ board, timeline }), readOnly: true });
+    }
+    if (p.match(/^\/api\/director\/boards\/[^/]+\/storyboard\/validate$/) && req.method === "GET") {
+      const id = decodeURIComponent(p.split("/")[4] || "");
+      const board = await storyboardRouteBoard(res, id, () => storyboardBoard(id));
+      if (!board) return;
+      const timeline = normalizeStoryboardTimeline({ board });
+      const audit = auditStoryboardCoverage({ board, timeline });
+      return json(res, 200, { board_id: id, validation: validateStoryboardForApproval({ board, timeline, audit }), readOnly: true });
+    }
+    if (p.match(/^\/api\/director\/boards\/[^/]+\/storyboard\/handoff$/) && req.method === "GET") {
+      const id = decodeURIComponent(p.split("/")[4] || "");
+      const board = await storyboardRouteBoard(res, id, () => storyboardBoard(id));
+      if (!board) return;
+      const timeline = normalizeStoryboardTimeline({ board });
+      return json(res, 200, { board_id: id, handoff: buildDirectorHandoff({ board, timeline }), readOnly: true });
+    }
+    // Prompt preview (dry run) — read-only storyboard block ends here.
+    // Coverage repair is a deliberate WRITE route: it is never part of the
+    // read-only block above and is only called from the explicit repair button
+    // (or an explicit autoRepair on approve).
+    if (p.match(/^\/api\/director\/boards\/[^/]+\/storyboard\/repair$/) && req.method === "POST") {
+      const id = decodeURIComponent(p.split("/")[4] || "");
+      if (directorPlanning.has(id)) {
+        return json(res, 409, { error: "scene planning is still running for this board — wait for it to finish, then retry the coverage repair" });
       }
-      let rows = analyzeLinesDeterministic(lines, {
-        language, bible: board.blueprint, genre: board.input && board.input.genre,
-      });
-      let source = "deterministic";
-      let warning = "";
-      if (body.useModel !== false) {
-        const enriched = await enrichSemanticsWithModel(lines, {
-          language, bible: board.blueprint, genre: board.input && board.input.genre,
-          styleLock: board.styleLock || "",
-        });
-        if (enriched.rows.length) { rows = enriched.rows; source = enriched.source; }
-        warning = enriched.warning || "";
+      // Read the RAW board: the read-only projection clears stale links, and
+      // persisting that projection would unlink this board as a side effect.
+      const board = await storyboardRouteBoard(res, id, () => writableStoryboardBoard(id));
+      if (!board) return;
+      const timeline = normalizeStoryboardTimeline({ board });
+      const result = repairStoryboardCoverage({ board, timeline });
+      if (!result || !result.board || !Array.isArray(result.remaining)) {
+        return json(res, 500, { error: "coverage repair returned an invalid result" });
       }
-      // The song boards: the measured audio timing rides along when a
-      // transcript exists (never a fabricated timestamp).
-      const transcriptSegments = (board.input && board.input.songAnalysis && board.input.songAnalysis.transcript
-        && board.input.songAnalysis.transcript.segments) || [];
-      if (transcriptSegments.length) {
-        rows = alignSemanticsToTiming(rows, {
-          transcriptSegments,
-          duration: Number(board.input && board.input.song && board.input.song.durationSeconds) || 0,
-        });
-      }
-      board.semantics = {
-        language,
-        source,
-        warning,
-        lines: rows,
-        created_at: new Date().toISOString(),
-      };
-      const attached = attachSemanticsToScenes(board, board.semantics);
-      board.semantic_issues = attached.issues;
-      const saved = writeDirectorBoard(board);
+      restoreBoardHandoffs(result.board);
+      // Awaited: a coverage/validate GET right after this response is PG-first.
+      const saved = await writeDirectorBoardAwaited(result.board);
+      const checkTimeline = normalizeStoryboardTimeline({ board: saved });
+      const audit = auditStoryboardCoverage({ board: saved, timeline: checkTimeline });
+      const validation = validateStoryboardForApproval({ board: saved, timeline: checkTimeline, audit });
+      console.warn(`[director:${id}] coverage repair: ${result.repairs.length} change(s), ${result.remaining.length} remaining issue(s)`);
       return json(res, 200, {
-        board_id: id,
-        semantics: saved.semantics,
-        attached: attached.attached,
-        repaired: attached.repaired,
-        issues: attached.issues,
+        board_id: id, board: saved, repairs: result.repairs,
+        repaired: result.repaired === true && validation.canApprove,
+        remaining: result.remaining, validation, coverage: audit,
       });
     }
-    if (p.match(/^\/api\/director\/boards\/[^/]+\/validate$/) && req.method === "GET") {
-      const id = decodeURIComponent(p.split("/")[4] || "");
-      const board = readDirectorBoard(id);
-      const scored = scoreDirectorPlan({ ...board, blueprint: { ...(board.blueprint || {}), lyric_lines: boardLyricLines(board) } });
-      const gate = validateStoryBoard(board);
-      const lyric = validateLyricPlan(
-        board.scenes,
-        boardLyricLines(board),
-        board.input && board.input.song && board.input.song.durationSeconds
-          ? Number(board.input.song.durationSeconds) : Number(board.input && board.input.targetSeconds) || null,
-      );
-      return json(res, 200, {
-        board_id: id,
-        score: scored.score,
-        breakdown: scored.breakdown,
-        issues: scored.issues,
-        coverage: scored.coverage,
-        errors: gate.errors,
-        warnings: [...gate.warnings, ...lyric, ...learningReviewChecklist(board), ...validateBibleAnatomy(board.blueprint)],
-        // The meaning layer: does every scene really show its source line?
-        semantics: (board.semantics && board.semantics.lines ? board.semantics.lines : []).slice(0, 200).map((r) => ({
-          line_id: r.line_id,
-          source_text: r.source_text,
-          language: r.language,
-          interpretation: r.interpretation,
-          line_kind: r.line_kind,
-          action_plan: (r.action_plan || []).map((a) => ({
-            action: a.action, body_part: a.body_part, grounded: a.grounded !== false,
-          })),
-          camera: r.camera || null,
-          beats: r.beats || [],
-          warnings: r.warnings || [],
-        })),
-        semanticIssues: boardSemanticIssues(board),
-        continuity: detectContinuityIssues(board.scenes),
-        genreNote: genreDirectingNotes(board.input && board.input.genre, board.input && board.input.genreCustom),
-      });
-    }
-    // Chief Director approval checkpoint — sign off one DIRECTOR_STAGES stage.
-    // Body: { stage: string, force?: boolean }. Enforces dependency order via
-    // stageStatus(); persists the approval timestamp into storyPlan.approvals
-    // (board JSONB, no schema migration). Powers approval controls.
-    if (p.match(/^\/api\/director\/boards\/[^/]+\/approve-stage$/) && req.method === "POST") {
-      const id = decodeURIComponent(p.split("/")[4] || "");
-      const board = readDirectorBoard(id);
-      const body = await readJson(req).catch(() => ({}));
-      const { plan, error } = chiefApproveStage(board, body && body.stage, { force: !!(body && body.force) });
-      if (error) return json(res, 400, { error });
-      board.storyPlan = plan;
-      const saved = writeDirectorBoard(board);
-      return json(res, 200, { board_id: id, storyPlan: plan, stages: stageStatus(saved) });
-    }
-    // Chief Director uncovered-phrase gate — phrases with no staged visual
-    // event, enriched with estimated timing. Read-only; powers selective
-    // regeneration of the exact shots that leave meaning uncovered.
-    if (p.match(/^\/api\/director\/boards\/[^/]+\/uncovered$/) && req.method === "GET") {
-      const id = decodeURIComponent(p.split("/")[4] || "");
-      const board = readDirectorBoard(id);
-      return json(res, 200, { board_id: id, uncovered: uncoveredPhrases(board) });
-    }
-    // World & Asset Intelligence (Phase 2) — read-only reference map over the
-    // board's bible + scenes: character/location/prop scene lists, duplicate
-    // asset flags, visual style guide, continuity issues. Powers Character and
-    // Asset References + Validation panels. No DB change, no mutation.
+    // Canonical asset map used by the Characters & World panel.
     if (p.match(/^\/api\/director\/boards\/[^/]+\/assets$/) && req.method === "GET") {
       const id = decodeURIComponent(p.split("/")[4] || "");
       const board = readDirectorBoard(id);
       const bp = board.blueprint || {};
-      const dupes = [
-        ...findDuplicateAssets(bp.characters),
-        ...findDuplicateAssets(bp.locations),
-        ...findDuplicateAssets(bp.objects),
-      ];
+      const dupes = [ ...findDuplicateAssets(bp.characters), ...findDuplicateAssets(bp.locations), ...findDuplicateAssets(bp.objects) ];
       return json(res, 200, {
-        board_id: id,
-        map: buildAssetReferenceMap(board),
-        duplicates: dupes,
-        styleGuide: buildVisualStyleGuide(board),
-        issues: validateAssetContinuity(board),
+        board_id: id, map: buildAssetReferenceMap(board), duplicates: dupes,
+        styleGuide: buildVisualStyleGuide(board), issues: validateAssetContinuity(board),
+        production: directorAssetWithVersions(id, assetStateForBoard(board)),
       });
-    }
-    // Cinematography & shot planning (Phase 3) — read-only plans derived
-    // from approved shot direction: shot list, camera motion, lighting,
-    // blocking, transitions + validation. Powers Storyboard/Timeline and
-    // the Shot Inspector. No mutation, no DB change.
-    if (p.match(/^\/api\/director\/boards\/[^/]+\/cinematography$/) && req.method === "GET") {
+    }    // ---- WhisperX lyric timeline (Story / Song) -------------------------
+    // The transcript is ANNOTATIVE: it supplies MEASURED timing for the audio,
+    // while the user's own lyric text stays authoritative and is never
+    // replaced by what the model heard. Stored on the board JSON (no schema
+    // migration), exactly like `semantics`, so it survives reloads and rides
+    // the normal board mirror.
+    //
+    // GET  -> the stored timeline (+ the board's own parsed lyric lines)
+    // POST -> import a WhisperX export { segments:[{start,end,text,words}] }
+    // PUT  -> apply the review panel's manual corrections
+    if ((p.match(/^\/api\/director\/boards\/[^/]+\/master-timeline$/) || p.match(/^\/api\/director\/boards\/[^/]+\/lyric-timeline$/)) && req.method === "GET") {
       const id = decodeURIComponent(p.split("/")[4] || "");
       const board = readDirectorBoard(id);
-      return json(res, 200, {
-        board_id: id,
-        shots: buildShotList(board),
-        camera: buildCameraMotionPlan(board),
-        lighting: buildLightingPlan(board),
-        blocking: buildBlockingPlan(board),
-        transitions: buildTransitionPlan(board),
-        issues: validateCinematography(board),
-      });
-    }
-    // Acting, motion & audio sync (Phase 4) — read-only: character actions,
-    // interactions, motion timeline, audio timing (measured wins, estimated
-    // flagged), action sync, lip-sync instructions + motion validation.
-    if (p.match(/^\/api\/director\/boards\/[^/]+\/motion-audio$/) && req.method === "GET") {
-      const id = decodeURIComponent(p.split("/")[4] || "");
-      const board = readDirectorBoard(id);
-      return json(res, 200, {
-        board_id: id,
-        actions: buildCharacterActionPlan(board),
-        interactions: buildInteractionPlan(board),
-        timeline: buildMotionTimeline(board),
-        audioTiming: buildAudioTimingMap(board),
-        sync: buildActionSyncPlan(board),
-        lipsync: buildLipSyncInstructions(board),
-        issues: validateMotionPrompts(board),
-      });
-    }
-    // Prompt preview (Phase 5) — dry run of what Flux (image) and LTX/Wan
-    // (video) receive: per-shot prompts assembled with the same bible
-    // identities + locks approve enforces, plus checklist issues. No ComfyUI
-    // call, no mutation, no node IDs/parameters here (adapters own those).
-    if (p.match(/^\/api\/director\/boards\/[^/]+\/prompts$/) && req.method === "GET") {
-      const id = decodeURIComponent(p.split("/")[4] || "");
-      const board = readDirectorBoard(id);
-      return json(res, 200, { board_id: id, shots: buildShotPrompts(board) });
-    }
-    // Delivery (Phase 7) — read-only edit plan, assembly timeline, resumable
-    // render-job spec (existing runners consume it unchanged) + gated QC
-    // report with selective regen targets. No generation, no mutation.
-    if (p.match(/^\/api\/director\/boards\/[^/]+\/delivery$/) && req.method === "GET") {
-      const id = decodeURIComponent(p.split("/")[4] || "");
-      const board = readDirectorBoard(id);
-      const q = Object.fromEntries(new URL(req.url, "http://x").searchParams.entries());
-      const beatsParam = q.beats != null && String(q.beats).trim() ? String(q.beats).split(",").map((x) => x.trim()).filter(Boolean) : null;
-      return json(res, 200, {
-        board_id: id,
-        editPlan: buildEditPlan(board),
-        timeline: buildAssemblyTimeline(board),
-        renderJob: buildRenderJob(board, { format: q.format, beats: beatsParam }),
-        qc: buildQCReport(board, { minScore: Number(q.minScore) || 60 }),
-      });
-    }
-    // Intelligent Director: staged repair (spec §15.9) — re-plans ONLY the
-    // flagged scenes/shots via the reasoning engine, preserving ids and
-    // approved neighbours. Body: { scene_numbers?: number[] } (default: all
-    // scenes named in the current validation issues). Persists + returns board.
-    if (p.match(/^\/api\/director\/boards\/[^/]+\/repair$/) && req.method === "POST") {
-      const id = decodeURIComponent(p.split("/")[4] || "");
-      const board = readDirectorBoard(id);
-      if (!board.blueprint) return json(res, 400, { error: "analyze the story first" });
-      if (!Array.isArray(board.scenes) || !board.scenes.length) return json(res, 400, { error: "no scenes to repair" });
-      const body = await readJson(req).catch(() => ({}));
-      const scored = scoreDirectorPlan({ ...board, blueprint: { ...(board.blueprint || {}), lyric_lines: boardLyricLines(board) } });
-      let targets = Array.isArray(body.scene_numbers)
-        ? body.scene_numbers.map((n) => Number(n)).filter((n) => Number.isFinite(n))
-        : [];
-      if (!targets.length) {
-        const nums = new Set();
-        for (const m of scored.issues) {
-          const hit = String(m).match(/scene (\d+)/i) || String(m).match(/shot (\d+)-/i);
-          if (hit) nums.add(Number(hit[1]));
+      // Scene ownership (and the action link) is DERIVED from the CURRENT
+      // scene plan + semantics, so it is recomputed on read — a board that was
+      // re-planned after the import must not show a stale scene map.
+      const timeline = board.lyric_timeline && Array.isArray(board.lyric_timeline.lines)
+        ? {
+          ...board.lyric_timeline,
+          actions: buildLyricActionTimeline(
+            board.lyric_timeline.lines,
+            (board.semantics && board.semantics.lines) || [],
+            { scenes: board.scenes || [] },
+          ),
+          scene_map: assignLyricLinesToScenes(board.lyric_timeline.lines, board.scenes || []),
         }
-        targets = [...nums];
+        : null;
+      const duration = lyricTimelineDuration(board);
+      const lyricLines = lyricTimelineSourceLines(board);
+      const master = masterViewForBoard(board, board.lyric_timeline);
+      if (master) master.clips = planTimelineClips(master);
+      let directorSegments = null;
+      let directorSegmentsError = null;
+      if (timeline?.whisper?.segments?.length) {
+        try { directorSegments = splitWhisperTranscript({ segments: timeline.whisper.segments }); }
+        catch (e) { directorSegmentsError = String(e?.message || e); }
       }
-      if (!targets.length) return json(res, 200, { board_id: id, repaired: [], score: scored.score, board });
-      const picked = board.scenes.filter((s) => targets.includes(Number(s.scene_number)));
-      if (!picked.length) return json(res, 400, { error: "no matching scenes for scene_numbers" });
-      const user = buildDirectionRepairPrompt({
-        input: board.input, blueprint: board.blueprint, scenes: picked,
-        // The meaning of the flagged lines: a repair restores the LINE's
-        // meaning, not just the flag.
-        issues: [...scored.issues, ...boardSemanticIssues(board)],
-        semantics: semanticsForBatch(board, picked.flatMap((s) => [
-          { lyric_line_id: s.line_from },
-          { lyric_line_id: s.line_to },
-        ]).filter((l) => l.lyric_line_id)),
+      return json(res, 200, {
+        board_id: id,
+        timeline,
+        lyric_lines: lyricLines,
+        // The authoritative/original lyrics (Method B): what the discrepancy
+        // audit compares the ASR-heard text against. Empty until saved.
+        original_lyrics: mstr(board.input?.originalLyricsInput),
+        // The master timeline: chronological segments + clips covering the WHOLE
+        // audio (null until the board has an analyzed lyric timeline).
+        master,
+        segment_types: MASTER_SEGMENT_TYPES,
+        clip_bounds: { min: MASTER_CLIP_MIN, max: MASTER_CLIP_MAX },
+        characters: castForBoard(board).map((c) => ({
+          character_id: mstr(c.character_id ?? c.id ?? c.name),
+          name: mstr(c.name),
+          visual_identity_prompt: mstr(c.visual_identity_prompt),
+        })),
+        // The panel must say so honestly when the stored windows no longer
+        // belong to the current story (the planner ignores them too).
+        stale: lyricTimelineStale(board, timeline),
+        duration_seconds: duration,
+        whisperx_audio_url: board.input?.whisperxAudio?.file
+          ? `/api/director/boards/${encodeURIComponent(id)}/audio-file`
+          : null,
+        validation: timeline
+          ? validateLyricTimeline(timeline, { duration })
+          : { ok: true, errors: [], warnings: [], stats: {} },
+        director_segments: directorSegments,
+        director_segments_error: directorSegmentsError,
       });
-      const raw = await llmChatJson({
-        system: DIRECTOR_SYSTEM, user, maxTokens: 6000, temperature: 0.5,
-        rawTag: `_raw_${id}_repair.log`,
+    }
+    // PUT /api/director/boards/:id/lyrics — store the authoritative/original
+    // lyrics so the Time-Aligned Lyrics & Discrepancy Audit can compare ASR
+    // heard text against them verbatim (Method B). They also become the
+    // alignment SOURCE of the next WhisperX analysis (lyricTimelineSourceLines
+    // prefers them), so "Save & Re-Align" is a real re-alignment, not a label.
+    if (p.match(/^\/api\/director\/boards\/[^/]+\/lyrics$/) && req.method === "PUT") {
+      const id = decodeURIComponent(p.split("/")[4] || "");
+      const board = readDirectorBoard(id);
+      if (!board) return json(res, 404, { error: "board not found" });
+      const body = await readJson(req).catch(() => ({}));
+      const originalLyrics = typeof body.originalLyrics === "string" ? body.originalLyrics : "";
+      board.input = board.input || {};
+      board.input.originalLyricsInput = originalLyrics;
+      writeDirectorBoard(board);
+      if (pgUp) {
+        try { await pgUpsertDirectorBoard(board); }
+        catch (e) { console.warn("[pg] director board mirror failed on lyrics save:", e.message); }
+      }
+      return json(res, 200, { board_id: id, originalLyrics });
+    }
+    if (p.match(/^\/api\/director\/boards\/[^/]+\/whisperx\/director-segments$/) && req.method === "GET") {
+      const id = decodeURIComponent(p.split("/")[4] || "");
+      const board = readDirectorBoard(id);
+      const source = board.lyric_timeline?.whisper;
+      if (!source || !Array.isArray(source.segments) || !source.segments.length) {
+        return json(res, 409, { error: "complete WhisperX analysis before exporting director segments" });
+      }
+      const plan = splitWhisperTranscript(source);
+      if (!plan.validation.ok || !plan.text_preserved) {
+        return json(res, 422, { error: "segment validation failed", validation: plan.validation });
+      }
+      const format = new URL(req.url, `http://${req.headers.host || "localhost"}`).searchParams.get("format") || "json";
+      if (format === "srt") {
+        res.writeHead(200, {
+          "Content-Type": "application/x-subrip; charset=utf-8",
+          "Content-Disposition": `attachment; filename="${id}_director_segments.srt"`,
+          "Cache-Control": "no-store",
+        });
+        res.end(directorSegmentsToSrt(plan.segments));
+        return;
+      }
+      if (format !== "json") return json(res, 400, { error: "format must be json or srt" });
+      res.writeHead(200, {
+        "Content-Type": "application/json; charset=utf-8",
+        "Content-Disposition": `attachment; filename="${id}_director_segments.json"`,
+        "Cache-Control": "no-store",
       });
-      const fixed = (Array.isArray(raw.scenes) ? raw.scenes : []).map((s, i) => {
-        const num = Number(s && s.scene_number) || targets[i] || 0;
-        const normed = normalizeScene(s, num || 1, board.input && board.input.sceneSeconds);
-        // Same post-processing as a planned batch: silent-film boards stay
-        // silent, independent-shots boards stay independent, lyric_text is
-        // re-joined, and bible-id grounding drops hallucinated cast — so a
-        // repair can never reintroduce what planning guards remove.
-        if (board.input && board.input.includeDialogue === false) normed.dialogue = [];
-        if (!board.input || board.input.chainContinuity !== true) scrubSceneContinuity(normed);
+      res.end(JSON.stringify(plan, null, 2));
+      return;
+    }
+    if ((p.match(/^\/api\/director\/boards\/[^/]+\/whisper-import$/) || p.match(/^\/api\/director\/boards\/[^/]+\/import-whisper$/) || p.match(/^\/api\/director\/boards\/[^/]+\/master-timeline\/import$/)) && req.method === "POST") {
+      const id = decodeURIComponent(p.split("/")[4] || "");
+      const board = readDirectorBoard(id);
+      const body = await readJson(req).catch(() => ({}));
+      const payload = body && (body.whisper || body.data || body);
+      if (!payload || typeof payload !== "object") {
+        return json(res, 400, { error: "expected a WhisperX JSON object ({ segments: [...] })" });
+      }
+      // Lyrics come from the board (bible analysis, else the pasted story) —
+      // the import NEVER writes lyric text.
+      const lines = lyricTimelineSourceLines(board);
+      if (!lines.length) {
+        return json(res, 400, { error: "this board has no lyrics/story lines to align — paste them and analyze the story first" });
+      }
+      const duration = lyricTimelineDuration(board);
+      const language = String(body.language || (board.input && board.input.semanticsLanguage) || "auto");
+      const timeline = buildLyricTimeline({
+        lyrics: lines,
+        whisper: payload,
+        duration,
+        language,
+        semantics: (board.semantics && board.semantics.lines) || [],
+        scenes: board.scenes || [],
+        // Manual corrections already on the board outrank the fresh import.
+        previous: board.lyric_timeline || null,
+      });
+      if (!timeline.whisper.stats.segments) {
+        return json(res, 400, { error: "the WhisperX payload has no usable segments", warnings: timeline.warnings });
+      }
+      timeline.analysis_id = "import_" + Date.now().toString(36) + "_" + crypto.randomUUID().slice(0, 8);
+      board.lyric_timeline = timeline;
+      // The master timeline: derived rows + the vocal-activity source it used.
+      try {
+        const master = masterViewForBoard(board, timeline);
+        if (master) board.lyric_timeline.master = master;
+      } catch (e) { console.warn("[master-timeline] derive failed:", e.message); }
+      const exportInfo = persistWavAnalysis(board, payload);
+      const saved = writeDirectorBoard(board);
+      return json(res, 200, {
+        board_id: id,
+        timeline: saved.lyric_timeline,
+        master: saved.lyric_timeline.master || null,
+        stale: lyricTimelineStale(saved, saved.lyric_timeline),
+        validation: saved.lyric_timeline.validation,
+        warnings: saved.lyric_timeline.warnings,
+        export: exportInfo,
+      });
+    }
+    if ((p.match(/^\/api\/director\/boards\/[^/]+\/master-timeline$/) || p.match(/^\/api\/director\/boards\/[^/]+\/lyric-timeline$/)) && req.method === "PUT") {
+      const id = decodeURIComponent(p.split("/")[4] || "");
+      const board = readDirectorBoard(id);
+      const current = board.lyric_timeline;
+      if (!current || !Array.isArray(current.lines)) {
+        return json(res, 409, { error: "import a WhisperX timeline first" });
+      }
+      const body = await readJson(req).catch(() => ({}));
+      const corrections = Array.isArray(body.corrections) ? body.corrections : [];
+      const segCorrections = Array.isArray(body.segment_corrections)
+        ? body.segment_corrections
+        : corrections.filter((c) => c && typeof c === "object" && mstr(c.segment_id));
+      const lineCorrections = corrections.filter((c) => !(c && typeof c === "object" && c.segment_id));
+      const unlock = body.unlock === true;
+      const existing = current.master || null;
+      const approved = existing && existing.approved;
+      if (!corrections.length && !segCorrections.length) {
+        return json(res, 400, { error: "no corrections supplied" });
+      }
+      // An approved timeline refuses corrections until an explicit unlock —
+      // approved timings are never silently modified.
+      if (approved && segCorrections.length && !unlock) {
+        return json(res, 409, {
+          error: "this master timeline is approved — unlock it before correcting it",
+          approved: approved,
+        });
+      }
+      const duration = lyricTimelineDuration(board);
+      const timeline = lineCorrections.length
+        ? applyLyricCorrections(current, lineCorrections)
+        : current;
+      timeline.validation = validateLyricTimeline(timeline, { duration });
+      // Manual timing changes scene ownership — recompute the Director link.
+      timeline.actions = buildLyricActionTimeline(timeline.lines, (board.semantics && board.semantics.lines) || [], { scenes: board.scenes || [] });
+      timeline.scene_map = assignLyricLinesToScenes(timeline.lines, board.scenes || []);
+      // Master: rebuild from the corrected lyric timeline, re-apply ALL stored
+      // segment corrections, then apply the fresh ones on top.
+      let master = masterViewForBoard({ ...board, lyric_timeline: timeline }, timeline) || null;
+      if (segCorrections.length && master) {
+        // `approved + unlock` releases the approval inside the same call —
+        // correcting an unlocked approved timeline is an explicit re-open.
+        const applied = applyMasterCorrections(
+          master,
+          [...arr(existing && existing.corrections).filter(Boolean), ...segCorrections],
+          { approved: Boolean(approved), unlock: true },
+        );
+        // Rebuild carries the corrections forward: the stored list re-applies
+        // on every later GET.
+        master = applied.timeline;
+        master.corrections = [...arr(existing && existing.corrections).filter(Boolean), ...segCorrections];
+      } else if (master && existing) {
+        master.corrections = arr(existing.corrections).filter(Boolean);
+      }
+      if (master) {
+        if (approved && !unlock) {
+          master.approved = approved;
+        }
+        master.validation = validateMasterTimeline(master, { duration });
+        master.clips = planTimelineClips(master);
+        board.lyric_timeline = { ...timeline, master };
+      } else {
+        board.lyric_timeline = timeline;
+      }
+      persistWavAnalysis(board);
+      const saved = writeDirectorBoard(board);
+      return json(res, 200, {
+        board_id: id,
+        timeline: saved.lyric_timeline,
+        master: saved.lyric_timeline.master,
+        clips: saved.lyric_timeline.master ? saved.lyric_timeline.master.clips : null,
+        stale: lyricTimelineStale(saved, saved.lyric_timeline),
+        validation: saved.lyric_timeline.validation,
+      });
+    }
+
+    // ---- Master timeline: approval gate ------------------------------------
+    // Explicit approve BEFORE any clip generation; explicit unlock to edit.
+    if (p.match(/^\/api\/director\/boards\/[^/]+\/master-timeline\/approve$/) && req.method === "POST") {
+      const id = decodeURIComponent(p.split("/")[4] || "");
+      const board = readDirectorBoard(id);
+      const view = masterViewForBoard(board);
+      if (!view) return json(res, 409, { error: "no master timeline to approve — analyze the audio first" });
+      const gate = approveMasterTimeline(view);
+      if (!gate.approved) {
+        return json(res, 400, { error: gate.error || "timeline validation failed", errors: gate.errors });
+      }
+      gate.timeline.clips = planTimelineClips(gate.timeline);
+      persistMaster(board, gate.timeline);
+      return json(res, 200, { board_id: id, approved: true, approved_at: gate.timeline.approved, master: gate.timeline, clips: gate.timeline.clips });
+    }
+    if (p.match(/^\/api\/director\/boards\/[^/]+\/master-timeline\/unlock$/) && req.method === "POST") {
+      const id = decodeURIComponent(p.split("/")[4] || "");
+      const board = readDirectorBoard(id);
+      const current = board.lyric_timeline && board.lyric_timeline.master;
+      if (!current || !current.approved) return json(res, 409, { error: "the timeline is not approved" });
+      const opened = unlockMasterTimeline(current);
+      persistMaster(board, opened.timeline);
+      return json(res, 200, { board_id: id, approved: false, master: opened.timeline });
+    }
+
+    // ---- Master timeline: scene-clip generation ----------------------------
+    // From the APPROVED timeline only: 3–5 s clips with clip-relative action
+    // times → the canonical scenario config → the user saves + starts the
+    // standard pipeline run (resumable, per-beat). Timing arrives pre-filled.
+    if (p.match(/^\/api\/director\/boards\/[^/]+\/master-timeline\/generate$/) && req.method === "POST") {
+      const id = decodeURIComponent(p.split("/")[4] || "");
+      const board = readDirectorBoard(id);
+      const view = masterViewForBoard(board);
+      if (!view) return json(res, 409, { error: "no master timeline — analyze the audio first" });
+      if (!view.approved) return json(res, 409, { error: "approve the master timeline before generating clips", approved: false });
+      const clips = planTimelineClips(view);
+      if (!clips.length) return json(res, 400, { error: "the timeline produced no clips (empty or sub-min length)" });
+      const identityOf = characterIdentityOf(board);
+      const styles = view.segments.map((s) => arr(s.style_refs)).flat();
+      const styleRefs = [...new Set(styles)].filter(Boolean);
+      const firstIdentity = clips.map((c) => identityOf(c.character_id)).filter(Boolean)[0] || "";
+      const raw = timelineClipsToStoryboard(clips, {
+        title: mstr(board.input && board.input.title).slice(0, 100) || "Song Timeline",
+        description: mstr(board.input && board.input.story).slice(0, 600),
+        referencePrompt: firstIdentity
+          ? `${firstIdentity}. main character of "${mstr(board.input && board.input.title) || "the song"}"`
+          : "main character of the song timeline",
+        characterIdentity: identityOf,
+        styleRefs,
+      });
+      // The canonical config via the SAME import path the board approve uses.
+      const config = storyboardToScenario(raw);
+      const approveTitle = mstr(board.input && board.input.title).slice(0, 120);
+      let target = board.scenarioName || spaceFreeName(approveTitle) || id;
+      if (approveTitle) config.display_name = approveTitle;
+      if (!board.scenarioName) {
         try {
-          const timed = boardLyricLines(board);
-          const joinLine = (lid) => timed.find((l) => Number(l.lyric_line_id) === Number(lid));
-          if (normed.lyric_line_id && !normed.lyric_text && timed.length) {
-            const line = joinLine(normed.lyric_line_id);
-            if (line && line.lyric_text) normed.lyric_text = String(line.lyric_text);
-          }
-          // Repaired multi-shot scenes carry their own per-shot linkage — join
-          // lyric_text per shot exactly like a planned batch does.
-          for (const sh of (Array.isArray(normed.shots) ? normed.shots : [])) {
-            if (sh && sh.lyric_line_id && !sh.lyric_text && timed.length) {
-              const line = joinLine(sh.lyric_line_id);
-              if (line && line.lyric_text) sh.lyric_text = String(line.lyric_text);
+          const taken = new Set((await dbListScenarios()).map((r) => r.name));
+          if (taken.has(target)) {
+            for (let i = 2; ; i++) {
+              if (!taken.has(`${target}_${i}`)) { target = `${target}_${i}`; break; }
             }
           }
-        } catch { /* lyric join is best-effort */ }
-        try { canonicalizeSceneRefs(normed, board.blueprint); } catch { /* grounding is best-effort */ }
-        // Preserve the repaired scene_number even when the model omits it.
-        if (num) normed.scene_number = num;
-        return normed;
+        } catch { /* name check is best-effort; save enforces uniqueness */ }
+      }
+      try {
+        const pid = await pgProjectId(target);
+        board.project_id = pid;
+      } catch { /* link is best-effort */ }
+      board.error = null;
+      board.scenarioName = target;
+      board.timelineScenario = target;
+      writeDirectorBoard(board);
+      return json(res, 200, {
+        name: target,
+        config,
+        clips,
+        clip_count: clips.length,
+        note: "the client saves this config via the standard scenario PUT and starts the run — no timestamps to enter by hand",
       });
-      const byNum = new Map(fixed.map((s) => [Number(s.scene_number), s]));
-      board.scenes = board.scenes.map((s) => byNum.get(Number(s.scene_number)) || s);
-      // The repaired scenes carry the meaning again.
-      attachSemanticsToScenes(board, board.semantics);
-      board.warn = null;
-      const next = scoreDirectorPlan({ ...board, blueprint: { ...(board.blueprint || {}), lyric_lines: boardLyricLines(board) } });
-      return json(res, 200, { board_id: id, repaired: targets, score: next.score, board: writeDirectorBoard(board) });
+    }
+
+    // ---- Master timeline: the uploaded audio, served back for the player ---
+    if (p.match(/^\/api\/director\/boards\/[^/]+\/audio-file$/) && req.method === "GET") {
+      const id = decodeURIComponent(p.split("/")[4] || "");
+      const board = readDirectorBoard(id);
+      const file = board.input && board.input.whisperxAudio && board.input.whisperxAudio.file;
+      if (!file || !/\.wav$|\.mp3$|\.m4a$/i.test(file)) return json(res, 404, { error: "no uploaded audio" });
+      const full = path.join(WHISPERX_UPLOADS, file);
+      if (!fs.existsSync(full)) return json(res, 404, { error: "audio file missing" });
+      res.writeHead(200, {
+        "Content-Type": file.toLowerCase().endsWith(".wav") ? "audio/wav" : "audio/mpeg",
+        "Cache-Control": "no-store",
+      });
+      fs.createReadStream(full).pipe(res);
+      return;
+    }
+
+    // ---- Synchronized Audio-Visual Timeline (18 tracks, no lip-sync) --------
+    // Ported from the Sanskriti AI Studio master AV timeline: the original
+    // uploaded audio is the ONLY authoritative clock; the deterministic plan
+    // built from the board's REAL analysis data is enriched by the local LLM
+    // (4 validated batches); the approved handoff package freezes versions.
+    // The timeline itself lives on the board JSON (`board.av_timeline`) so it
+    // is mirrored with every board write.
+    const AV_EXPORT_FORMATS = ["json", "csv", "srt", "vtt", "ass", "report"];
+    const avCtxForBoard = (board) => buildAVContext(board);
+    const avTimelineOf = (board) => (board && board.av_timeline) || null;
+    const avCallAi = (system, user) =>
+      llmChatJson({ system, user, maxTokens: 8000, temperature: 0.4, rawTag: `av_timeline_${Date.now().toString(36)}.log` });
+
+    if (p.match(/^\/api\/director\/boards\/[^/]+\/av-timeline$/) && req.method === "GET") {
+      const id = decodeURIComponent(p.split("/")[4] || "");
+      const board = await loadDirectorBoard(id);
+      const timeline = avTimelineOf(board);
+      const { production, context: ctx } = avCtxForBoard(board);
+      return json(res, 200, {
+        board_id: id,
+        timeline,
+        has_audio: Boolean(production.audioAsset && production.audioAsset.durationSec > 0),
+        audio_url: production.audioAsset?.publicUrl ?? null,
+        audio_duration: production.audioAsset?.durationSec ?? 0,
+        audio_file_name: production.audioAsset?.originalFilename ?? null,
+        untimed_lyric_lines: timeline?.untimedLyricLines ?? ctx.untimedLyricLines ?? 0,
+        tracks: timeline?.tracks ?? AV_TRACK_BLUEPRINTS,
+      });
+    }
+
+    // POST .../av-timeline/generate — runs the full plan engine (deterministic
+    // + AI batches) and stores the result on the board. Regeneration preserves
+    // prior approved snapshots as frozen versions.
+    if (p.match(/^\/api\/director\/boards\/[^/]+\/av-timeline\/generate$/) && req.method === "POST") {
+      const id = decodeURIComponent(p.split("/")[4] || "");
+      const board = readDirectorBoard(id);
+      const body = await readJson(req).catch(() => ({}));
+      // Regenerating over an APPROVED timeline would silently drop the frozen
+      // handoff — refuse until the user unlocks (consistent with the studio's
+      // plan-edit guard).
+      const current = avTimelineOf(board);
+      if (current && current.approval && current.approval.status === "approved" && body.unlock !== true) {
+        return json(res, 409, { error: "the timeline is approved and locked — send unlock:true to regenerate" });
+      }
+      try {
+        const { timeline } = await generateAVTimeline({
+          board,
+          callAi: body.use_ai === false ? null : avCallAi,
+          useAi: body.use_ai !== false,
+        });
+        board.av_timeline = timeline;
+        // An approved AV timeline is the timing authority for the storyboard:
+        // when the board also carries a derived lyric timeline, approve it too
+        // so Generate Scenes plans ON the approved windows (the same authority
+        // the removed Audio Analysis tab handed over).
+        let lyricApproved = false;
+        try {
+          if (timeline.approval.status === "approved") {
+            const view = masterViewForBoard(board);
+            if (view && !view.approved) {
+              const gate = approveMasterTimeline(view);
+              if (gate.approved) {
+                gate.timeline.clips = planTimelineClips(gate.timeline);
+                persistMaster(board, gate.timeline);
+                lyricApproved = true;
+              }
+            } else if (view && view.approved) {
+              lyricApproved = true;
+            }
+          }
+        } catch (e) { console.warn(`[av-timeline:${id}] lyric approval handoff failed:`, e.message); }
+        const saved = writeDirectorBoard(board);
+        return json(res, 200, {
+          board_id: id,
+          timeline: saved.av_timeline,
+          lyric_timeline_approved: lyricApproved,
+          events: saved.av_timeline.events.length,
+          tracks: saved.av_timeline.tracks.length,
+        });
+      } catch (e) {
+        return json(res, 400, { error: e instanceof Error ? e.message : String(e) });
+      }
+    }
+
+    // PUT .../av-timeline — full snapshot replace (client-side undo/redo).
+    if (p.match(/^\/api\/director\/boards\/[^/]+\/av-timeline$/) && req.method === "PUT") {
+      const id = decodeURIComponent(p.split("/")[4] || "");
+      const board = readDirectorBoard(id);
+      const current = avTimelineOf(board);
+      if (!current) return json(res, 409, { error: "no timeline to replace — generate it first" });
+      const body = await readJson(req);
+      if (!body || typeof body !== "object" || !body.timeline) {
+        return json(res, 400, { error: "timeline snapshot required" });
+      }
+      const { production, context: ctx } = avCtxForBoard(board);
+      try {
+        const updated = replaceAVTimeline(current, production, body.timeline, ctx);
+        board.av_timeline = updated;
+        const saved = writeDirectorBoard(board);
+        return json(res, 200, { board_id: id, timeline: saved.av_timeline, production: { id: production.id } });
+      } catch (e) {
+        return json(res, 400, { error: e instanceof Error ? e.message : String(e) });
+      }
+    }
+
+    // POST .../av-timeline/validate — refresh the validation report.
+    if (p.match(/^\/api\/director\/boards\/[^/]+\/av-timeline\/validate$/) && req.method === "POST") {
+      const id = decodeURIComponent(p.split("/")[4] || "");
+      const board = readDirectorBoard(id);
+      const timeline = avTimelineOf(board);
+      if (!timeline) return json(res, 409, { error: "no timeline — generate it first" });
+      const { production, context: ctx } = avCtxForBoard(board);
+      board.av_timeline.validation = validateAVTimeline(timeline, production, ctx);
+      const saved = writeDirectorBoard(board);
+      return json(res, 200, { board_id: id, timeline: saved.av_timeline });
+    }
+
+    // POST .../av-timeline/approve — freeze the immutable handoff package.
+    if (p.match(/^\/api\/director\/boards\/[^/]+\/av-timeline\/approve$/) && req.method === "POST") {
+      const id = decodeURIComponent(p.split("/")[4] || "");
+      const board = readDirectorBoard(id);
+      const timeline = avTimelineOf(board);
+      if (!timeline) return json(res, 409, { error: "no timeline — generate it first" });
+      const body = await readJson(req).catch(() => ({}));
+      const { production, context: ctx } = avCtxForBoard(board);
+      try {
+        const { timeline: updated, pkg, schemaErrors } = approveAVTimeline(timeline, production, {
+          approvedGateIds: body.approvedGateIds ?? [],
+          acknowledgedWarningIds: body.acknowledgedWarningIds ?? [],
+        }, ctx);
+        board.av_timeline = updated;
+        // Hand the approved timing to the storyboard (same authority the
+        // removed Audio Analysis tab's approval carried).
+        let lyricApproved = false;
+        try {
+          const view = masterViewForBoard(board);
+          if (view && !view.approved) {
+            const gate = approveMasterTimeline(view);
+            if (gate.approved) {
+              gate.timeline.clips = planTimelineClips(gate.timeline);
+              persistMaster(board, gate.timeline);
+              lyricApproved = true;
+            }
+          } else if (view && view.approved) {
+            lyricApproved = true;
+          }
+        } catch (e) { console.warn(`[av-timeline:${id}] lyric approval handoff failed:`, e.message); }
+        const saved = writeDirectorBoardAwaited(board);
+        return json(res, 200, {
+          board_id: id,
+          timeline: saved.av_timeline,
+          approved_package: pkg,
+          schema_errors: schemaErrors,
+          lyric_timeline_approved: lyricApproved,
+        });
+      } catch (e) {
+        return json(res, 400, { error: e instanceof Error ? e.message : String(e) });
+      }
+    }
+
+    // PUT .../av-timeline/gates/:gateId — toggle one approval gate.
+    if (p.match(/^\/api\/director\/boards\/[^/]+\/av-timeline\/gates\/[^/]+$/) && req.method === "PUT") {
+      const parts = p.split("/");
+      const id = decodeURIComponent(parts[4] || "");
+      const gateId = decodeURIComponent(parts[7] || "");
+      const board = readDirectorBoard(id);
+      const timeline = avTimelineOf(board);
+      if (!timeline) return json(res, 409, { error: "no timeline — generate it first" });
+      const body = await readJson(req);
+      try {
+        board.av_timeline = setGateApproval(timeline, gateId, body.approved === true);
+        const saved = writeDirectorBoard(board);
+        return json(res, 200, { board_id: id, timeline: saved.av_timeline });
+      } catch (e) {
+        return json(res, 400, { error: e instanceof Error ? e.message : String(e) });
+      }
+    }
+
+    // PUT .../av-timeline/tracks/:trackId — visible / locked / collapsed flags.
+    if (p.match(/^\/api\/director\/boards\/[^/]+\/av-timeline\/tracks\/[^/]+$/) && req.method === "PUT") {
+      const parts = p.split("/");
+      const id = decodeURIComponent(parts[4] || "");
+      const trackId = decodeURIComponent(parts[7] || "");
+      const board = readDirectorBoard(id);
+      const timeline = avTimelineOf(board);
+      if (!timeline) return json(res, 409, { error: "no timeline — generate it first" });
+      const body = await readJson(req);
+      try {
+        board.av_timeline = setTrackFlags(timeline, trackId, {
+          visible: body.visible, locked: body.locked, collapsed: body.collapsed,
+        });
+        const saved = writeDirectorBoard(board);
+        return json(res, 200, { board_id: id, timeline: saved.av_timeline });
+      } catch (e) {
+        return json(res, 400, { error: e instanceof Error ? e.message : String(e) });
+      }
+    }
+
+    // PUT .../av-timeline/events/:eventId — manual edit (label, description,
+    // timing). The master clock is preserved; approval is invalidated.
+    if (p.match(/^\/api\/director\/boards\/[^/]+\/av-timeline\/events\/[^/]+$/) && req.method === "PUT") {
+      const parts = p.split("/");
+      const id = decodeURIComponent(parts[4] || "");
+      const eventId = decodeURIComponent(parts[7] || "");
+      const board = readDirectorBoard(id);
+      const timeline = avTimelineOf(board);
+      if (!timeline) return json(res, 409, { error: "no timeline — generate it first" });
+      const body = await readJson(req);
+      const { production, context: ctx } = avCtxForBoard(board);
+      try {
+        board.av_timeline = updateAVTimelineEvent(timeline, production, eventId, body, ctx);
+        const saved = writeDirectorBoard(board);
+        return json(res, 200, { board_id: id, timeline: saved.av_timeline });
+      } catch (e) {
+        return json(res, 400, { error: e instanceof Error ? e.message : String(e) });
+      }
+    }
+
+    // POST .../av-timeline/events/:eventId/split — frame-accurate split.
+    if (p.match(/^\/api\/director\/boards\/[^/]+\/av-timeline\/events\/[^/]+\/split$/) && req.method === "POST") {
+      const parts = p.split("/");
+      const id = decodeURIComponent(parts[4] || "");
+      const eventId = decodeURIComponent(parts[7] || "");
+      const board = readDirectorBoard(id);
+      const timeline = avTimelineOf(board);
+      if (!timeline) return json(res, 409, { error: "no timeline — generate it first" });
+      const body = await readJson(req).catch(() => ({}));
+      const { production, context: ctx } = avCtxForBoard(board);
+      try {
+        board.av_timeline = splitAVTimelineEvent(timeline, production, eventId, Number(body.splitSec), ctx);
+        const saved = writeDirectorBoard(board);
+        return json(res, 200, { board_id: id, timeline: saved.av_timeline });
+      } catch (e) {
+        return json(res, 400, { error: e instanceof Error ? e.message : String(e) });
+      }
+    }
+
+    // POST .../av-timeline/events/merge — merge same-track segments.
+    if (p.match(/^\/api\/director\/boards\/[^/]+\/av-timeline\/events\/merge$/) && req.method === "POST") {
+      const id = decodeURIComponent(p.split("/")[4] || "");
+      const board = readDirectorBoard(id);
+      const timeline = avTimelineOf(board);
+      if (!timeline) return json(res, 409, { error: "no timeline — generate it first" });
+      const body = await readJson(req);
+      const { production, context: ctx } = avCtxForBoard(board);
+      try {
+        board.av_timeline = mergeAVTimelineEvents(timeline, production, body.eventIds ?? [], ctx);
+        const saved = writeDirectorBoard(board);
+        return json(res, 200, { board_id: id, timeline: saved.av_timeline });
+      } catch (e) {
+        return json(res, 400, { error: e instanceof Error ? e.message : String(e) });
+      }
+    }
+
+    // POST .../av-timeline/events/delete — delete one or more segments.
+    if (p.match(/^\/api\/director\/boards\/[^/]+\/av-timeline\/events\/delete$/) && req.method === "POST") {
+      const id = decodeURIComponent(p.split("/")[4] || "");
+      const board = readDirectorBoard(id);
+      const timeline = avTimelineOf(board);
+      if (!timeline) return json(res, 409, { error: "no timeline — generate it first" });
+      const body = await readJson(req);
+      const { production, context: ctx } = avCtxForBoard(board);
+      try {
+        board.av_timeline = deleteAVTimelineEvents(timeline, production, body.eventIds ?? [], ctx);
+        const saved = writeDirectorBoard(board);
+        return json(res, 200, { board_id: id, timeline: saved.av_timeline });
+      } catch (e) {
+        return json(res, 400, { error: e instanceof Error ? e.message : String(e) });
+      }
+    }
+
+    // GET .../av-timeline/export/:format — the production handoff package in
+    // json / csv / srt / vtt / ass / report form (approved package when frozen).
+    if (p.match(/^\/api\/director\/boards\/[^/]+\/av-timeline\/export\/[^/]+$/) && req.method === "GET") {
+      const parts = p.split("/");
+      const id = decodeURIComponent(parts[4] || "");
+      const format = decodeURIComponent(parts[7] || "");
+      if (!AV_EXPORT_FORMATS.includes(format)) {
+        return json(res, 400, { error: `unsupported export format: ${format}` });
+      }
+      const board = readDirectorBoard(id);
+      const timeline = avTimelineOf(board);
+      if (!timeline) return json(res, 409, { error: "no timeline — generate it first" });
+      const { production } = avCtxForBoard(board);
+      const pkg = timeline.approvedPackage
+        ?? buildProductionPackage(timeline, production, timeline.approval.status === "approved");
+      const out = exportAVTimeline(format, timeline, production, pkg);
+      res.writeHead(200, { "Content-Type": out.contentType, "Cache-Control": "no-store" });
+      res.end(out.body);
+      return;
+    }
+
+    // WhisperX audio upload for a board
+    if (p.match(/^\/api\/director\/boards\/[^/]+\/audio-upload$/) && req.method === "POST") {
+      const id = decodeURIComponent(p.split("/")[4] || "");
+      const board = readDirectorBoard(id);
+      const body = await readJson(req);
+      if (typeof body.data !== "string") return json(res, 400, { error: "data (base64) required" });
+      const m = body.data.match(/^data:(audio\/[\w.+-]+);base64,(.+)$/s);
+      if (!m) return json(res, 400, { error: "expected a data:audio/* base64 payload (mp3 or wav)" });
+      const mime = m[1].toLowerCase();
+      const ext = mime.includes("wav") ? ".wav" : mime.includes("mp4") || mime.includes("m4a") ? ".m4a"
+        : mime.includes("mpeg") || mime.includes("mp3") ? ".mp3" : null;
+      if (!ext) return json(res, 400, { error: `unsupported audio type ${mime} — upload mp3 or wav` });
+      const buf = Buffer.from(m[2], "base64");
+      if (!buf.length) return json(res, 400, { error: "empty file" });
+      // validate WAV if wav
+      if (ext === ".wav") {
+        // basic RIFF/WAVE check
+        if (buf.length < 12 || buf.toString("ascii", 0, 4) !== "RIFF" || buf.toString("ascii", 8, 12) !== "WAVE") {
+          return json(res, 400, { error: "invalid WAV file" });
+        }
+      }
+      fs.mkdirSync(WHISPERX_UPLOADS, { recursive: true });
+      const file = `wx_${Date.now().toString(36)}_${crypto.randomUUID().slice(0, 6)}${ext}`;
+      const full = path.join(WHISPERX_UPLOADS, file);
+      fs.writeFileSync(full, buf);
+      const durationSeconds = await videoDurationSec(full);
+      if (durationSeconds == null) {
+        try { fs.unlinkSync(full); } catch {}
+        return json(res, 400, { error: "could not read audio duration — is it a valid audio file?" });
+      }
+      // attach to board
+      board.input = board.input || {};
+      board.input.whisperxAudio = {
+        file,
+        fileName: String(body.fileName || "audio").slice(0, 120),
+        durationSeconds: Math.round(durationSeconds * 1000) / 1000,
+        uploadedAt: new Date().toISOString(),
+      };
+      // The same source audio is also the final soundtrack for Story/Song.
+      // Keep the WhisperX working copy in its own directory and a safe handle
+      // in director/ so the shared scenario renderer can mux it at final stitch.
+      fs.mkdirSync(DIRECTOR, { recursive: true });
+      const soundtrackFile = `wx_master_${crypto.randomUUID().replace(/-/g, "")}${ext}`;
+      fs.copyFileSync(full, path.join(DIRECTOR, soundtrackFile));
+      board.input.sourceAudio = {
+        file: soundtrackFile,
+        fileName: String(body.fileName || "audio").slice(0, 120),
+        durationSeconds: Math.round(durationSeconds * 1000) / 1000,
+      };
+      // A new recording invalidates any previous alignment and becomes the
+      // timing target for the storyboard that will be planned from it.
+      delete board.lyric_timeline;
+      board.input.targetSeconds = Math.max(0.001, Math.min(3600, durationSeconds));
+      board.sceneCount = Math.max(board.scenes?.length || 0, sceneCountFor(board.input.targetSeconds, board.input.sceneSeconds));
+      writeDirectorBoard(board);
+      return json(res, 200, {
+        file,
+        fileName: String(body.fileName || "audio").slice(0, 120),
+        durationSeconds: Math.round(durationSeconds * 1000) / 1000,
+        sizeBytes: buf.length,
+        valid: true,
+        soundtrackAttached: true,
+      });
+    }
+
+    // Start WhisperX analysis
+    if (p.match(/^\/api\/director\/boards\/[^/]+\/whisperx\/analyze$/) && req.method === "POST") {
+      const id = decodeURIComponent(p.split("/")[4] || "");
+      const board = readDirectorBoard(id);
+      const body = await readJson(req).catch(() => ({}));
+      const audio = board.input?.whisperxAudio;
+      if (!audio || !audio.file) return json(res, 400, { error: "upload audio first" });
+      const audioPath = path.join(WHISPERX_UPLOADS, audio.file);
+      if (!fs.existsSync(audioPath)) return json(res, 400, { error: "audio file missing" });
+      const active = whisperxActiveJob();
+      if (active && active.boardId === id) {
+        // Idempotent: a second Analyze click ATTACHES to the job already
+        // transcribing this board instead of spawning a competing process
+        // (which used to surface as a bare HTTP 409 in the browser console).
+        return json(res, 200, {
+          jobId: active.id,
+          status: active.status,
+          alreadyRunning: true,
+          stage: active.stage || "queued",
+        });
+      }
+      if (active) return json(res, 409, {
+        error: `WhisperX analysis already running on another board (job ${active.id}, ${active.stage || "queued"}) — wait for it to finish or cancel it first.`,
+        jobId: active.id,
+      });
+      const jobId = `wx_${Date.now().toString(36)}_${crypto.randomUUID().slice(0, 8)}`;
+      const jobDir = path.join(WHISPERX_JOBS, jobId);
+      fs.mkdirSync(jobDir, { recursive: true });
+      const job = {
+        id: jobId,
+        boardId: id,
+        status: "pending",
+        progress: 0,
+        stage: "queued",
+        message: "queued",
+        createdAt: Date.now(),
+        cancelled: false,
+        proc: null,
+      };
+      whisperxJobs.set(jobId, job);
+      fs.writeFileSync(path.join(jobDir, "job.json"), JSON.stringify({ ...job, proc: undefined }, null, 2));
+
+      // Start async job
+      setImmediate(async () => {
+        try {
+          job.status = "running";
+          job.stage = "preflight";
+          job.progress = 5;
+          const pf = await whisperxPreflightCheck();
+          if (!pf.ok) {
+            job.status = "failed";
+            job.error = "WhisperX preflight failed";
+            job.message = JSON.stringify(pf.checks);
+            fs.writeFileSync(path.join(jobDir, "job.json"), JSON.stringify({ ...job, proc: undefined }, null, 2));
+            return;
+          }
+          job.stage = "transcribing";
+          job.progress = 20;
+          fs.writeFileSync(path.join(jobDir, "job.json"), JSON.stringify({ ...job, proc: undefined }, null, 2));
+          const python = process.env.WHISPERX_PYTHON || process.env.PYTHON || "python";
+          const model = process.env.WHISPERX_MODEL || "large-v2";
+          const device = process.env.WHISPERX_DEVICE || "cuda";
+          const batchSize = process.env.WHISPERX_BATCH_SIZE || "16";
+          const computeType = process.env.WHISPERX_COMPUTE_TYPE || "float16";
+          const language = body.language || board.input?.semanticsLanguage || "auto";
+          const outJson = path.join(jobDir, "result.json");
+          // Try to call whisperx CLI if configured, else use python module via
+          // ONE embedded script. The script also runs a separate VOICE-ACTIVITY
+          // pass (whisperx's own VAD when importable) so the master timeline
+          // never derives instrumental-versus-vocal from the transcript words.
+          const whisperxCmd = process.env.WHISPERX_CMD;
+          let args = [];
+          let script = null;
+          if (whisperxCmd) {
+            args = [audioPath, "--model", model, "--device", device, "--batch_size", batchSize, "--compute_type", computeType, "--output_dir", jobDir, "--output_format", "json"];
+            if (language && language !== "auto") args.push("--language", language);
+          }
+          if (!whisperxCmd) {
+            script = `
+import json,sys,os
+sys.stdout.reconfigure(encoding="utf-8", errors="replace")   # Windows 'charmap' stdout cannot encode Devanagari transcript lines
+sys.stderr.reconfigure(encoding="utf-8", errors="replace")
+os.environ.setdefault("HF_HUB_DISABLE_PROGRESS_BARS", "1")  # our own [wx] lines replace hf's bar spam
+import warnings
+# pyannote's optional torchcodec decoder is NOT used here: WhisperX decodes via
+# ffmpeg and VAD gets a preloaded waveform. Its missing native DLLs are noise.
+warnings.filterwarnings("ignore", category=UserWarning, module="pyannote.audio.core.io")
+warnings.filterwarnings("ignore", category=UserWarning, module="lightning")
+warnings.filterwarnings("ignore", message="TensorFloat-32")
+warnings.filterwarnings("ignore", message="Xet Storage is enabled")
+warnings.filterwarnings("ignore", message=".*cache-system uses symlinks")
+def say(msg):
+  # flushed immediately so the node-side job log streams it live to the UI
+  print(msg, flush=True)
+def transcribe_batched(model, audio, batch_size, lang):
+  # A big batch can exhaust VRAM on the shared GPU. Halve it on an OOM instead
+  # of failing the whole analysis — the audio clock/timings stay identical.
+  bs = max(1, int(batch_size))
+  while True:
+    try:
+      return model.transcribe(audio, batch_size=bs, language=None if lang == 'auto' else lang)
+    except Exception as e:
+      msg = str(e).lower()
+      retryable = ('out of memory' in msg or 'alloc_failed' in msg
+                   or 'cuda error' in msg or 'bad_alloc' in msg)
+      if not retryable or bs <= 1:
+        raise
+      say('[wx] batch %d hit a memory error — retrying at batch %d' % (bs, max(1, bs // 2)))
+      bs = max(1, bs // 2)
+def prefetch_progress(model_name, say):
+  # Best-effort PRE-DOWNLOAD of the model with live progress lines: hf_hub's
+  # own tqdm bars are disabled on non-TTY pipes, so a first-run download
+  # otherwise looks like a silent hang. On ANY failure we fall back silently —
+  # load_model below downloads/loads exactly as before.
+  try:
+    import threading, time, glob
+    import huggingface_hub as hfhub
+    repo = "Systran/faster-whisper-" + model_name
+    info = hfhub.HfApi().repo_info(repo, files_metadata=True)
+    total = sum((s.size or 0) for s in (info.siblings or []))
+    if not total:
+      return
+    state = {"err": None}
+    def dl():
+      try:
+        hfhub.snapshot_download(repo_id=repo)
+      except Exception as e:
+        state["err"] = str(e)
+    t = threading.Thread(target=dl, daemon=True)
+    t.start()
+    blobs = os.path.join(hfhub.constants.HF_HUB_CACHE, "models--" + repo.replace("/", "--"), "blobs")
+    def got_bytes():
+      got = 0
+      for fn in os.listdir(blobs):
+        try:
+          got += os.path.getsize(os.path.join(blobs, fn))
+        except OSError:
+          pass
+      return got
+    time.sleep(1)
+    if not t.is_alive() and not state["err"]:
+      say("[wx] model %s already cached" % model_name)
+      return
+    lastp = -5
+    while t.is_alive():
+      time.sleep(3)
+      pct = int(100 * got_bytes() / total)
+      if pct >= lastp + 2:
+        lastp = pct
+        say("[wx] downloading model %s: %d%% (%.1f / %.1f GB)" % (model_name, min(99, pct), got_bytes()/1e9, total/1e9))
+    if state["err"]:
+      say("[wx] model prefetch failed, load_model will retry: " + state["err"][:200])
+    else:
+      say("[wx] model download complete")
+  except Exception as e:
+    say("[wx] download progress unavailable: " + str(e)[:200])
+try:
+  import whisperx
+  audio=sys.argv[1]; model_name=sys.argv[2]; device=sys.argv[3]; batch_size=int(sys.argv[4]); compute_type=sys.argv[5]; outdir=sys.argv[6]; lang=sys.argv[7]
+  say("[wx] loading model "+model_name+" on "+device+" ...")
+  prefetch_progress(model_name, say)
+  model=whisperx.load_model(model_name,device=device,compute_type=compute_type)
+  say("[wx] decoding audio ...")
+  audio_loaded=whisperx.load_audio(audio)
+  say("[wx] transcribing (batch "+str(batch_size)+") ...")
+  res=transcribe_batched(model,audio_loaded,batch_size,lang)
+  segs=list(res.get("segments") or [])
+  say("[wx] transcript: "+str(len(segs))+" segments")
+  for s in segs:
+    txt=" ".join(str(s.get("text","")).split())
+    if txt:
+      say("[wx] %s - %ss  %s" % (round(float(s.get("start",0)),1), round(float(s.get("end",0)),1), txt))
+  say("[wx] aligning words ...")
+  model_a,metadata=whisperx.load_align_model(language_code=res["language"],device=device)
+  res=whisperx.align(res["segments"],model_a,metadata,audio_loaded,device,return_char_alignments=False)
+  # Voice-activity pass, SEPARATE from the transcript: whisperx's VAD model
+  # (silero/pyannote) when importable. Served feedback on failure — the
+  # node-side energy fallback covers the rest, so "vocal vs instrumental"
+  # evidence is never faked here.
+  va={"status":"unavailable","method":"none","segments":[],"note":""}
+  try:
+    from whisperx import vad as wx_vad
+    import torch
+    vad_model = wx_vad.load_vad_model(torch.device(device), use_auth_token=None)
+    wav16 = whisperx.load_audio(audio, sr=16000)
+    chunks = vad_model({"waveform": wav16, "sample_rate": 16000}).get("chunks", [])
+    va={"status":"ok","method":"whisperx-vad","segments":[
+      {"start":float(c.get("start",0)),"end":float(c.get("end",0)),"activity":"vocal"} for c in chunks if "start" in c and "end" in c
+    ]}
+  except Exception as _ve:
+    va["note"]=str(_ve)[:300]
+  res["vocal_activity"]=va
+  os.makedirs(outdir,exist_ok=True)
+  say("[wx] writing result ...")
+  with open(os.path.join(outdir,'result.json'),'w',encoding='utf-8') as f:
+    json.dump(res,f,ensure_ascii=False)
+  say("done")
+except Exception as e:
+  import traceback
+  lines = traceback.format_exc().strip().splitlines()
+  reason = lines[-1] if lines else str(e)
+  print('ERR %s: %s' % (type(e).__name__, reason[:400]), flush=True)
+  sys.exit(1)
+`;
+          }
+          job.progress = 40;
+          fs.writeFileSync(path.join(jobDir, "job.json"), JSON.stringify({ ...job, proc: undefined }, null, 2));
+          const spawnArgs = whisperxCmd
+            ? args
+            : ["-c", script, audioPath, model, device, batchSize, computeType, jobDir, language];
+          const proc = spawn(whisperxCmd || python, spawnArgs, { windowsHide: true, env: { ...process.env, PYTHONIOENCODING: "utf-8" } });
+          job.proc = proc;
+          // A wrong WHISPERX_PYTHON path emits 'error' (ENOENT). Without this
+          // listener Node treats it as unhandled and the whole API dies — the
+          // HTTP 500 the UI showed. Fail the JOB honestly instead.
+          proc.on("error", (e) => {
+            job.status = "failed";
+            job.error = `WhisperX could not start: ${e.message} (interpreter: ${whisperxCmd || python})`;
+            job.proc = null;
+            try { fs.writeFileSync(path.join(jobDir, "job.json"), JSON.stringify({ ...job, proc: undefined }, null, 2)); } catch {}
+          });
+          let out = "", err = "";
+          // Rolling process log (stdout + stderr) streamed live to the status
+          // poll — the UI renders it under the analyzing progress bar.
+          job.log = "";
+          const appendLog = (d) => { job.log = ((job.log || "") + d.toString()).slice(-8000); };
+          proc.stdout.on("data", (d) => { out += d.toString(); appendLog(d); job.message = out.slice(-200);
+            // A model download line maps its percent onto the 10–40% band so
+            // the bar moves during a first-run download instead of sitting still.
+            const m = out.match(/downloading model \S+: (\d+)%/g);
+            if (m) {
+              const pct = parseInt(m[m.length - 1].match(/(\d+)%/)[1], 10);
+              job.progress = Math.max(job.progress, 10 + Math.round(pct * 0.3));
+            } else {
+              job.progress = Math.min(90, job.progress + 5);
+            }
+          });
+          proc.stderr.on("data", (d) => { err += d.toString(); appendLog(d); job.message = err.slice(-200); });
+          proc.on("close", async (code) => {
+            job.proc = null;
+            if (job.status === "failed") return; // spawn 'error' already reported it
+            if (job.cancelled) {
+              job.status = "cancelled";
+              fs.writeFileSync(path.join(jobDir, "job.json"), JSON.stringify({ ...job, proc: undefined }, null, 2));
+              return;
+            }
+            if (code !== 0) {
+              job.status = "failed";
+              // Prefer the script's own "ERR <reason>" line; otherwise the last
+              // real exception line. A stderr tail of warnings is NOT a reason.
+              const lines = (out + "\n" + err).split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+              const errLine = lines.filter((l) => l.startsWith("ERR ")).pop()
+                || lines.filter((l) => /^(RuntimeError|OutOfMemoryError|AssertionError|CUDA|ValueError|KeyError|TypeError|ModuleNotFoundError|OSError|subprocess\.CalledProcessError|torch\.)/.test(l)).pop();
+              job.error = (errLine || err.slice(-500) || `WhisperX exited ${code}`).slice(0, 500);
+              fs.writeFileSync(path.join(jobDir, "job.json"), JSON.stringify({ ...job, proc: undefined }, null, 2));
+              return;
+            }
+            try {
+              job.stage = "importing";
+              job.progress = 95;
+              if (!fs.existsSync(outJson)) {
+                const cliJson = fs.readdirSync(jobDir).filter((name) => name.toLowerCase().endsWith(".json") && name !== "job.json").sort()[0];
+                if (cliJson) fs.copyFileSync(path.join(jobDir, cliJson), outJson);
+              }
+              if (!fs.existsSync(outJson)) throw new Error("WhisperX completed but did not produce a JSON transcript");
+              const result = JSON.parse(fs.readFileSync(outJson, "utf8"));
+              // import into board
+              const lines = lyricTimelineSourceLines(board);
+              if (!lines.length) throw new Error("no lyrics/story lines on board");
+              const duration = lyricTimelineDuration(board);
+              const timeline = buildLyricTimeline({
+                lyrics: lines,
+                whisper: result,
+                duration,
+                language,
+                semantics: (board.semantics && board.semantics.lines) || [],
+                scenes: board.scenes || [],
+                previous: board.lyric_timeline || null,
+              });
+              timeline.analysis_id = jobId;
+              // Vocal activity: the WhisperX VAD pass when the script emitted
+              // it, else the honest node-side energy/silence estimate decoded
+              // locally (never derived from the transcript words).
+              let activity = result && result.vocal_activity
+                && Array.isArray(result.vocal_activity.segments)
+                && result.vocal_activity.segments.length ? result.vocal_activity : null;
+              if (!activity) {
+                try {
+                  const measured = await analyzeDirectorAudio(audioPath);
+                  activity = measured && measured.vocalActivity && measured.vocalActivity.segments
+                    && measured.vocalActivity.segments.length ? measured.vocalActivity : null;
+                } catch (e) { console.warn("[whisperx] audio activity fallback failed:", e.message); }
+              }
+              timeline.vocal_activity = activity || null;
+              board.lyric_timeline = timeline;
+              try {
+                const master = masterViewForBoard(board, timeline);
+                if (master) board.lyric_timeline.master = master;
+              } catch (e) { console.warn("[master-timeline] derive failed:", e.message); }
+              job.export = persistWavAnalysis(board, result);
+              writeDirectorBoard(board);
+              job.status = "succeeded";
+              job.progress = 100;
+              job.timeline = timeline;
+              job.message = "done";
+            } catch (e) {
+              job.status = "failed";
+              job.error = e.message;
+            }
+            fs.writeFileSync(path.join(jobDir, "job.json"), JSON.stringify({ ...job, proc: undefined }, null, 2));
+          });
+        } catch (e) {
+          job.status = "failed";
+          job.error = e.message;
+          fs.writeFileSync(path.join(jobDir, "job.json"), JSON.stringify({ ...job, proc: undefined }, null, 2));
+        }
+      });
+
+      return json(res, 200, { jobId, status: "pending" });
+    }
+
+    // Get job status
+    if (p.match(/^\/api\/director\/boards\/[^/]+\/whisperx\/jobs\/[^/]+$/) && req.method === "GET") {
+      const parts = p.split("/");
+      const jobId = decodeURIComponent(parts[7]);
+      const job = whisperxJobs.get(jobId);
+      if (!job) {
+        // try to read from disk
+        try {
+          const jobDir = path.join(WHISPERX_JOBS, jobId);
+          if (fs.existsSync(path.join(jobDir, "job.json"))) {
+            const j = JSON.parse(fs.readFileSync(path.join(jobDir, "job.json"), "utf8"));
+            return json(res, 200, { jobId, ...j });
+          }
+        } catch {}
+        return json(res, 404, { error: "job not found" });
+      }
+      return json(res, 200, {
+        jobId: job.id,
+        status: job.status,
+        progress: job.progress,
+        stage: job.stage,
+        message: job.message,
+        log: job.log || null,
+        error: job.error,
+        timeline: job.timeline,
+        export: job.export || null,
+      });
+    }
+
+    // Cancel job
+    if (p.match(/^\/api\/director\/boards\/[^/]+\/whisperx\/jobs\/[^/]+\/cancel$/) && req.method === "POST") {
+      const parts = p.split("/");
+      const jobId = decodeURIComponent(parts[7]);
+      const job = whisperxJobs.get(jobId);
+      if (job) {
+        job.cancelled = true;
+        try { if (job.proc) job.proc.kill(); } catch {}
+        job.status = "cancelled";
+      }
+      return json(res, 200, { ok: true });
     }
     if (p.match(/^\/api\/director\/boards\/[^/]+\/prompt-preview$/) && req.method === "GET") {
       const id = decodeURIComponent(p.split("/")[4] || "");
@@ -7319,14 +10531,28 @@ const server = http.createServer(async (req, res) => {
         });
       }
       const user = buildScenesPrompt({
-        input: board.input, blueprint: board.blueprint, beats: spec.beats, prevScene: spec.prevScene,
-        startNumber: spec.done + 1, count: spec.n, styleLock: board.styleLock,
+        input: board.input, blueprint: board.blueprint, prevScene: spec.prevScene,
+        startNumber: spec.done + 1, count: spec.n,
         totalScenes: board.sceneCount, priorDialogue: spec.priorDialogue,
         lyricLines: Array.isArray(board.blueprint.lyric_lines) ? board.blueprint.lyric_lines : [],
         lyricTiming: spec.lyricTiming,
         lineRange: spec.lineRange, budgetSeconds: spec.budget,
         plannedSeconds: spec.prog.plannedSeconds, targetSeconds: spec.planTarget || null,
         totalLines: spec.lyricTiming.length || null,
+        // The approved master timeline rides the dry-run popup EXACTLY like
+        // the real batch — Show prompt must show the timing contract too.
+        masterTimeline: spec.masterTiming || null,
+        cinematicContext: spec.cinematicContext || null,
+        // Same gated abstract-line guidance the real batch sends (derived from
+        // the board's stored meaning for this line window).
+        semanticVariationContext: semanticVariationForBatch(board, spec.lineRange),
+        // Approved master assets ride the prompt exactly like the real batch —
+        // Show prompt must be byte-identical to what the model receives.
+        approvedAssets: directorApprovedAssets(board),
+        promptAddons: directorPromptAddons(readDirectorPromptSettings()),
+        // The Director's Read rides the dry-run exactly like the real batch
+        // (cached after the first pass; an absent read fails soft to null).
+        directorRead: await directorReadForBoard(board),
       });
       return json(res, 200, {
         ready: false,
@@ -7349,6 +10575,8 @@ const server = http.createServer(async (req, res) => {
       try {
         const board = readDirectorBoard(id);
         if (!board.blueprint) throw new Error("analyze the story first");
+        const sceneAssetState = directorAssetWithVersions(id, getBoardAssetState(board));
+        const approvedSceneAssets = directorApprovedAssets(board, sceneAssetState);
         const anatomyErrors = validateBibleAnatomy(board.blueprint);
         if (anatomyErrors.length) {
           return json(res, 400, { error: anatomyErrors[0], errors: anatomyErrors });
@@ -7356,28 +10584,34 @@ const server = http.createServer(async (req, res) => {
         const body = await readJson(req).catch(() => ({}));
         const spec = nextSceneBatchSpec(board, body.count, id);
         if (spec.ready) return json(res, 200, spec.write ? writeDirectorBoard(spec.board) : spec.board);
-        const { done, planTarget, prog, avgScene, remaining, n, budget, beats, prevScene, priorDialogue, lyricTiming, lineRange } = spec;
+        const { done, planTarget, prog, avgScene, remaining, n, budget, prevScene, priorDialogue, lyricTiming, lineRange, masterTiming, cinematicContext } = spec;
         const scenesRawTag = `_raw_${id}_scenes_${done + 1}.log`;
-        // The MEANING pass for THIS batch: the configured model enriches the
-        // deterministic reading of the lines this batch covers (the meaning
-        // the scenes are planned FROM). A failure keeps the deterministic
-        // analysis — the batch is never blocked by a slow model.
+        const batchStartedAt = Date.now();
+        const batchLlmAttempts = [];
+        const promptAddons = directorPromptAddons(readDirectorPromptSettings());
+        // Read-only phase labels for the storyboard workspace. Same buffer,
+        // same SSE/LLM call — the UI merely names the step it is watching.
+        liveBegin(id, { phase: STORYBOARD_PHASES[0], batchFrom: done + 1, batchTo: done + n });
+        if (masterTiming || cinematicContext) livePhase(id, STORYBOARD_PHASES[1]);
+        // The MEANING pass for THIS batch is deterministic by default. A
+        // second LLM round trip is available only when explicitly requested;
+        // scene planning already receives the complete line-by-line context.
         const batchLines = arr(lineRange).length ? arr(lineRange) : arr(lyricTiming);
+        livePhase(id, STORYBOARD_PHASES[2]);
         const semanticLanguage = String((board.input && board.input.semanticsLanguage) || "auto");
         const deterministicRows = analyzeLinesDeterministic(
           batchLines.map((l) => ({
             id: Number(l.lyric_line_id || l.line_id) || 0,
             text: String(l.lyric_text ?? l.text ?? l.line ?? ""),
           })).filter((l) => l.text),
-          { language: semanticLanguage, bible: board.blueprint, genre: board.input && board.input.genre },
+          { language: semanticLanguage, bible: board.blueprint },
         );
         let semanticRows = deterministicRows;
-        if (deterministicRows.length && body.useModel !== false) {
+        if (deterministicRows.length && body.useModel === true) {
           const enriched = await enrichSemanticsWithModel(
             deterministicRows.map((r) => ({ id: r.line_id, text: r.source_text })),
             {
               language: semanticLanguage, bible: board.blueprint,
-              genre: board.input && board.input.genre, styleLock: board.styleLock || "",
             },
           );
           if (enriched.rows.length) semanticRows = enriched.rows;
@@ -7399,6 +10633,14 @@ const server = http.createServer(async (req, res) => {
             created_at: new Date().toISOString(),
           };
         }
+        // The abstract/unresolved lines of THIS batch get one explicit,
+        // distinct visible action each — never the placeholder that used to
+        // make every scene identical except for its camera fields.
+        const semanticVariationContext = semanticVariationForBatch(board, lineRange, semanticRows);
+        // The Director's Read: ONE narrative-structure pass per board — the
+        // model understands the arc/tone/pacing and where the reveal lands BY
+        // MEANING. Cached on the board JSON (persisted with the batch write).
+        const directorRead = await directorReadForBoard(board);
         // Huge batches can get cut off mid-array (model hits max_tokens /
         // context). Salvage path: bind every COMPLETED scene from the raw
         // text and continue the plan from there, instead of 500ing with
@@ -7419,14 +10661,16 @@ const server = http.createServer(async (req, res) => {
         let attemptN = n;
         let attemptTag = scenesRawTag;
         let attemptCompact = false;
-        liveBegin(id, { phase: "scenes", batchFrom: done + 1, batchTo: done + n });
-        for (let attempt = 1; attempt <= 3; attempt++) {
+        livePhase(id, STORYBOARD_PHASES[3]);
+        for (let attempt = 1; attempt <= 2; attempt++) {
+        const llmAttemptStartedAt = Date.now();
+        liveLlmStart(id, attempt);
         try {
           raw = await llmChatJsonLive({
             system: DIRECTOR_SYSTEM,
             user: buildScenesPrompt({
-              input: board.input, blueprint: board.blueprint, beats, prevScene,
-              startNumber: done + 1, count: attemptN, styleLock: board.styleLock,
+              input: board.input, blueprint: board.blueprint, prevScene,
+              startNumber: done + 1, count: attemptN,
               totalScenes: board.sceneCount, priorDialogue,
               lyricLines: Array.isArray(board.blueprint.lyric_lines) ? board.blueprint.lyric_lines : [],
               lyricTiming,
@@ -7437,6 +10681,20 @@ const server = http.createServer(async (req, res) => {
               // The meaning of the lines this batch covers (the scenes are
               // planned FROM the meaning, not from the raw line).
               semantics: semanticRows,
+              // The APPROVED master timeline slice for this batch's window:
+              // the timing contract the LLM must plan against (absolute
+              // windows, instrumental/unknown rules, repeat occurrences).
+              masterTimeline: masterTiming || null,
+              cinematicContext: cinematicContext || null,
+              semanticVariationContext,
+              // The approved Generate Assets stage feeds the scene planner a
+              // compact visual index keyed by bible id (text lock, not pixels).
+              approvedAssets: approvedSceneAssets,
+              promptAddons,
+              // The Director's Read: the LLM's narrative-structure analysis of
+              // THIS story (arc/tone/pacing + where the reveal lands by
+              // meaning) — the planner stages within it.
+              directorRead,
             }),
             maxTokens: 16000,
             temperature: 0.5,
@@ -7445,9 +10703,17 @@ const server = http.createServer(async (req, res) => {
             liveId: id,
             tag: `story_scenes_${done + 1}`,
           });
+          const attemptDurationMs = Date.now() - llmAttemptStartedAt;
+          batchLlmAttempts.push({ attempt, startedAt: new Date(llmAttemptStartedAt).toISOString(), durationMs: attemptDurationMs, outcome: "success", requestedScenes: attemptN });
+          liveLlmEnd(id, attempt);
           batchComplete = raw && raw.complete === true;
+          assertNoCJK(raw, "the scene plan");
+          livePhase(id, STORYBOARD_PHASES[4]);
           break;
         } catch (e) {
+          const attemptDurationMs = Date.now() - llmAttemptStartedAt;
+          batchLlmAttempts.push({ attempt, startedAt: new Date(llmAttemptStartedAt).toISOString(), durationMs: attemptDurationMs, outcome: "failed", requestedScenes: attemptN });
+          liveLlmEnd(id, attempt);
           const msg = String((e && e.message) || "");
           // Always log the real cause: the stall error below is generic and
           // otherwise masks transport/timeout failures (no raw file is even
@@ -7498,8 +10764,10 @@ const server = http.createServer(async (req, res) => {
           throw new Error(board.error);
         }
         }
+        const postLlmStartedAt = Date.now();
         const got = Array.isArray(raw.scenes) ? raw.scenes : (Array.isArray(raw) ? raw : []);
         if (!got.length) throw new Error("director returned no scenes — try again");
+        assertNoCJK(got, "the scene plan");
       // Dedupe guard: the LLM sometimes repeats an earlier line verbatim
       // across batches. A repeated line carries no story value and is exactly
       // the "scene 1 copied to scene 45" report — drop the repeat so every
@@ -7512,8 +10780,57 @@ const server = http.createServer(async (req, res) => {
       // break grounding, or verbatim repeat scenes.
       const landed = [];
       const groundNotes = [];
+      // Narration text is reconstructed from the saved source, never trusted
+      // from model output. Scene line ranges are global across the board, so
+      // this also keeps later batches (e.g. scenes 40–60) anchored to the
+      // correct section of a long narration.
+      const sourceNarrationLines = board.input.song ? [] : parseLyricLines(board.input.story || "");
+      const openingSourceLines = board.input.song ? lyricTiming : sourceNarrationLines;
       for (let i = 0; i < got.length && done + landed.length < board.sceneCount; i++) {
         const normed = normalizeScene(got[i], done + landed.length + 1, board.input.sceneSeconds);
+        if (normed.scene_number === 1 && isAbstractOpeningSource(openingSourceLines, board.blueprint && board.blueprint.locations)) {
+          const sourceCount = Math.max(1, Math.min(6, openingSourceLines.length || 1));
+          const duration = Number(normed.duration_seconds) || Number(board.input.sceneSeconds) || 3;
+          const abstractImage = "An abstract cosmic opening before any deity is shown: deep indigo-black space, faint celestial glow slowly emerging from darkness, subtle shifting patterns of light suggesting peace, compassion, awe, and immeasurable power. No person, deity, face, silhouette, recognizable mountain, snow, temple, Ganga, meditation pose, or character attributes. Grand devotional cinema, restrained atmospheric light, reverent and enigmatic mood.";
+          const abstractMotion = "The faint glow gradually emerges from darkness; subtle light patterns shift slowly. Slow gradual camera push. No figure or recognizable place appears.";
+          normed.identity_free = true;
+          normed.line_from = 1;
+          normed.line_to = sourceCount;
+          normed.title = "A Presence Beyond Form";
+          normed.dramatic_purpose = "Introduce the narration's abstract qualities through symbolic light before revealing any deity or place.";
+          normed.characters = [];
+          normed.characters_detailed = [];
+          normed.asset_refs = { characters: [], locations: [], objects: [] };
+          normed.reference_images = [];
+          normed.location = "";
+          normed.objects = [];
+          normed.action = "A faint celestial glow emerges from darkness as subtle patterns of light suggest the narration's abstract emotions and power.";
+          normed.motion = abstractMotion;
+          normed.environment = "Deep indigo-black cosmic space with restrained, shifting light; no identifiable physical location.";
+          normed.lighting = "A faint celestial glow slowly emerges from darkness, softly illuminating abstract drifting patterns.";
+          normed.camera = { shot_type: "Wide Shot", angle: "Eye Level", movement: "Slow Push-In" };
+          normed.image_prompt = abstractImage;
+          normed.video_prompt = abstractMotion;
+          normed.dialogue = [];
+          if (!board.input.song) normed.narration = sourceNarrationLines.slice(0, sourceCount).map((line) => String(line.lyric_text || "")).join("\n");
+          normed.shots = (normed.shots.length ? normed.shots : [normalizeScene({ duration_seconds: duration }, 1, duration).shots[0]]).slice(0, 1).map((shot) => ({
+            ...shot,
+            identity_free: true,
+            characters: [], characters_detailed: [], asset_refs: { characters: [], locations: [], objects: [] },
+            location: "", objects: [], dialogue: [],
+            action: normed.action, motion: abstractMotion, environment: normed.environment,
+            lighting: normed.lighting, camera: normed.camera,
+            image_prompt: abstractImage, video_prompt: abstractMotion,
+          }));
+        }
+        bindApprovedSceneAssetRefs(normed, approvedSceneAssets);
+        if (!board.input.song) {
+          const from = Number(normed.line_from);
+          const to = Number(normed.line_to);
+          normed.narration = Number.isInteger(from) && Number.isInteger(to) && from >= 1 && to >= from
+            ? sourceNarrationLines.slice(from - 1, to).map((line) => String(line.lyric_text || "")).join("\n")
+            : "";
+        }
         // Silent-film board: the model sometimes still emits lines despite the
         // DISABLED instruction — strip them server-side so Generate stays
         // silent (no voice, no lip-sync, no clip growth).
@@ -7596,6 +10913,7 @@ const server = http.createServer(async (req, res) => {
         // exact bible ids — free-text places, objects parked in the location
         // slot, and hallucinated cast are repaired/dropped here so every
         // stored scene actually grounds downstream (see canonicalizeSceneRefs).
+        livePhase(id, STORYBOARD_PHASES[5]);
         try {
           const { repairs, notes } = canonicalizeSceneRefs(normed, board.blueprint);
           for (const r of repairs.slice(0, 3)) {
@@ -7607,6 +10925,12 @@ const server = http.createServer(async (req, res) => {
         } catch (e) {
           console.warn(`[director:${id}] grounding failed for batch scene ${normed.scene_number}: ${e && e.message ? e.message : e}`);
         }
+        const assetRefs = resolveSceneAssetRefs(normed, sceneAssetState);
+        for (const issue of assetRefs.issues) {
+          if (groundNotes.length < 12) groundNotes.push(issue);
+          console.warn(`[director:${id}] asset reference: ${issue}`);
+        }
+        if (approvedSceneAssets.length) compactSceneGenerationDirections(normed);
         landed.push(normed);
         }
         // Exact-duplicate scene guard (same title + action as an
@@ -7620,9 +10944,13 @@ const server = http.createServer(async (req, res) => {
         const warnBits = [];
         if (dropped > 0) warnBits.push(`${dropped} repeat scene${dropped === 1 ? "" : "s"} skipped (same title + action as an earlier scene)`);
         if (groundNotes.length) warnBits.push(...groundNotes);
+        // Meaning-aware repeat guard: different source lines staged with the
+        // same action/pose (only the camera changes) are reported, never
+        // dropped — dropping would leave a line uncovered.
+        for (const note of flagRepeatStaging(board.scenes).slice(0, 3)) warnBits.push(note);
         // The MEANING lands on the scenes: every scene carries its source
         // line, the interpretation, the visible action plan, the camera
-        // rationale and the beats. A scene that does not show its line is
+        // rationale and the source line. A scene that does not show its line is
         // repaired deterministically and reported (never silently accepted).
         const semanticAttach = attachSemanticsToScenes(board, board.semantics);
         for (const issue of semanticAttach.issues.slice(0, 4)) {
@@ -7645,6 +10973,38 @@ const server = http.createServer(async (req, res) => {
           return true;
         });
         board.scenes.forEach((s, i) => { s.scene_number = i + 1; });
+        // Ensure every scene carries a valid start/end timing window. Scenes
+        // planned without song_start_time/song_end_time get one derived from
+        // cumulative duration, so the approval gate never throws
+        // BAD_SCENE_TIMING and scenes land in the audio clock in order.
+        let _cursor = 0;
+        for (const _s of board.scenes) {
+          const _vStart = Number(_s.song_start_time ?? _s.start_seconds ?? _s.start);
+          const _vEnd = Number(_s.song_end_time ?? _s.end_seconds ?? _s.end);
+          const _hasStart = Number.isFinite(_vStart);
+          const _hasEnd = Number.isFinite(_vEnd) && _vEnd > _vStart;
+          if (!_hasStart || !_hasEnd) {
+            const _dur = Math.max(0, Number(_s.duration_seconds) || 0);
+            if (_dur > 0) {
+              _s.song_start_time = Math.round(_cursor * 10) / 10;
+              _s.song_end_time = Math.round((_cursor + _dur) * 10) / 10;
+            }
+          }
+          const _end = Math.max(0, Number(_s.song_end_time ?? _s.end_seconds ?? _s.end) || 0);
+          _cursor = Math.max(_cursor, _end);
+        }
+        // Durable scene→audio mapping (spec §11/F): stable ids, neighbour links
+        // and approved segment/lyric timing ride on every planned scene. Pure
+        // and additive — legacy boards keep their existing fields unchanged.
+        board.scenes = linkSceneTimelineRefs(board.scenes, {
+          master: board.lyric_timeline && board.lyric_timeline.master,
+        });
+        // Connected boards carry a deterministic previous/next handoff on
+        // every scene. Independent boards keep empty handoffs (their prompts
+        // are scrubbed anyway), so legacy behaviour is unchanged.
+        if (board.input && board.input.chainContinuity === true) {
+          board.scenes = fillSceneHandoffs(board.scenes);
+        }
         // Lyric-plan self-check (§21): warnings only, never blocks the batch.
         try {
           const lines = Array.isArray(board.blueprint.lyric_lines) && board.blueprint.lyric_lines.length
@@ -7688,7 +11048,29 @@ const server = http.createServer(async (req, res) => {
         // A clean full batch proves the model handles this size again —
         // drop the stall hint so planning returns to full batches.
         if (!salvageNote) board.planBatchHint = null;
-        return json(res, 200, writeDirectorBoard(board));
+        const llmMs = batchLlmAttempts.reduce((sum, item) => sum + item.durationMs, 0);
+        const scenePlanningMetrics = board.scenePlanningMetrics && typeof board.scenePlanningMetrics === "object"
+          ? board.scenePlanningMetrics : { batches: [] };
+        scenePlanningMetrics.batches = Array.isArray(scenePlanningMetrics.batches) ? scenePlanningMetrics.batches : [];
+        scenePlanningMetrics.batches.push({
+          from: done + 1,
+          requested: n,
+          received: got.length,
+          accepted: kept.length,
+          attempts: batchLlmAttempts,
+          preparationMs: Math.max(0, (batchLlmAttempts[0] ? Date.parse(batchLlmAttempts[0].startedAt) : postLlmStartedAt) - batchStartedAt),
+          llmMs,
+          postLlmMs: Math.max(0, Date.now() - postLlmStartedAt),
+          totalMs: Math.max(0, Date.now() - batchStartedAt),
+          recordedAt: new Date().toISOString(),
+        });
+        if (scenePlanningMetrics.batches.length > 100) scenePlanningMetrics.batches.splice(0, scenePlanningMetrics.batches.length - 100);
+        scenePlanningMetrics.updatedAt = new Date().toISOString();
+        board.scenePlanningMetrics = scenePlanningMetrics;
+        livePhase(id, STORYBOARD_PHASES[6]);
+        const savedBoard = writeDirectorBoard(board);
+        livePhase(id, completeOk ? STORYBOARD_PHASES[8] : STORYBOARD_PHASES[7]);
+        return json(res, 200, savedBoard);
       } finally {
         liveEnd(id);
         directorPlanning.delete(id);
@@ -7697,25 +11079,27 @@ const server = http.createServer(async (req, res) => {
     // AI append: generate exactly ONE new bible entry (character | location |
     // object) from the master input (title + story/lyrics + genre/style +
     // instructions + song) plus the ALREADY generated bible, then append it.
-    // Nothing existing is rewritten — except the story beats, which are
-    // refreshed (stable + extended where the new entry participates) so later
-    // scene batches plan with the new location/object/character in context.
-    // A failed beats refresh never fails the add — the old beats are kept.
     if (p.match(/^\/api\/director\/boards\/[^/]+\/add-entry$/) && req.method === "POST") {
       const id = decodeURIComponent(p.split("/")[4] || "");
       const board = readDirectorBoard(id);
       if (!board.blueprint) throw new Error("analyze the story first");
       const body = await readJson(req).catch(() => ({}));
       const kind = String(body.kind || "").toLowerCase();
-      if (!["character", "location", "object"].includes(kind))
-        return json(res, 400, { error: "kind must be character, location or object" });
+      if (!["character", "location", "object", "creature"].includes(kind))
+        return json(res, 400, { error: "kind must be character, location, object or creature" });
       const hint = String(body.hint || "").slice(0, 300);
       const raw = await llmChatJson({
         system: DIRECTOR_SYSTEM,
         user: buildAddEntryPrompt({ input: board.input, blueprint: board.blueprint, kind, hint }),
-        maxTokens: 2000,
+        // Thinking-mode models burn thousands of reasoning tokens BEFORE the
+        // JSON content — a 2000 budget starves content to empty (verified:
+        // 5.6k reasoning chars for one trivial entry). 6000 fits reasoning +
+        // a real entry either way; with thinking off it's a generous ceiling.
+        maxTokens: 6000,
         temperature: 0.7,
-        timeoutMs: REQUEST_TIMEOUT_MS,
+        // A small single-entry call must fail honestly in MINUTES, not sit on
+        // the 30-minute batch timeout while the button spins "Adding…".
+        timeoutMs: 5 * 60 * 1000,
         rawTag: `_raw_${id}_add_${kind}.log`,
       });
       const node = raw[kind] && typeof raw[kind] === "object" ? raw[kind] : raw;
@@ -7748,7 +11132,7 @@ const server = http.createServer(async (req, res) => {
           n++;
         }
         board.blueprint.locations.push(next);
-      } else {
+      } else if (kind === "object") {
         const next = normalizeObject(node, board.blueprint.objects.length);
         if (!next.name) throw new Error("director returned an empty object — try again");
         const taken = new Set([
@@ -7762,47 +11146,118 @@ const server = http.createServer(async (req, res) => {
           n++;
         }
         board.blueprint.objects.push(next);
-      }
-      // Beats refresh: fold the just-added entry into the story beats (kept
-      // stable, extended where the new entry participates). Best-effort — a
-      // failed/offline refresh keeps the existing beats and never fails the
-      // add itself.
-      try {
-        const added = kind === "character"
-          ? board.blueprint.characters[board.blueprint.characters.length - 1]
-          : kind === "location"
-            ? board.blueprint.locations[board.blueprint.locations.length - 1]
-            : board.blueprint.objects[board.blueprint.objects.length - 1];
-        const beatsRaw = await llmChatJson({
-          system: DIRECTOR_SYSTEM,
-          user: buildBeatsRefreshPrompt({ input: board.input, blueprint: board.blueprint, kind, newEntry: added }),
-          maxTokens: 3000,
-          temperature: 0.5,
-          timeoutMs: REQUEST_TIMEOUT_MS,
-          rawTag: `_raw_${id}_beats_refresh.log`,
-        });
-        const beatsList = Array.isArray(beatsRaw.beats) ? beatsRaw.beats : (Array.isArray(beatsRaw) ? beatsRaw : []);
-        if (beatsList.length) {
-          board.blueprint.beats = beatsList.map((x, i) => {
-            const o = x && typeof x === "object" ? x : {};
-            const v = (k2, fb) => (o[k2] == null ? fb : String(o[k2]));
-            const out = { n: Number(o.n) || i + 1, title: v("title", `Beat ${i + 1}`), summary: v("summary", "") };
-            const loc = typeof o.location === "string" ? o.location.trim() : "";
-            if (loc) out.location = loc;
-            const objs = Array.isArray(o.objects)
-              ? o.objects.filter((y) => typeof y === "string" || typeof y === "number").map((y) => String(y).trim()).filter(Boolean).slice(0, 6)
-              : [];
-            if (objs.length) out.objects = objs;
-            return out;
-          });
-        } else {
-          console.warn(`[director:${id}] beats refresh returned no beats after add ${kind} — keeping existing beats`);
+      } else if (kind === "creature") {
+        const next = normalizeCreature(node, board.blueprint.creatures.length);
+        if (!next.name) throw new Error("director returned an empty creature — try again");
+        const taken = new Set([
+          ...board.blueprint.creatures.map((c) => String(c.creature_id || "").toLowerCase()),
+          ...board.blueprint.creatures.map((c) => String(c.name || "").toLowerCase()),
+        ]);
+        let n = 2;
+        while (taken.has(String(next.creature_id || "").toLowerCase()) || taken.has(String(next.name || "").toLowerCase())) {
+          next.creature_id = `${String(next.creature_id || "creature").replace(/_\d+$/, "")}_${n}`;
+          next.name = `${next.name} ${n}`;
+          n++;
         }
-      } catch (e) {
-        console.warn(`[director:${id}] beats refresh failed after add ${kind} — keeping existing beats: ${e && e.message ? e.message : e}`);
+        board.blueprint.creatures.push(next);
       }
       board.error = null;
       return json(res, 200, writeDirectorBoard(board));
+    }
+    // MANUAL add: the user authors the entry themselves (no LLM call). Name +
+    // generation prompt + optional reference image. The entry is appended to
+    // the bible exactly like an AI-added one (same normalize + unique id/name
+    // suffixing), and an attached image becomes the asset's FIRST reference
+    // version (reference[_vN], the version auto-set from existing files,
+    // status review) — identical rules to the asset upload route.
+    if (p.match(/^\/api\/director\/boards\/[^/]+\/entries$/) && req.method === "POST") {
+      const id = decodeURIComponent(p.split("/")[4] || "");
+      const board = readDirectorBoard(id);
+      if (!board) return json(res, 404, { error: "director board not found" });
+      if (!board.blueprint) throw new Error("analyze the story first");
+      const body = await readJson(req).catch(() => ({})) || {};
+      const kind = String(body.kind || "").toLowerCase();
+      if (!["character", "location", "object", "creature"].includes(kind))
+        return json(res, 400, { error: "kind must be character, location, object or creature" });
+      const name = String(body.name || "").trim().slice(0, 120);
+      if (!name) return json(res, 400, { error: "name is required" });
+      const prompt = String(body.prompt || "").trim().slice(0, 4000);
+
+      const seed = kind === "character"
+        ? { name, visual_identity_prompt: prompt, role: "supporting" }
+        : { name, visual_identity_prompt: prompt };
+      const list = kind === "character" ? board.blueprint.characters
+        : kind === "location" ? board.blueprint.locations
+        : kind === "creature" ? board.blueprint.creatures : board.blueprint.objects;
+      const idKey = kind === "character" ? "character_id" : kind === "location" ? "location_id" : kind === "creature" ? "creature_id" : "object_id";
+      const next = kind === "character" ? normalizeCharacter(seed, list.length)
+        : kind === "location" ? normalizeLocation(seed, list.length)
+        : kind === "creature" ? normalizeCreature(seed, list.length) : normalizeObject(seed, list.length);
+      // Unique ids/names: suffix when the board already uses them (same rule
+      // as the AI add-entry route).
+      const taken = new Set([
+        ...list.map((c) => String(c[idKey] || "").toLowerCase()),
+        ...list.map((c) => String(c.name || "").toLowerCase()),
+      ]);
+      let n = 2;
+      while (taken.has(String(next[idKey] || "").toLowerCase()) || taken.has(String(next.name || "").toLowerCase())) {
+        next[idKey] = `${String(next[idKey] || kind).replace(/_\d+$/, "")}_${n}`;
+        next.name = `${next.name} ${n}`;
+        n++;
+      }
+      list.push(next);
+
+      // Optional user reference image: identical file/version rules to the
+      // upload route. The new asset's row id is positional (CHAR_/LOC_/OBJ_
+      // + index+1) — the derived state picks the appended entry up because
+      // the blueprint signature just changed.
+      const assetId = `${{ character: "CHAR", location: "LOC", object: "OBJ", creature: "CRT" }[kind]}_${String(list.length).padStart(3, "0")}`;
+      let upload = null;
+      const image = typeof body.image === "string" ? body.image.trim() : "";
+      if (image) {
+        const match = image.match(/^data:image\/(png|jpeg|webp);base64,([A-Za-z0-9+/=]+)$/s);
+        if (!match) return json(res, 400, { error: "image must be a data:image base64 payload (png/jpeg/webp)" });
+        const buf = Buffer.from(match[2], "base64");
+        if (!buf.length) return json(res, 400, { error: "empty image" });
+        if (buf.length > 12 * 1024 * 1024) return json(res, 413, { error: "reference image must be under 12 MB" });
+
+        const assetIdDir = assetId;
+        const kindDir = DIRECTOR_ASSET_KIND_DIR[kind] || "objects";
+        const dir = path.join(DIRECTOR_ASSETS_DIR, id, kindDir, assetIdDir);
+        fs.mkdirSync(dir, { recursive: true });
+        let version = 1;
+        try {
+          for (const file of fs.readdirSync(dir)) {
+            const v = directorAssetFileVersion(file);
+            if (v != null) version = Math.max(version, v + 1);
+          }
+        } catch { /* dir just created */ }
+        const ext = match[1] === "jpeg" ? "jpg" : match[1];
+        const file = version === 1 ? `reference.${ext}` : `reference_v${version}.${ext}`;
+        fs.writeFileSync(path.join(dir, file), buf);
+        const rel = `${id}/${kindDir}/${assetId}/${file}`.replaceAll("\\", "/");
+
+        const state = assetStateForBoard(board);
+        const now = new Date().toISOString();
+        const assets = (state.assets || []).map((a) => a.id === assetIdDir ? {
+          ...a, reference: rel, version, status: "review", error: null,
+        } : a);
+        board.assetProduction = { ...state, assets, updatedAt: now };
+        directorAssetVersionsCache.delete(id);
+        upload = { assetId: assetIdDir, reference: rel, version };
+      } else {
+        // No image: still stamp the derived state so the new entry has its
+        // asset row persisted (pending — Generate assets / Save & regenerate
+        // can render it from the saved prompt).
+        board.assetProduction = assetStateForBoard(board);
+      }
+      board.error = null;
+      const saved = writeDirectorBoard(board);
+      return json(res, 200, {
+        board: saved,
+        added: { kind, name: next.name, id: next[idKey], assetId },
+        upload,
+      });
     }
     // AI rewrite: regenerate exactly ONE bible entry (character | location |
     // object) in place. The model re-reads the master input + full bible and
@@ -7814,20 +11269,23 @@ const server = http.createServer(async (req, res) => {
       if (!board.blueprint) throw new Error("analyze the story first");
       const body = await readJson(req).catch(() => ({}));
       const kind = String(body.kind || "").toLowerCase();
-      if (!["character", "location", "object"].includes(kind))
-        return json(res, 400, { error: "kind must be character, location or object" });
+      if (!["character", "location", "object", "creature"].includes(kind))
+        return json(res, 400, { error: "kind must be character, location, object or creature" });
       const index = Math.floor(Number(body.index));
       const list = kind === "character" ? board.blueprint.characters
-        : kind === "location" ? board.blueprint.locations : board.blueprint.objects;
+        : kind === "location" ? board.blueprint.locations
+        : kind === "creature" ? board.blueprint.creatures : board.blueprint.objects;
       if (!Array.isArray(list) || !Number.isInteger(index) || index < 0 || index >= list.length)
         return json(res, 400, { error: "bad entry index" });
       const current = list[index];
       const raw = await llmChatJson({
         system: DIRECTOR_SYSTEM,
         user: buildRegenEntryPrompt({ input: board.input, blueprint: board.blueprint, kind, entry: current }),
-        maxTokens: 2000,
+        // Same thinking-budget headroom as Add (reasoning eats tokens first).
+        maxTokens: 6000,
         temperature: 0.7,
-        timeoutMs: REQUEST_TIMEOUT_MS,
+        // Same fail-fast rule as Add: a small single-entry call.
+        timeoutMs: 5 * 60 * 1000,
         rawTag: `_raw_${id}_regen_${kind}_${index}.log`,
       });
       const node = raw[kind] && typeof raw[kind] === "object" ? raw[kind] : raw;
@@ -7848,10 +11306,16 @@ const server = http.createServer(async (req, res) => {
         next.location_id = current.location_id || next.location_id;
         if (!next.name) next.name = current.name;
         list[index] = next;
-      } else {
+      } else if (kind === "object") {
         const next = normalizeObject(node, index);
         if (!next.name && !next.visual_identity_prompt) throw new Error("director returned an empty object — try again");
         next.object_id = current.object_id || next.object_id;
+        if (!next.name) next.name = current.name;
+        list[index] = next;
+      } else if (kind === "creature") {
+        const next = normalizeCreature(node, index);
+        if (!next.name && !next.visual_identity_prompt) throw new Error("director returned an empty creature — try again");
+        next.creature_id = current.creature_id || next.creature_id;
         if (!next.name) next.name = current.name;
         list[index] = next;
       }
@@ -7866,34 +11330,46 @@ const server = http.createServer(async (req, res) => {
       if (!Number.isInteger(index) || index < 0 || index >= board.scenes.length)
         throw new Error("bad scene index");
       const scene = board.scenes[index];
+      const sceneAssetState = directorAssetWithVersions(id, getBoardAssetState(board));
+      const approvedSceneAssets = directorApprovedAssets(board, sceneAssetState);
       const raw = await llmChatJson({
         system: DIRECTOR_SYSTEM,
         user: buildRegenPrompt({
           input: board.input, blueprint: board.blueprint, scene,
           prevScene: index > 0 ? board.scenes[index - 1] : null,
           nextScene: index < board.scenes.length - 1 ? board.scenes[index + 1] : null,
-          styleLock: board.styleLock,
+          approvedAssets: approvedSceneAssets,
+          promptAddons: directorPromptAddons(readDirectorPromptSettings()),
         }),
-        maxTokens: 4000,
+        maxTokens: 8000,
         temperature: 0.6,
         timeoutMs: REQUEST_TIMEOUT_MS,
         rawTag: `_raw_${id}_regen_${scene.scene_number}.log`,
       });
       const fresh = raw.scene && typeof raw.scene === "object" ? raw.scene : raw;
       board.scenes[index] = normalizeScene(fresh, scene.scene_number, scene.duration_seconds);
+      try { canonicalizeSceneRefs(board.scenes[index], board.blueprint); } catch { /* best-effort legacy grounding */ }
+      const assetRefs = resolveSceneAssetRefs(board.scenes[index], sceneAssetState);
+      if (assetRefs.issues.length) board.scenes[index].asset_reference_issues = assetRefs.issues;
+      if (approvedSceneAssets.length) compactSceneGenerationDirections(board.scenes[index]);
       if (board.input.includeDialogue === false) board.scenes[index].dialogue = [];
       if (board.input.chainContinuity !== true) scrubSceneContinuity(board.scenes[index]);
       board.error = null;
       return json(res, 200, writeDirectorBoard(board));
     }
     // Duplicate a board as a fresh version (copy characters, locations,
-    // objects, beats + scenes prompts exactly; drop the linked project so
+    // objects + scene prompts exactly; drop the linked project so
     // images/videos regenerate from scratch on approve). The new title is
     // auto-versioned: "<base> v2", then v3, ... — computed as max+1 across
     // the whole "<base>" family so re-copying v1 after v2 exists still
     // yields v3, never a second v2.
     if (p.match(/^\/api\/director\/boards\/[^\/]+\/duplicate$/) && req.method === "POST") {
       const id = decodeURIComponent(p.split("/")[4] || "");
+      const duplicateOptions = await readJson(req).catch(() => ({}));
+      const requestedTitle = String(duplicateOptions.title || "").trim().slice(0, 120);
+      const requestedImports = Array.isArray(duplicateOptions.imports)
+        ? [...new Set(duplicateOptions.imports.map((x) => String(x || "")).filter((x) => ["brief", "audio", "assets", "storyboard", "review", "scenes"].includes(x)))]
+        : null;
       // DB-first read (file fallback) — mirrors GET /api/director/boards/:id.
       let src = null;
       if (pgUp) {
@@ -7957,30 +11433,90 @@ const server = http.createServer(async (req, res) => {
         }
         return false;
       };
-      let newTitle = `${base} v${next}`.slice(0, 120);
+      let newTitle = requestedTitle || `${base} v${next}`.slice(0, 120);
+      if (requestedTitle && titles.some((t) => String(t).trim().toLowerCase() === requestedTitle.toLowerCase())) {
+        return json(res, 409, { error: `A Director board named "${requestedTitle}" already exists. Choose a different project name.` });
+      }
       let newId = slug(newTitle) || `story_${Date.now().toString(36)}`;
       // Id collision guard (e.g. a manually created same-slug board): bump
       // the version until both the title and the id are free.
       // eslint-disable-next-line no-await-in-loop
-      while (titles.some((t) => String(t).toLowerCase() === newTitle.toLowerCase()) || await boardIdTaken(newId)) {
+      while (!requestedTitle && (titles.some((t) => String(t).toLowerCase() === newTitle.toLowerCase()) || await boardIdTaken(newId))) {
         next += 1;
         newTitle = `${base} v${next}`.slice(0, 120);
         newId = slug(newTitle) || `story_${Date.now().toString(36)}`;
         if (next > max + 100) throw new Error("could not find a free versioned title");
       }
+      if (requestedTitle && await boardIdTaken(newId)) {
+        return json(res, 409, { error: `The project name "${requestedTitle}" conflicts with an existing board key. Choose a different name.` });
+      }
       const now = new Date().toISOString();
       const clone = (v) => JSON.parse(JSON.stringify(v ?? null));
-      const scenes = Array.isArray(src.scenes) ? clone(src.scenes) : [];
+      const imported = requestedImports == null ? null : new Set(requestedImports);
+      const importTab = (tab) => imported == null || imported.has(tab);
+      // A selected downstream stage brings the data it depends on so the new
+      // board stays usable (scenes need the source and asset bible).
+      const importedTabs = new Set(imported || []);
+      if (importedTabs.has("scenes")) for (const dep of ["brief", "assets", "storyboard"]) importedTabs.add(dep);
+      if (importedTabs.has("storyboard")) for (const dep of ["brief", "assets"]) importedTabs.add(dep);
+      if (importedTabs.has("review")) for (const dep of ["brief", "assets", "storyboard"]) importedTabs.add(dep);
+      if (importedTabs.has("assets") || importedTabs.has("audio")) importedTabs.add("brief");
+      const copyBrief = importedTabs.has("brief") || imported == null;
+      const copyAudio = importTab("audio");
+      const copyAssets = importedTabs.has("assets") || imported == null;
+      const copyStoryboard = importedTabs.has("storyboard") || imported == null;
+      const copyReview = importTab("review");
+      const copyScenes = importedTabs.has("scenes") || imported == null;
+      const sourceInput = clone(src.input) || {};
+      const newInput = { ...sourceInput, title: newTitle };
+      if (!copyBrief) newInput.story = "";
+      if (!copyAudio) {
+        delete newInput.song;
+        delete newInput.sourceAudio;
+        delete newInput.whisperxAudio;
+        delete newInput.songAnalysis;
+      }
+      const sourceBlueprint = clone(src.blueprint);
+      const blueprint = sourceBlueprint && (copyBrief || copyAssets || copyStoryboard || copyReview)
+        ? {
+            ...sourceBlueprint,
+            analysis: copyBrief ? sourceBlueprint.analysis : {},
+            logline: copyBrief ? sourceBlueprint.logline : "",
+            characters: copyAssets ? (sourceBlueprint.characters || []) : [],
+            locations: copyAssets ? (sourceBlueprint.locations || []) : [],
+            objects: copyAssets ? (sourceBlueprint.objects || []) : [],
+            beats: [],
+            lyric_lines: copyAudio || copyBrief ? (sourceBlueprint.lyric_lines || []) : [],
+          }
+        : null;
+      const scenes = copyScenes && Array.isArray(src.scenes) ? clone(src.scenes) : [];
+      const importedTabList = imported == null ? [] : [...importedTabs];
       const nb = {
         id: newId,
-        input: { ...clone(src.input), title: newTitle },
+        input: newInput,
         status: scenes.length >= (src.sceneCount || 0) && (src.sceneCount || 0) > 0
           ? "ready"
           : scenes.length ? "scenes-partial" : "analyzed",
-        blueprint: clone(src.blueprint),
+        blueprint,
         scenes,
-        sceneCount: src.sceneCount || scenes.length,
-        styleLock: src.styleLock,
+        sceneCount: copyScenes ? (src.sceneCount || scenes.length) : (copyBrief ? sceneCountFor(newInput.targetSeconds, newInput.sceneSeconds) : 0),
+        processedTabs: importedTabList,
+        ...(copyAudio ? {
+          audioTimeline: clone(src.audioTimeline),
+          lyric_timeline: clone(src.lyric_timeline),
+        } : {}),
+        ...(copyReview ? {
+          storyPlan: clone(src.storyPlan),
+          semantics: clone(src.semantics),
+        } : {}),
+        ...(copyAssets && src.assetProduction ? {
+          assetProduction: {
+            ...clone(src.assetProduction),
+            jobs: [],
+            status: src.assetProduction.status === "approved" ? "approved" : "review",
+          },
+        } : {}),
+        ...(copyScenes ? { scenePlanningMetrics: clone(src.scenePlanningMetrics) } : {}),
         // Fresh version = no linked project: approving mints a NEW project
         // (newTitle), so images/videos generate from scratch. Nothing binary
         // is copied — boards only carry prompts; outputs/ stays untouched.
@@ -7993,14 +11529,14 @@ const server = http.createServer(async (req, res) => {
       };
       // Preserve the exact planning config (scene length etc.) from the source.
       if (nb.input && typeof nb.input === "object") {
-        if (src.input.sceneSeconds != null) nb.input.sceneSeconds = src.input.sceneSeconds;
-        if (src.input.targetSeconds != null) nb.input.targetSeconds = src.input.targetSeconds;
+        if (copyBrief && src.input.sceneSeconds != null) nb.input.sceneSeconds = src.input.sceneSeconds;
+        if (copyBrief && src.input.targetSeconds != null) nb.input.targetSeconds = src.input.targetSeconds;
       }
       return json(res, 200, writeDirectorBoard(nb));
     }
     if (p.match(/^\/api\/director\/boards\/[^/]+\/approve$/) && req.method === "POST") {
       const id = decodeURIComponent(p.split("/")[4] || "");
-      const board = readDirectorBoard(id);
+      let board = readDirectorBoard(id);
       if (!Array.isArray(board.scenes) || !board.scenes.length) throw new Error("nothing to approve — generate scenes first");
       // Anatomical bible failures are generation-blocking (unlike ordinary
       // quality/safety warnings): scene prompts paste character identity
@@ -8025,23 +11561,149 @@ const server = http.createServer(async (req, res) => {
           return json(res, 400, { error: `story QA failed: ${gate.errors[0]}`, errors: gate.errors.slice(0, 20), warnings: (gate.warnings || []).slice(0, 20), score: gate.score });
         }
       } catch { /* validator never blocks on internal failure — approve proceeds */ }
-      const config = boardToScenario(board);
-      // Partial-migration flow: the first approve claims a project name (the
-      // story title verbatim, _2-suffixed on collision); every later
-      // "migrate remaining" re-approve reuses board.scenarioName so the rest
-      // of the scenes land in the SAME project (client PUTs = overwrite, and
-      // generation is resumable, so already-built scenes are kept).
-      let target = board.scenarioName || String(board.input.title || "").trim().slice(0, 120) || id;
-      if (!board.scenarioName) {
-        try {
-          const taken = new Set((await dbListScenarios()).map((r) => r.name));
-          if (taken.has(target)) {
-            for (let i = 2; ; i++) {
-              if (!taken.has(`${target}_${i}`)) { target = `${target}_${i}`; break; }
+      // The APPROVED master timeline is the authority on timing: scenes that
+      // drifted from the approved windows are snapped back BEFORE the config
+      // is built (priority: user-approved > validated alignment > estimate).
+      // Story boards and boards without an approved timeline pass through
+      // untouched; a snap beyond tolerance is reported, never moved.
+      let timingCorrections = [];
+      try {
+        const approvedMaster = board.lyric_timeline && board.lyric_timeline.master;
+        if (approvedMaster && approvedMaster.approved) {
+          const applied = applyApprovedTimelineToScenes(board.scenes, approvedMaster);
+          board.scenes = applied.scenes;
+          timingCorrections = applied.corrections;
+          for (const n of applied.notes.slice(0, 4)) console.warn(`[director:${id}] approve timing: ${n}`);
+          if (timingCorrections.length) {
+            console.warn(`[director:${id}] approve: ${timingCorrections.length} scene window(s) snapped to the approved master timeline`);
+          }
+        }
+      } catch (e) {
+        console.warn(`[director:${id}] approve timing snap failed: ${e && e.message ? e.message : e}`);
+      }
+      // Complete audio coverage gate (spec §11) — run AFTER the approved-window
+      // snap so the audit sees the windows generation will actually use. With
+      // an approved timeline the audio clock is authoritative: no uncovered
+      // interval, overlap, short ending or first scene after 0 may reach
+      // generation. An explicit autoRepair runs the SAME pure repair helper as
+      // the UI button and is persisted; otherwise the board is returned.
+      let coverageAudit = null;
+      let coverageValidation = null;
+      let coverageRepairs = [];
+      let perSceneIssues = {};
+      {
+        const timeline = normalizeStoryboardTimeline({ board });
+        coverageAudit = auditStoryboardCoverage({ board, timeline });
+        coverageValidation = validateStoryboardForApproval({ board, timeline, audit: coverageAudit });
+        if (timeline.available && !coverageValidation.canApprove) {
+          // Never block approval: surface validation issues as per-scene
+          // warnings/issues instead, and let the user approve regardless.
+          const body = await readJson(req).catch(() => ({}));
+          const autoRepairRequested = body && (body.autoRepair === true || body.auto_repair === true);
+          if (autoRepairRequested && !directorPlanning.has(id)) {
+            const fixed = repairStoryboardCoverage({ board, timeline, audit: coverageAudit });
+            coverageRepairs = Array.isArray(fixed && fixed.repairs) ? fixed.repairs : [];
+            if (fixed && fixed.repaired && fixed.board) {
+              board = fixed.board;
+              restoreBoardHandoffs(board);
+              await writeDirectorBoardAwaited(board);
+              const repairedTimeline = normalizeStoryboardTimeline({ board });
+              coverageAudit = auditStoryboardCoverage({ board, timeline: repairedTimeline });
+              coverageValidation = validateStoryboardForApproval({ board, timeline: repairedTimeline, audit: coverageAudit });
+              console.warn(`[director:${id}] approve auto-repaired ${coverageRepairs.length} coverage issue(s)`);
             }
           }
-        } catch { /* name check is best-effort; save enforces uniqueness */ }
+          // Build per-scene issue map so the client can render each issue
+          // on its own scene card. Scene numbers are parsed from error
+          // messages (e.g. "scene 2 overlaps...") and from check keys.
+          const sceneIssueOf = (msg) => {
+            const m = /scene\s+(\d+)/i.exec(String(msg));
+            return m ? Number(m[1]) : null;
+          };
+          const addIssue = (scene, code, message, kind) => {
+            const n = scene != null ? scene : sceneIssueOf(message);
+            if (n == null) return; // board-level issue, not scene-specific
+            if (!perSceneIssues[n]) perSceneIssues[n] = [];
+            perSceneIssues[n].push({ code, message, kind });
+          };
+          for (const e of arr(coverageValidation.errors)) {
+            addIssue(sceneIssueOf(e.message), e.code, e.message, "error");
+          }
+          for (const w of arr(coverageValidation.warnings)) {
+            addIssue(sceneIssueOf(w.message), w.code, w.message, "warning");
+          }
+        }
       }
+      const generationBoard = {
+        ...board,
+        assetProduction: directorAssetWithVersions(id, getBoardAssetState(board)),
+      };
+      // Every Director-to-project import keeps the saved scene prompts exactly
+      // as they are. Never append global style, quality, identity, or motion
+      // lock text at the project boundary. The approved masters are handed to
+      // the scene-level reference audit so each beat keeps only the references
+      // its frame actually shows.
+      const config = attachDirectorAssetGenerationData(boardToScenario(generationBoard, {
+        preservePrompts: true,
+      }), generationBoard.assetProduction?.assets || null);
+      // Partial migrations keep the project's existing readable key. A
+      // separate internal project ID and the Director board ID provide the
+      // durable link; every migration rebuilds config from the full board.
+      const approveTitle = String(board.input.title || "").trim().slice(0, 120);
+      let existingRows = [];
+      try { existingRows = await dbListScenarios(); }
+      catch { /* the save path reports database availability */ }
+      let linkedProjectName = null;
+      // Resolve by project_id first so project renames do not break the link.
+      try { linkedProjectName = await pgProjectNameForId(board.project_id); }
+      catch { /* SQLite and offline mode use the board/config link below */ }
+      let linkedProjectRow = null;
+      for (const row of existingRows) {
+        try {
+          const saved = JSON.parse(row.config);
+          if (String(saved?.director_board_id || "") === String(id)) {
+            linkedProjectRow = row;
+            if (!linkedProjectName) linkedProjectName = row.name;
+          }
+          if (row.name === linkedProjectName) linkedProjectRow ||= row;
+          if (!linkedProjectName && board.scenarioName === row.name) {
+            linkedProjectName = row.name;
+            linkedProjectRow = row;
+          }
+        } catch { /* skip malformed project configs */ }
+      }
+      // Preserve the board's name if the project row was deleted or the DB is
+      // temporarily unavailable; otherwise the first migration uses the
+      // normal title-derived key and collision suffix.
+      let target = linkedProjectName || board.scenarioName || null;
+      if (!target) {
+        const taken = new Set(existingRows.map((row) => row.name));
+        target = spaceFreeName(approveTitle) || id;
+        if (taken.has(target)) {
+          for (let i = 2; ; i++) {
+            if (!taken.has(`${target}_${i}`)) { target = `${target}_${i}`; break; }
+          }
+        }
+      }
+      if (approveTitle) config.display_name = approveTitle;
+      const reservedProjectIds = new Set(existingRows.filter((row) => row.name !== target).flatMap((row) => {
+        try {
+          const saved = JSON.parse(row.config);
+          return [row.name, saved?.internal_project_id].filter(Boolean).map(String);
+        } catch { return [String(row.name || "")]; }
+      }));
+      let internalProjectId = null;
+      try {
+        internalProjectId = linkedProjectRow
+          ? JSON.parse(linkedProjectRow.config)?.internal_project_id || null
+          : null;
+      } catch { /* regenerate a missing internal ID */ }
+      if (!internalProjectId || reservedProjectIds.has(String(internalProjectId))) {
+        do { internalProjectId = nextInternalId("PROJECT", [PROMPTS]); }
+        while (reservedProjectIds.has(String(internalProjectId)));
+      }
+      config.internal_project_id = String(internalProjectId);
+      config.director_board_id = String(id);
       const partial = board.scenes.length < board.sceneCount;
       board.status = partial ? "approved-partial" : "approved";
       board.scenarioName = target;
@@ -8051,15 +11713,98 @@ const server = http.createServer(async (req, res) => {
       try {
         const pid = await pgProjectId(target);
         board.project_id = pid;
-        if (pid != null) await pgLinkDirectorBoards(target, pid);
+        if (pid != null) await pgLinkDirectorBoards(target, pid, id);
       } catch { /* link is best-effort; the PUT save links too */ }
       board.migratedScenes = board.scenes.length;
       board.error = null;
       writeDirectorBoard(board);
+
+      // --- Timeline-derived blueprint: derived from the board's master
+      // timeline + scenes/shots, only LINKS to them (never rewrites them),
+      // and approved shots are frozen so re-derivation / refresh can never
+      // overwrite an approved shot's prompts or timing.
+      try {
+        // Board approval freezes every shot on the board.
+        for (const scene of board.scenes || []) {
+          for (const sh of scene.shots || []) {
+            if (sh && typeof sh === "object" && sh.approvalStatus !== "approved") {
+              sh.approvalStatus = "approved";
+            }
+          }
+        }
+        board.productionBlueprint = buildDirectorBlueprint(board);
+        syncBlueprintShotApprovals(board);
+        writeDirectorBoard(board);
+        if (pgUp) {
+          try { await pgUpsertDirectorBoard(board); }
+          catch (e) { console.warn("[pg] director board mirror failed after blueprint attach:", e.message); }
+        }
+      } catch (e) {
+        console.warn("[director] timeline blueprint attach failed:", e && e.message ? e.message : e);
+      }
+
+      // Ensure the board row exists before the client saves its project. The
+      // project PUT links by this stable board ID, even if the readable name
+      // was edited or the async board mirror has not run yet.
+      if (pgUp) {
+        try { await pgUpsertDirectorBoard(board); }
+        catch (e) { console.warn("[pg] director board migration mirror failed:", e.message); }
+      }
       // The CLIENT persists via the existing saveScenario (PUT
       // /api/scenario/:name) — identical semantics to the Scenario Editor
       // Save — then opens the workspace for standard generation.
-      return json(res, 200, { name: target, config, partial, migrated: board.scenes.length, sceneCount: board.sceneCount });
+      return json(res, 200, {
+        name: target, config, partial, migrated: board.scenes.length, sceneCount: board.sceneCount,
+        timing_corrections: timingCorrections,
+        coverage_validated: !!(coverageAudit && coverageValidation && coverageValidation.canApprove),
+        coverage_complete: !!(coverageAudit && coverageAudit.complete),
+        per_scene_issues: perSceneIssues,
+        validation: coverageValidation,
+      });
+    }
+
+    // ------------------------------------------------- Timeline-derived blueprint routes
+    // GET  /api/director/boards/:id/blueprint        — stored (or derived) blueprint + status
+    // POST /api/director/boards/:id/blueprint/refresh — force re-derivation from current sources
+    if (p.match(/^\/api\/director\/boards\/[^/]+\/blueprint$/) && req.method === "GET") {
+      const id = decodeURIComponent(p.split("/")[4] || "");
+      const board = readDirectorBoard(id);
+      if (!board) return json(res, 404, { error: "board not found" });
+      let blueprint = board.productionBlueprint;
+      if (!blueprint || isBlueprintStale(board)) {
+        blueprint = buildDirectorBlueprint(board);
+        syncBlueprintShotApprovals(board);
+        board.productionBlueprint = blueprint;
+        writeDirectorBoard(board);
+        if (pgUp) {
+          try { await pgUpsertDirectorBoard(board); }
+          catch (e) { console.warn("[pg] director board mirror failed on blueprint GET:", e.message); }
+        }
+      }
+      return json(res, 200, {
+        blueprint,
+        stale: isBlueprintStale(board),
+        status: getBlueprintStatus(board),
+      });
+    }
+    if (p.match(/^\/api\/director\/boards\/[^/]+\/blueprint\/refresh$/) && req.method === "POST") {
+      const id = decodeURIComponent(p.split("/")[4] || "");
+      const board = readDirectorBoard(id);
+      if (!board) return json(res, 404, { error: "board not found" });
+      // Re-derive from current sources (do not preserve a stale collaboration).
+      const blueprint = buildDirectorBlueprint(board, { preserveExistingCollaboration: false });
+      syncBlueprintShotApprovals(board);
+      board.productionBlueprint = blueprint;
+      writeDirectorBoard(board);
+      if (pgUp) {
+        try { await pgUpsertDirectorBoard(board); }
+        catch (e) { console.warn("[pg] director board mirror failed on blueprint refresh:", e.message); }
+      }
+      return json(res, 200, {
+        blueprint,
+        stale: isBlueprintStale(board),
+        status: getBlueprintStatus(board),
+      });
     }
     // ------------------------------------------------- Sanskriti Kids Studio
     // A PROJECT LAYER on top of the EXISTING pipeline (never a parallel
@@ -8328,12 +12073,13 @@ const server = http.createServer(async (req, res) => {
         try {
           const raw = await llmChatJson({
             system: KIDS_DIRECTOR_SYSTEM,
-            user: buildKidsDirectorPlanPrompt(draft),
+            user: buildKidsDirectorPlanPrompt(draft, { promptAddons: kidsPromptAddons(readDirectorPromptSettings()) }),
             maxTokens: 16000,
             temperature: 0.7,
             timeoutMs: REQUEST_TIMEOUT_MS,
             rawTag: `_raw_${id}_kids_plan.log`,
           });
+          assertNoCJK(raw, "the kids Director Plan");
           plan = normalizeKidsDirectorPlan(raw);
         } catch (e) {
           await kidsUpsertJob(store, db, {
@@ -8792,6 +12538,138 @@ const server = http.createServer(async (req, res) => {
         });
       }
       // ============================================================
+      // Unified production (audio-driven + story-only) — additive routes.
+      // Original WAV metadata is the timing authority; timelines, blueprints
+      // and snapshots store references + versions, never a second audio clock.
+      // ============================================================
+      if (rest === "production-mode" && req.method === "GET") {
+        const audios = await kidsListAudioAssets(store, db, id);
+        const mode = resolveProductionMode({ audioAsset: audios[0] ? { durationSec: audios[0].duration_sec } : null });
+        return json(res, 200, { productionMode: mode, audioAsset: audios[0] || null });
+      }
+      if (rest === "audio-asset" && req.method === "POST") {
+        const body = await readJson(req).catch(() => ({}));
+        const durationSec = Number(body.duration_sec ?? body.durationSec ?? 0);
+        if (!(durationSec > 0)) return json(res, 400, { error: "audio-asset requires a positive duration_sec (original WAV authority)" });
+        const row = await kidsInsertAudioAsset(store, db, {
+          id: String(body.id || `audio-${id}-${Date.now().toString(36)}`),
+          project_id: id,
+          original_filename: String(body.original_filename || body.originalFilename || "original.wav"),
+          file_path: String(body.file_path || body.filePath || ""),
+          duration_sec: durationSec,
+          sample_rate_hz: Number(body.sample_rate_hz || 48000),
+          channels: Number(body.channels || 2),
+          metadata: { lyrics_version: body.lyrics_version || null, language: body.language || project.language || "" },
+        });
+        return json(res, 200, { audioAsset: row, productionMode: "audio_driven" });
+      }
+      if (rest === "audio-asset" && req.method === "GET") {
+        return json(res, 200, { assets: await kidsListAudioAssets(store, db, id) });
+      }
+      if (rest === "unified-timeline" && req.method === "POST") {
+        const body = await readJson(req).catch(() => ({}));
+        let timeline;
+        try {
+          timeline = buildUnifiedTimeline({
+            productionId: id,
+            audioAsset: body.audioAsset || { durationSec: Number(project.duration_seconds || 60) },
+            frameRate: Number(body.frame_rate || 30),
+            musicSections: body.musicSections || [],
+            lyricLines: body.lyricLines || [],
+            speakerEvents: body.speakerEvents || [],
+            narrativeEvents: body.narrativeEvents || [],
+            characterAppearances: body.characterAppearances || [],
+            characterActions: body.characterActions || [],
+            emotions: body.emotions || [],
+            choreography: body.choreography || [],
+            cameraDirections: body.cameraDirections || [],
+            soundEffects: body.soundEffects || [],
+            transitions: body.transitions || [],
+            subtitles: body.subtitles || [],
+          });
+        } catch (e) { return json(res, 400, { error: String(e.message || e) }); }
+        const check = validateUnifiedTimeline(timeline);
+        if (check.errors.length) return json(res, 400, { error: check.errors[0], errors: check.errors, warnings: check.warnings });
+        const saved = await kidsSaveUnifiedTimeline(store, db, id, timeline);
+        return json(res, 200, { timeline: saved.timeline || timeline, record: saved, warnings: check.warnings });
+      }
+      if (rest === "unified-timeline" && req.method === "GET") {
+        return json(res, 200, { timelines: await kidsListTimelines(store, db, id) });
+      }
+      if (rest === "unified-timeline/approve" && req.method === "POST") {
+        const body = await readJson(req).catch(() => ({}));
+        const version = Number(body.version || 0);
+        if (!(version > 0)) return json(res, 400, { error: "version is required" });
+        const approved = await kidsApproveTimeline(store, db, id, version);
+        if (!approved) return json(res, 404, { error: "no such timeline version" });
+        return json(res, 200, { timeline: approved });
+      }
+      if (rest === "pacing-blueprint" && req.method === "POST") {
+        const body = await readJson(req).catch(() => ({}));
+        const timelines = await kidsListTimelines(store, db, id);
+        const latest = timelines.find((t) => t.status === "approved") || timelines[0] || null;
+        let blueprint;
+        try {
+          blueprint = buildDurationPacingBlueprint({
+            productionId: id,
+            productionMode: body.productionMode || (latest ? "audio_driven" : "story_only"),
+            audioDurationMs: body.audioDurationMs ?? (latest ? latest.master_duration_ms : undefined),
+            frameRate: Number(body.frame_rate || latest?.frame_rate || 30),
+            timeline: latest?.timeline || body.timeline || { tracks: {} },
+            narrativeEvents: body.narrativeEvents || [],
+            lyricLines: body.lyricLines || [],
+            userOverrideMs: body.userOverrideMs,
+          });
+        } catch (e) { return json(res, 400, { error: String(e.message || e) }); }
+        if (blueprint.validation.errors.length) {
+          return json(res, 400, { error: blueprint.validation.errors[0], errors: blueprint.validation.errors, blueprint });
+        }
+        const saved = await kidsSaveBlueprint(store, db, id, blueprint);
+        return json(res, 200, { blueprint, record: saved });
+      }
+      if (rest === "pacing-blueprint" && req.method === "GET") {
+        return json(res, 200, { blueprints: await kidsListBlueprints(store, db, id) });
+      }
+      if (rest === "pacing-blueprint/approve" && req.method === "POST") {
+        const body = await readJson(req).catch(() => ({}));
+        const version = Number(body.version || 0);
+        if (!(version > 0)) return json(res, 400, { error: "version is required" });
+        const approved = await kidsApproveBlueprint(store, db, id, version);
+        if (!approved) return json(res, 404, { error: "no such blueprint version" });
+        return json(res, 200, { blueprint: approved });
+      }
+      if (rest === "director-snapshot" && req.method === "POST") {
+        const body = await readJson(req).catch(() => ({}));
+        const snapshot = buildDirectorInputSnapshot({ productionId: id, ...body });
+        const saved = await kidsSaveSnapshot(store, db, id, snapshot);
+        return json(res, 200, { snapshot, record: saved });
+      }
+      if (rest === "director-snapshot" && req.method === "GET") {
+        const snaps = await kidsListSnapshots(store, db, id);
+        return json(res, 200, { snapshots: snaps });
+      }
+      if (rest === "director-gate" && req.method === "GET") {
+        const [audios, timelines, blueprints, snaps] = await Promise.all([
+          kidsListAudioAssets(store, db, id), kidsListTimelines(store, db, id), kidsListBlueprints(store, db, id), kidsListSnapshots(store, db, id),
+        ]);
+        const approvedTl = timelines.find((t) => t.status === "approved");
+        const approvedBp = blueprints.find((b) => b.approved === true || b.approved === 1);
+        const mode = approvedTl || approvedBp || audios[0]
+          ? "audio_driven"
+          : resolveProductionMode({});
+        const gate = canRunDirector({
+          productionMode: mode,
+          timelineApprovalStatus: approvedTl ? "approved" : "pending",
+          durationBlueprintApproved: Boolean(approvedBp),
+          directorInputSnapshotId: snaps[0]?.id || null,
+        });
+        let staleness = { stale: false, affected: [], reasons: [] };
+        if (snaps[0]?.snapshot && approvedTl) {
+          staleness = isSnapshotStale(snaps[0].snapshot, { masterTimelineVersion: approvedTl.version });
+        }
+        return json(res, 200, { gate, staleness, mode });
+      }
+      // ============================================================
       // AI Learning and Feedback
       // ============================================================
       if (rest === "feedback" && req.method === "GET") {
@@ -8962,7 +12840,6 @@ const server = http.createServer(async (req, res) => {
         analysis: null,
         stage_approvals: {},
         stage_history: [],
-        styleLock: brief.visualStyle,
         sceneCount: 0, shotCount: 0,
         scenarioName: null, project_id: null,
         error: null, createdAt: now, updatedAt: now,
@@ -9053,10 +12930,9 @@ const server = http.createServer(async (req, res) => {
           // mark dependent shots stale (status back to WAITING, approved
           // cleared) — images/videos of unrelated shots are never touched.
           if (patch.brief && typeof patch.brief === "object") {
-            for (const k of ["audience", "tone", "visualStyle", "narrationStyle", "narrationVoice", "musicStyle", "instructions", "sourceType"]) {
+            for (const k of ["audience", "tone", "narrationStyle", "narrationVoice", "musicStyle", "instructions", "sourceType"]) {
               if (typeof patch.brief[k] === "string" && patch.brief[k].trim()) board.brief[k] = patch.brief[k].trim().slice(0, 2000);
             }
-            board.styleLock = board.brief.visualStyle;
           }
           if (Array.isArray(patch.characters)) board.characters = patch.characters.map(normalizeDocCharacter);
           if (Array.isArray(patch.locations)) board.locations = patch.locations.map(normalizeDocLocation);
@@ -9168,6 +13044,7 @@ const server = http.createServer(async (req, res) => {
           maxTokens: 4000, temperature: 0.3, timeoutMs: REQUEST_TIMEOUT_MS,
           rawTag: `_raw_doc_${id}_analysis.log`,
         });
+        assertNoCJK(araw, "the documentary analysis");
         analysis = normalizeDocAnalysis(araw);
         analysis.source = "llm";
       } catch (e) {
@@ -9185,6 +13062,7 @@ const server = http.createServer(async (req, res) => {
           maxTokens: 16000, temperature: 0.7, timeoutMs: REQUEST_TIMEOUT_MS,
           rawTag: `_raw_doc_${id}_bible.log`,
         });
+        assertNoCJK(raw, "the documentary blueprint");
         blueprint = raw && typeof raw === "object" ? raw : null;
       } catch (e) {
         console.warn(`[documentary] bible LLM failed, heuristic fallback: ${e.message}`);
@@ -9224,10 +13102,14 @@ const server = http.createServer(async (req, res) => {
           try {
             const raw = await llmChatJson({
               system: DOCUMENTARY_DIRECTOR_SYSTEM,
-              user: buildDocShotsPrompt({ brief: board.brief, board, chapter: c, startGlobal: global, analysisCtx: actx }),
+              user: buildDocShotsPrompt({
+                brief: board.brief, board, chapter: c, startGlobal: global, analysisCtx: actx,
+                promptAddons: documentaryPromptAddons(readDirectorPromptSettings()),
+              }),
               maxTokens: 16000, temperature: 0.7, timeoutMs: REQUEST_TIMEOUT_MS,
               rawTag: `_raw_doc_${id}_ch${c.chapter_number}.log`,
             });
+            assertNoCJK(raw, "the documentary shot plan");
             const seqs = raw && Array.isArray(raw.sequences) ? raw.sequences : null;
             if (seqs && seqs.length) {
               c.sequences = seqs.map((q, i) => {
@@ -9257,8 +13139,8 @@ const server = http.createServer(async (req, res) => {
                 characters: main ? [main.character_id] : [],
                 location: loc ? loc.location_id : "",
                 flux_prompt: devotionalFill
-                  ? withDevotionalRealism([board.brief.visualStyle, main ? (main.identity_prompt || main.name) : "", loc ? (loc.description || loc.name) : "", `${q.visual_goal || q.title}, cinematic ${["wide", "medium", "close-up"][hi % 3]} framing`].filter(Boolean).join(", "))
-                  : [board.brief.visualStyle, main ? (main.identity_prompt || main.name) : "", loc ? (loc.description || loc.name) : "", `${q.visual_goal || q.title}, cinematic ${["wide", "medium", "close-up"][hi % 3]} framing`].filter(Boolean).join(", "),
+                  ? withDevotionalRealism([main ? (main.identity_prompt || main.name) : "", loc ? (loc.description || loc.name) : "", `${q.visual_goal || q.title}, cinematic ${["wide", "medium", "close-up"][hi % 3]} framing`].filter(Boolean).join(", "))
+                  : [main ? (main.identity_prompt || main.name) : "", loc ? (loc.description || loc.name) : "", `${q.visual_goal || q.title}, cinematic ${["wide", "medium", "close-up"][hi % 3]} framing`].filter(Boolean).join(", "),
                 ltx_prompt: "gentle cinematic motion, clouds drifting, subtle divine glow; keep the exact character, face, clothing, colors, lighting and background from the input image — animate natural motion only",
                 camera: { shot_type: ["Wide Shot", "Medium Shot", "Close-Up"][hi % 3], angle: "Eye Level", movement: "slow cinematic push-in" },
                 audio: { music: true, sfx: false },
@@ -9305,7 +13187,12 @@ const server = http.createServer(async (req, res) => {
       const board = readDocBoard(id);
       if (!countBoardShots(board)) throw new Error("nothing to approve — plan the documentary first");
       const config = docBoardToScenario(board);
-      let target = board.scenarioName || String(board.brief.title || "").trim().slice(0, 120) || id;
+      // INTERNAL KEY: the brief title becomes the space-free scenario key
+      // (same rule as the Story Director approve); the typed title rides
+      // along as config.display_name for UI labels.
+      const approveTitle = String(board.brief.title || "").trim().slice(0, 120);
+      let target = board.scenarioName || spaceFreeName(approveTitle) || id;
+      if (approveTitle) config.display_name = approveTitle;
       if (!board.scenarioName) {
         try {
           const taken = new Set((await dbListScenarios()).map((r) => r.name));
@@ -9711,7 +13598,6 @@ const server = http.createServer(async (req, res) => {
           system: "You time a story for AI video generation. Reply with JSON only: {\"duration_seconds\": <integer 15-600>, \"reasoning\": \"<one short sentence>\"}. Base it on story length and complexity: short tales 30-60s, medium stories 60-180s, epics 180-600s. Assume ~3s scenes.",
           user: JSON.stringify({
             title: String(body.title || "").slice(0, 120),
-            genre: String(body.genre || "Kids"),
             language: String(body.language || "English"),
             sceneSeconds: Math.min(30, Math.max(1, Number(body.sceneSeconds) || 3)),
             story: story.slice(0, 6000),
@@ -9764,13 +13650,11 @@ const server = http.createServer(async (req, res) => {
           const d = await llmPostChat(`${base}/v1/chat/completions`, {
             model: LLM_MODEL,
             messages: [
-              { role: "system", content: "You are an assistant film director for AI video generation. Reply with JSON only: {\"instructions\": \"<3-6 short imperative lines, newline-separated>\", \"reasoning\": \"<one short sentence>\"}. Suggest concrete visual-storytelling instructions tailored to the story (character consistency, mood, pacing, what to emphasize or avoid). Keep each line under 140 characters. Never repeat the story back." },
+              { role: "system", content: "You are an assistant film director for AI video generation. Reply with JSON only: {\"instructions\": \"<3-6 short imperative lines, newline-separated>\", \"reasoning\": \"<one short sentence>\"}. Suggest concrete visual-storytelling instructions tailored to the story (character consistency, mood, pacing, what to emphasize or avoid). Keep each line under 140 characters. Never repeat the story back. Write in English. NEVER write Chinese, Japanese or Korean." },
               {
                 role: "user",
                 content: JSON.stringify({
                   title,
-                  genre: String(body.genre || "Kids").slice(0, 40),
-                  visualStyle: String(body.visualStyle || body.style || "3D Preschool Animation").slice(0, 120),
                   language: String(body.language || "English").slice(0, 24),
                   ...(existing ? { existingInstructions: existing } : {}),
                   story: story.slice(0, 6000),
@@ -9887,7 +13771,9 @@ const server = http.createServer(async (req, res) => {
       const segs = p.split("/");
       const name = decodeURIComponent(segs[3] || "");
       if (!isSafe(name)) return json(res, 400, { error: "bad name" });
-      if (!pgUp) return json(res, 503, { error: "database unavailable" });
+      // Generated media and scenario configs remain available from disk even
+      // if the optional Postgres catalog is offline (or SQLite mode is active).
+      if (!pgUp) return json(res, 200, []);
       const pid = await pgProjectId(name);
       if (pid == null) return json(res, 200, []);
       // Missing ?version= means latest. The DB fallback is NULL with zero
@@ -10161,12 +14047,12 @@ const server = http.createServer(async (req, res) => {
       }
       if (USE_SQLITE) {
         await dbSaveScenario(name, cfg);
-        fs.writeFileSync(path.join(PROMPTS, name + ".json"), JSON.stringify(cfg, null, 2));
+        fs.writeFileSync(promptsSlugFile(name), JSON.stringify(cfg, null, 2));
         pgSaveScenarioMirror(name, cfg).catch((e) => console.warn("[pg] scenario mirror failed:", e.message));
       } else {
         if (!pgUp) return json(res, 503, { error: "database unavailable" });
         await dbSaveScenario(name, cfg);
-        fs.writeFileSync(path.join(PROMPTS, name + ".json"), JSON.stringify(cfg, null, 2));
+        fs.writeFileSync(promptsSlugFile(name), JSON.stringify(cfg, null, 2));
       }
       let version = null;
       if (pgUp) {
@@ -10198,6 +14084,83 @@ const server = http.createServer(async (req, res) => {
         }
       }
       return json(res, 200, { ok: true, version, scene: n, dialogue, segmented: needsSegmentation(dialogue), invalidated });
+    }
+
+    // PUT /api/project/:name/scene/:n/references — manual reference decision
+    // for ONE migrated beat (Scene-level Reference Intelligence). The decision
+    // is stored on the beat and the beat is re-audited at once, so the next
+    // generate run anchors this keyframe on exactly the approved references.
+    if (p.startsWith("/api/project/") && p.includes("/scene/") && p.endsWith("/references") && req.method === "PUT") {
+      const segs = p.split("/");
+      // [0]="" [1]="api" [2]="project" [3]=name [4]="scene" [5]=n [6]="references"
+      if (segs.length !== 7 || segs[4] !== "scene") return json(res, 404, { error: "unknown route" });
+      const name = pathName(segs[3]);
+      const n = Number(segs[5]);
+      if (!isSafe(name) || !Number.isInteger(n) || n < 1) return json(res, 400, { error: "bad name or scene" });
+      const body = await readJson(req).catch(() => null);
+      if (!body || typeof body !== "object" || Array.isArray(body)) {
+        return json(res, 400, { error: "body must be { approved: [assetId], removed: [assetId] }" });
+      }
+      const user = normalizeReferenceOverrides(body);
+      let prevRaw;
+      try { prevRaw = await dbGetScenario(name); }
+      catch { return json(res, 503, { error: "database unavailable" }); }
+      if (prevRaw === null) return json(res, 404, { error: "no such scenario" });
+      let cfg;
+      try { cfg = JSON.parse(prevRaw); }
+      catch { return json(res, 500, { error: "scenario config is corrupt" }); }
+      const seq = Array.isArray(cfg.sequence) ? cfg.sequence : [];
+      if (n > seq.length) return json(res, 400, { error: `scene ${n} out of range (1..${seq.length})` });
+      const beat = seq[n - 1];
+      // Only real approved masters of the linked board can be chosen.
+      const boardId = String(cfg.director_board_id || "");
+      let masters = [];
+      if (boardId) {
+        try {
+          const board = readDirectorBoard(boardId);
+          if (board) masters = (directorAssetWithVersions(boardId, getBoardAssetState(board)).assets || [])
+            .filter((a) => a && a.status === "approved" && a.reference);
+        } catch { /* a board that cannot be read leaves the frozen bindings */ }
+      }
+      const known = new Set([...masters.map((a) => String(a.id)),
+        ...(Array.isArray(beat.reference_images) ? beat.reference_images.map((r) => String(r?.asset_id || "")) : [])]);
+      const unknown = [...user.approved, ...user.removed].filter((assetId) => !known.has(assetId));
+      if (unknown.length) return json(res, 400, { error: `not an approved master of this project: ${unknown.join(", ")}` });
+      const prevCfg = JSON.parse(JSON.stringify(cfg));
+      if (!user.approved.size && !user.removed.size) delete beat.reference_overrides;
+      else beat.reference_overrides = { approved: [...user.approved], removed: [...user.removed], updated_at: new Date().toISOString() };
+      if (masters.length) applySceneReferenceIntelligence(beat, n - 1, masters);
+      if (USE_SQLITE) {
+        await dbSaveScenario(name, cfg);
+        fs.writeFileSync(promptsSlugFile(name), JSON.stringify(cfg, null, 2));
+        pgSaveScenarioMirror(name, cfg).catch((e) => console.warn("[pg] scenario mirror failed:", e.message));
+      } else {
+        if (!pgUp) return json(res, 503, { error: "database unavailable" });
+        await dbSaveScenario(name, cfg);
+        fs.writeFileSync(promptsSlugFile(name), JSON.stringify(cfg, null, 2));
+      }
+      let version = null;
+      if (pgUp) {
+        try {
+          const latestRow = await pgPool.query(
+            "SELECT max(version) AS v FROM scenario_versions WHERE name = $1", [name]);
+          const latest = latestVersionOf(latestRow.rows[0]?.v);
+          const saved = latest == null
+            ? await pgSaveVersionDelta(name, prevCfg, cfg)
+            : await pgSaveVersionInPlace(name, latest, prevCfg, cfg);
+          version = saved.version;
+        } catch (e) { console.warn("[pg] scene references version save failed:", e.message); }
+      }
+      return json(res, 200, {
+        ok: true, version, scene: n,
+        overrides: beat.reference_overrides || { approved: [], removed: [] },
+        // The reference set the next generate run will use for this keyframe.
+        reference_images: (beat.reference_images || []).map((r) => ({
+          asset_id: String(r.asset_id || ""), reference_id: String(r.reference_id || ""), type: String(r.type || ""),
+        })),
+        reference_audit: beat.reference_audit || null,
+        needs_regen: true,
+      });
     }
 // ---------------------------------------------------------------- database browser
 // Generic SQLite browser + row CRUD for the Database tab.
@@ -10351,7 +14314,7 @@ if (p === "/api/database/rows" && (req.method === "POST" || req.method === "PUT"
         // Keep prompts/<name>.json in sync (CLI runners read it).
         try {
           fs.mkdirSync(PROMPTS, { recursive: true });
-          fs.writeFileSync(path.join(PROMPTS, `${values.name}.json`), String(values.config ?? "{}"));
+          fs.writeFileSync(promptsSlugFile(values.name), String(values.config ?? "{}"));
         } catch (e) { console.warn("[database] prompts mirror failed:", e.message); }
       }
       let row = null;
@@ -10391,7 +14354,7 @@ if (p === "/api/database/rows" && (req.method === "POST" || req.method === "PUT"
       if (table === "scenarios" && row) {
         try {
           fs.mkdirSync(PROMPTS, { recursive: true });
-          fs.writeFileSync(path.join(PROMPTS, `${row.name}.json`), String(row.config ?? "{}"));
+          fs.writeFileSync(promptsSlugFile(row.name), String(row.config ?? "{}"));
         } catch (e) { console.warn("[database] prompts mirror failed:", e.message); }
       }
       return json(res, 200, { ok: true, updated: info.changes, row });
@@ -10419,8 +14382,10 @@ if (p === "/api/database/rows" && (req.method === "POST" || req.method === "PUT"
     } catch (e) { return json(res, 400, { error: String(e.message || e) }); }
     if (!info.changes) return json(res, 404, { error: "row not found" });
     if (table === "scenarios" && doomed?.name) {
-      try { fs.unlinkSync(path.join(PROMPTS, `${doomed.name}.json`)); }
-      catch { /* prompt file may not exist */ }
+      // Remove the slug-named export AND any legacy raw display-name file.
+      for (const f of [promptsSlugFile(doomed.name), promptsLegacyFile(doomed.name)]) {
+        try { fs.unlinkSync(f); } catch { /* prompt file may not exist */ }
+      }
     }
     return json(res, 200, { ok: true, deleted: info.changes });
   } finally { try { h.close(); } catch { /* ignore */ } }
@@ -10453,6 +14418,327 @@ if (p === "/api/database/rows" && (req.method === "POST" || req.method === "PUT"
       }).join("/");
       return serveKids(res, rel);
     }
+    if (p.startsWith("/director-assets/")) {
+      // /director-assets/<boardId>/<kind>/<assetId>/reference[_vN].png
+      const rel = p.slice("/director-assets/".length).split("/").map((s) => {
+        try { return decodeURIComponent(s); } catch { return ""; }
+      }).join("/");
+      return serveDirectorAssets(res, rel);
+    }
+
+    // ----- Generate Assets stage (real jobs, persisted on the board JSON) -----
+    // POST /api/director/boards/:id/assets/:assetId/upload — upload a user
+    // reference image for one master asset (character / location / object).
+    const assetUploadMatch = p.match(/^\/api\/director\/boards\/([^/]+)\/assets\/([^/]+)\/upload$/);
+    if (assetUploadMatch && req.method === "POST") {
+      const upId = decodeURIComponent(assetUploadMatch[1]);
+      const upAssetId = decodeURIComponent(assetUploadMatch[2]);
+      if (!isValidAssetId(upAssetId)) return json(res, 400, { error: "invalid asset id" });
+      const body = (await readJson(req).catch(() => ({}))) || {};
+      if (typeof body.data !== "string") return json(res, 400, { error: "data (base64) required" });
+      const match = String(body.data).match(/^data:image\/(png|jpeg|webp);base64,([A-Za-z0-9+/=]+)$/s);
+      if (!match) return json(res, 400, { error: "expected a data:image base64 payload (png/jpeg/webp)" });
+      const buf = Buffer.from(match[2], "base64");
+      if (!buf.length) return json(res, 400, { error: "empty image" });
+      if (buf.length > 12 * 1024 * 1024) return json(res, 413, { error: "reference image must be under 12 MB" });
+
+      const board = readDirectorBoard(upId);
+      if (!board) return json(res, 404, { error: "director board not found" });
+      // A freshly analysed board has no persisted asset production yet. The
+      // blueprint still defines its cast/world/objects, so derive rows from it
+      // and let the user upload a reference BEFORE Generate assets is clicked.
+      const state = assetStateForBoard(board);
+      const asset = findAsset(state, upAssetId);
+      if (!asset) return json(res, 404, { error: "no such asset on this board" });
+
+      const kind = DIRECTOR_ASSET_KIND_DIR[asset.type] || "objects";
+      const safeId = isSafe(asset.id) ? asset.id : "asset";
+      const dir = path.join(DIRECTOR_ASSETS_DIR, upId, kind, safeId);
+      fs.mkdirSync(dir, { recursive: true });
+
+      // Determine next version from existing files.
+      let next = 1;
+      try {
+        for (const file of fs.readdirSync(dir)) {
+          const version = directorAssetFileVersion(file);
+          if (version != null) next = Math.max(next, version + 1);
+        }
+      } catch { /* dir just created */ }
+
+      const ext = match[1] === "jpeg" ? "jpg" : match[1];
+      const file = next === 1 ? `reference.${ext}` : `reference_v${next}.${ext}`;
+      fs.writeFileSync(path.join(dir, file), buf);
+      const rel = `${upId}/${kind}/${safeId}/${file}`.replaceAll("\\", "/");
+
+      const now = new Date().toISOString();
+      const updatedAssets = (state.assets || []).map((a) => {
+        if (a.id !== upAssetId) return a;
+        return {
+          ...a,
+          reference: rel,
+          version: next,
+          status: "review",
+          error: null,
+          updatedAt: now,
+        };
+      });
+      board.assetProduction = {
+        ...state,
+        assets: updatedAssets,
+        updatedAt: now,
+      };
+      directorAssetWriteBoard(board);
+
+      // Refresh cached versioned view so the UI sees the upload immediately.
+      directorAssetVersionsCache.delete(upId);
+      return json(res, 200, { production: board.assetProduction, assetId: upAssetId, reference: rel, version: next });
+    }
+
+    // ----- Scene-level Reference Intelligence (Director storyboard) -----
+    // GET /api/director/boards/:id/reference-audit — audit every planned scene
+    // (and its shots) against the approved masters. Report only: nothing is
+    // written and no scene text is touched.
+    if (p.match(/^\/api\/director\/boards\/[^/]+\/reference-audit$/) && req.method === "GET") {
+      const id = decodeURIComponent(p.split("/")[4] || "");
+      const board = readDirectorBoard(id);
+      if (!board) return json(res, 404, { error: "director board not found" });
+      const assets = directorAssetWithVersions(id, getBoardAssetState(board)).assets || [];
+      const approvedMasters = assets.filter((a) => a && a.status === "approved" && a.reference);
+      const overridesFor = (scene) => scene?.reference_overrides;
+      const audit = auditSequenceReferences(board.scenes || [], approvedMasters, { overridesFor });
+      // Shots are audited against their own frame text; a shot with no
+      // decision of its own inherits the scene's.
+      const sceneByNumber = new Map((board.scenes || []).map((s) => [Number(s?.scene_number), s]));
+      audit.scenes.forEach((row) => {
+        const scene = sceneByNumber.get(Number(row.scene_number));
+        row.shots = auditSequenceReferences(scene?.shots || [], approvedMasters, {
+          overridesFor: (shot) => shot?.reference_overrides ?? scene?.reference_overrides,
+        }).scenes;
+      });
+      return json(res, 200, {
+        board_id: id,
+        audit,
+        assets: approvedMasters.map((a) => ({
+          id: String(a.id),
+          reference_id: String(a.reference_id || assetVersionId(a)),
+          name: String(a.name || ""),
+          type: String(a.type || ""),
+          version: Number(a.version) || 1,
+          category: classifyAsset(a),
+          reference: String(a.reference || "").replace(/\\/g, "/"),
+        })),
+      });
+    }
+
+    // PUT /api/director/boards/:id/scenes/:n/references — store the user's
+    // manual reference decisions for ONE planned scene. The decision list is
+    // replaced as a whole ({ approved: [assetId], removed: [assetId] }) and is
+    // carried to the migrated project by boardToScenario, so it reaches every
+    // later generate run.
+    if (p.match(/^\/api\/director\/boards\/[^/]+\/scenes\/\d+\/references$/) && req.method === "PUT") {
+      const id = decodeURIComponent(p.split("/")[4] || "");
+      const n = Number(p.split("/")[6]);
+      const board = readDirectorBoard(id);
+      if (!board) return json(res, 404, { error: "director board not found" });
+      const scene = (Array.isArray(board.scenes) ? board.scenes : []).find((s) => s && Number(s.scene_number) === n);
+      if (!scene) return json(res, 404, { error: `scene ${n} is not planned on this board` });
+      const body = await readJson(req).catch(() => null);
+      if (!body || typeof body !== "object" || Array.isArray(body)) {
+        return json(res, 400, { error: "body must be { approved: [assetId], removed: [assetId] }" });
+      }
+      const user = normalizeReferenceOverrides(body);
+      const approvedMasters = (directorAssetWithVersions(id, getBoardAssetState(board)).assets || [])
+        .filter((a) => a && a.status === "approved" && a.reference);
+      const known = new Set(approvedMasters.map((a) => String(a.id)));
+      const unknown = [...user.approved, ...user.removed].filter((assetId) => !known.has(assetId));
+      if (unknown.length) return json(res, 400, { error: `not an approved master on this board: ${unknown.join(", ")}` });
+      // An empty decision list removes the stored field (legacy board shape).
+      if (!user.approved.size && !user.removed.size) delete scene.reference_overrides;
+      else scene.reference_overrides = { approved: [...user.approved], removed: [...user.removed], updated_at: new Date().toISOString() };
+      writeDirectorBoard(board);
+      return json(res, 200, {
+        board_id: id,
+        scene_number: n,
+        overrides: scene.reference_overrides || { approved: [], removed: [] },
+        selection: selectSceneReferences(scene, approvedMasters, scene.reference_overrides),
+      });
+    }
+
+    const assetBoardMatch = p.match(/^\/api\/director\/boards\/([^/]+)\/assets\/(generate|approve|skip|regenerate)$/);
+    if (assetBoardMatch && req.method === "POST") {
+      const id = decodeURIComponent(assetBoardMatch[1]);
+      const action = assetBoardMatch[2];
+      const board = readDirectorBoard(id);
+      const body = (await readJson(req).catch(() => ({}))) || {};
+      let state = getBoardAssetState(board);
+      // A freshly analysed or manually extended board may have no persisted
+      // asset rows yet — derive them from the blueprint so EVERY action
+      // (generate / regenerate / approve / skip) sees the current cast. The
+      // signature check keeps already-rendered assets stable. Without this,
+      // per-asset "Save & regenerate" on a new entry 404s ("no such asset").
+      const assetSignature = blueprintAssetSignature(board.blueprint);
+      if (!state.assets.length || state.sourceSignature !== assetSignature) {
+        state = buildBoardAssetState(board.blueprint, state);
+      }
+
+      if (action === "generate" || action === "regenerate") {
+        const comfy = await directorComfyProbe();
+        if (!comfy.up) {
+          return json(res, 503, {
+            error: `ComfyUI is unavailable: ${comfy.error}. Start ComfyUI and retry asset generation.`,
+            production: state,
+          });
+        }
+      }
+
+      if (action === "generate") {
+        // Build once per bible version (the shared rebuild above already ran).
+        // Clicking twice must NOT reset a rendered-but-unapproved asset to
+        // pending or queue duplicate jobs.
+        if (state.jobs.some((j) => j && (j.status === "PENDING" || j.status === "PROCESSING"))) {
+          return json(res, 409, { error: "master asset renders are already queued — wait for them to finish", production: state });
+        }
+        const wanted = Array.isArray(body.ids) && body.ids.length
+          ? new Set(body.ids.map(String)) : null;
+        const wf = resolveImageWorkflow(String(body.workflow || "flux_text_image"), DEFAULT_IMAGE_WORKFLOW);
+        const targets = state.assets.filter((a) => {
+          if (wanted && !wanted.has(a.id)) return false;
+          if (wanted) return Boolean(String(a.prompt || "").trim()); // explicit retry
+          return a.status === "pending" || a.status === "no-prompt";
+        });
+        const noPrompt = targets.filter((a) => !String(a.prompt || "").trim()).map((a) => a.id);
+        const queueable = targets.filter((a) => String(a.prompt || "").trim());
+        if (!queueable.length && noPrompt.length) {
+          return json(res, 400, { error: `assets have no saved generation prompt: ${noPrompt.join(", ")}`, production: state });
+        }
+        const now = new Date().toISOString();
+        for (const a of queueable) {
+          state.jobs.push({
+            id: `dir_asset_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`,
+            asset_id: a.id,
+            kind: "master_reference",
+            status: "PENDING",
+            workflow: wf.id,
+            error: null,
+            created_at: now,
+            updated_at: now,
+            metadata: {},
+          });
+          a.status = "queued";
+          a.error = null;
+        }
+        state.status = queueable.length ? "generating" : state.status;
+        board.assetProduction = state;
+        directorAssetWriteBoard(board);
+        if (queueable.length) void directorAssetPumpJobs();
+        return json(res, 202, { production: state, queued: queueable.length, no_prompt: noPrompt });
+      }
+
+      if (action === "regenerate") {
+        const assetId = String(body.id || "");
+        if (!isValidAssetId(assetId)) return json(res, 400, { error: "invalid asset id" });
+        const asset = findAsset(state, assetId);
+        if (!asset) return json(res, 404, { error: "no such asset on this board" });
+        const prompt = String(body.prompt ?? asset.prompt ?? "").trim();
+        if (!prompt) return json(res, 400, { error: "a generation prompt is required" });
+        const wf = resolveImageWorkflow(String(body.workflow || asset.workflow || "flux_text_image"), DEFAULT_IMAGE_WORKFLOW);
+        asset.prompt = prompt; // explicit edit wins
+        asset.status = "queued";
+        asset.error = null;
+        const now = new Date().toISOString();
+        state.jobs.push({
+          id: `dir_asset_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`,
+          asset_id: asset.id, kind: "master_reference", status: "PENDING", workflow: wf.id,
+          error: null, created_at: now, updated_at: now, metadata: {},
+        });
+        state.status = "generating";
+        state.updatedAt = now;
+        board.assetProduction = state;
+        directorAssetWriteBoard(board);
+        void directorAssetPumpJobs();
+        return json(res, 202, { production: state });
+      }
+
+      if (action === "approve") {
+        const ids = Array.isArray(body.ids) && body.ids.length ? body.ids.map(String) : null;
+        // Version pins: the user picks WHICH render to approve in the version
+        // picker. Approval pins that exact file, so the project migration
+        // imports the approved image — never a newer regeneration. Every pin
+        // is validated against this board's own asset folder on disk; an
+        // invalid or missing file is ignored (the current render is approved).
+        const pins = {};
+        if (body.versions && typeof body.versions === "object") {
+          for (const [assetId, raw] of Object.entries(body.versions)) {
+            if (!isValidAssetId(assetId) || !raw || typeof raw !== "object") continue;
+            const asset = findAsset(state, assetId);
+            if (!asset) continue;
+            const reference = String(raw.reference || "").replace(/\\/g, "/").trim();
+            const parts = reference.split("/");
+            const kind = DIRECTOR_ASSET_KIND_DIR[asset.type] || "objects";
+            const safeId = isSafe(asset.id) ? asset.id : "asset";
+            if (parts.length !== 4 || parts[0] !== String(id) || parts[1] !== kind || parts[2] !== safeId
+              || !parts.every(isSafeSegment)) continue;
+            const absolute = path.resolve(DIRECTOR_ASSETS_DIR, ...parts);
+            if (!fs.existsSync(absolute) || !fs.statSync(absolute).isFile()) continue;
+            const version = Math.max(1, Math.floor(Number(raw.version) || 0))
+              || directorAssetFileVersion(reference);
+            if (!version) continue;
+            pins[assetId] = { reference, version };
+          }
+        }
+        // The saved prompt must match the approved pixels: adopting the
+        // pinned version's recorded prompt (when one was stored) keeps the
+        // text lock honest for the render the user approved. Done BEFORE the
+        // approval copies the rows, so the change is not lost.
+        if (Object.keys(pins).length) {
+          const versioned = directorAssetWithVersions(id, state);
+          for (const [assetId, pin] of Object.entries(pins)) {
+            const asset = findAsset(state, assetId);
+            if (!asset || !asset.reference || !["review", "approved"].includes(asset.status)) continue;
+            const row = (versioned.assets || []).find((a) => a.id === assetId);
+            const entry = (row?.image_versions || []).find((v) => v.version === pin.version);
+            if (entry && entry.prompt) asset.prompt = String(entry.prompt);
+          }
+        }
+        const result = approveAssets(state, ids, Object.keys(pins).length ? pins : null);
+        board.assetProduction = result.state;
+        // Approval (and approval changes) must reach the PLANNED scenes:
+        // every scene/shot bound to the asset — by bible id, asset id or an
+        // OLDER versioned reference id — is re-resolved onto the NEWLY
+        // approved render, so the storyboard (and the next migration)
+        // anchors the approved image without regenerating the plan.
+        let rebound = 0;
+        if (result.changed) {
+          try {
+            const versionedState = directorAssetWithVersions(id, result.state);
+            for (const scene of Array.isArray(board.scenes) ? board.scenes : []) {
+              if (!scene || scene.identity_free === true) continue;
+              const before = JSON.stringify(scene.asset_refs || null);
+              resolveSceneAssetRefs(scene, versionedState);
+              if (JSON.stringify(scene.asset_refs || null) !== before) rebound += 1;
+            }
+            if (rebound) {
+              console.log(`[director:${id}] approve: ${rebound} planned scene(s) re-bound to the newly approved master references`);
+            }
+          } catch (e) {
+            console.warn(`[director:${id}] approve scene re-bind failed: ${e && e.message ? e.message : e}`);
+          }
+        }
+        directorAssetWriteBoard(board);
+        // The versioned view is derived from asset.reference — a pin changed
+        // it, so the cache must not serve the pre-pin listing.
+        if (Object.keys(pins).length) directorAssetVersionsCache.delete(id);
+        return json(res, 200, { production: result.state, approved: result.changed, pinned: Object.keys(pins), scenes_rebound: rebound });
+      }
+
+      if (action === "skip") {
+        board.assetProduction = skipAssets(state);
+        directorAssetWriteBoard(board);
+        return json(res, 200, { production: board.assetProduction });
+      }
+
+      return json(res, 400, { error: "unknown asset action" });
+    }
     if (p.startsWith("/api/")) return json(res, 404, { error: "unknown route" });
     serveStatic(req, res, p === "/" ? "/index.html" : p);
   } catch (e) {
@@ -10475,5 +14761,7 @@ server.on("error", (e) => {
 server.listen(PORT, () => {
   console.log(`frontend server on http://localhost:${PORT}`);
   console.log(`[env] LLM_BASE=${process.env.LLM_BASE || "(not set)"} COMFY_BASE=${process.env.COMFY_BASE || "(not set)"}`);
+  // Resume any master-asset renders interrupted by a restart.
+  void directorAssetPumpJobs();
 });
 

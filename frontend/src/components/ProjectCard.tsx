@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { fmtRelative } from "../api";
+import { directorDisplayId, fmtRelative } from "../api";
 import type { DashboardProject } from "../types";
 import { IconDots, IconFilm, IconFolder, Spinner } from "./Icons";
 import SmoothImage from "./SmoothImage";
@@ -138,6 +138,14 @@ export default function ProjectCard({
 
       <div className="proj-body">
         <button className="proj-name" onClick={() => onOpen(project.name)} title={project.name}>
+          {project.director_board_id && (
+            <span
+              className="scenario-id director-id proj-director-id"
+              title={`Linked Director ${project.director_board_id}`}
+            >
+              {directorDisplayId(project.director_board_id)}
+            </span>
+          )}
           {project.name}
         </button>
         {project.description && <p className="proj-desc">{project.description}</p>}

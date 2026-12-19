@@ -40,11 +40,21 @@ export interface Beat {
   lyric_segment?: string;
   semantic_meaning?: string;
   visual_event?: string;
+  /** Approved Director master-image references linked to this beat. */
+  reference_images?: { asset_id?: string; reference_id?: string; version?: number; type?: "character" | "location" | "object" | string; path: string }[];
 }
 
 export interface Scenario {
   description?: string;
   character?: string;
+  /** Stable internal Director board key when this project was migrated from a Director. */
+  director_board_id?: string;
+  /** Director import: pass scene prompts to image generation without global prompt additions. */
+  directorPromptMode?: "verbatim";
+  // The user-typed project name ("Pyari billi"). The scenario identity (`name`
+  // in URLs/DB) is the SPACE-FREE internal key ("pyari_billi") — UI labels
+  // prefer this and fall back to the key when absent.
+  display_name?: string;
   referencePrompt: string;
   duration: number;
   sequence: Beat[];
@@ -112,6 +122,10 @@ export interface Scenario {
 
 export interface ScenarioInfo {
   name: string;
+  /** The user-typed project name ("Pyari billi") — `name` is the space-free
+   *  internal KEY ("pyari_billi") used for URLs/storage. UI labels prefer
+   *  this and fall back to the key. */
+  display_name?: string | null;
   isSequence: boolean;
   mtimeMs: number;
   favorite?: boolean;
@@ -123,6 +137,8 @@ export interface ScenarioInfo {
   folder_name?: string | null;
   /** Project kind from the projects table: VIDEO (default) or AUDIO (Create Song). */
   project_type?: string | null;
+  /** Durable link to an AI Story Director board (saved scenario config). */
+  director_board_id?: string | null;
 }
 
 export interface Run {
@@ -272,6 +288,8 @@ export interface DashboardProject {
   name: string;
   /** Integer id from the projects table (null when unavailable). */
   project_id: number | null;
+  /** Linked Director board from the saved config (null for independent projects). */
+  director_board_id?: string | null;
   /** Immutable storage folder (null when unknown — fall back to the slug). */
   folder_name: string | null;
   /** Project kind from the projects table: VIDEO (default) or AUDIO (Create Song). */

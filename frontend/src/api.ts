@@ -107,10 +107,11 @@ export const alertServiceError = async (
 // ---------------------------------------------------------------- auth
 export type { AuthUser } from "./types";
 
-export const me = async (): Promise<AuthUser> => {
+export const me = async (): Promise<AuthUser | null> => {
   const r = await fetch("/api/me");
-  if (!r.ok) throw new Error("unauthorized");
-  return r.json() as Promise<AuthUser>;
+  if (!r.ok) throw new Error(`session check failed (HTTP ${r.status})`);
+  const data = await r.json() as { user?: AuthUser | null };
+  return data?.user ?? null;
 };
 export const login = (username: string, password: string) =>
   fetch("/api/login", {
@@ -184,7 +185,7 @@ export const saveScenario = (name: string, config: Scenario) =>
     // must show the failure instead of closing as if the data was saved.
     const d = await r.json().catch(() => null);
     if (!r.ok) throw new Error(d?.error || `save failed (HTTP ${r.status})`);
-    return d as { ok: boolean; version: number | null; project_id: number | null; unchanged?: boolean; updated?: boolean };
+    return d as { ok: boolean; version: number | null; project_id: number | null; unchanged?: boolean; updated?: boolean; name?: string | null };
   });
 export const deleteScenario = (name: string) =>
   fetch(`/api/scenario/${name}`, { method: "DELETE" }).then((r) =>
@@ -352,9 +353,15 @@ export interface RunRequest {
   songModel?: string;
   /** Image generation mode for ref/keyframes ("flux" t2i | "flux_text_image" ref-anchored). */
   imageMode?: ImageMode;
+  /** Flux sampler steps override (the scenario's fluxSteps wins when omitted). */
+  fluxSteps?: number;
+  /** Render an optional ACE-Step instrumental bed under the final cut. */
+  musicBed?: boolean;
+  /** Skip LTX's refine sampler + latent upsampler for a faster, softer clip. */
+  fastVideo?: boolean;
 }
 
-export const startRun = (scenario: string, opts: { stitch?: boolean; engine?: Engine; format?: VideoFormat; regen?: RegenSpec | null; count?: number; mode?: "dialogue" | "song"; beats?: string; skipTts?: boolean; skipLipsync?: boolean; noStitch?: boolean; noDialogue?: boolean; chain?: boolean; lipsync?: string; songModel?: string; imageMode?: ImageMode } = {}) =>
+export const startRun = (scenario: string, opts: { stitch?: boolean; engine?: Engine; format?: VideoFormat; regen?: RegenSpec | null; count?: number; mode?: "dialogue" | "song"; beats?: string; skipTts?: boolean; skipLipsync?: boolean; noStitch?: boolean; noDialogue?: boolean; chain?: boolean; lipsync?: string; songModel?: string; imageMode?: ImageMode; fluxSteps?: number; musicBed?: boolean; fastVideo?: boolean } = {}) =>
   fetch("/api/runs", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -375,6 +382,9 @@ export const startRun = (scenario: string, opts: { stitch?: boolean; engine?: En
         lipsync: opts.lipsync,
         songModel: opts.songModel,
       imageMode: opts.imageMode,
+      fluxSteps: opts.fluxSteps,
+      musicBed: opts.musicBed,
+      fastVideo: opts.fastVideo,
     }),
   }).then((r) => r.json() as Promise<{ id: string; folder?: string; error?: string }>);
 
@@ -514,7 +524,7 @@ export const estimateSongLength = (lyrics: string, presetId?: string, language?:
     if (!r.ok) throw new Error(d?.error || `estimate failed (HTTP ${r.status})`);
     return d as SongEstimate;
   });
-// Ask the local LLM to read a story (+ genre/language) and suggest the exact
+// Ask the local LLM to read a story (+ language) and suggest the exact
 // video target duration in seconds. Falls back to a local heuristic
 // server-side when the LLM is offline — never rejects for a missing LLM,
 // the `source` field tells which path answered.
@@ -523,7 +533,7 @@ export interface DirectorEstimate {
   reasoning?: string;
   source: "llm" | "heuristic";
 }
-export const estimateDirectorLength = (story: string, opts?: { title?: string; genre?: string; language?: string; sceneSeconds?: number }) =>
+export const estimateDirectorLength = (story: string, opts?: { title?: string; language?: string; sceneSeconds?: number }) =>
   fetch("/api/director-estimate", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -533,7 +543,7 @@ export const estimateDirectorLength = (story: string, opts?: { title?: string; g
     if (!r.ok) throw new Error(d?.error || `estimate failed (HTTP ${r.status})`);
     return d as DirectorEstimate;
   });
-// Ask the local LLM to read a story/lyrics (+ title/genre/style/language) and
+// Ask the local LLM to read a story/lyrics (+ title/language) and
 // draft Additional director instructions. Stateless — the caller fills its
 // textarea with the result. Rejects when the LLM is offline (no heuristic
 // fallback for free-form text); the `source` field tells which path answered.
@@ -542,7 +552,7 @@ export interface DirectorInstructionsSuggestion {
   reasoning?: string;
   source: "llm";
 }
-export const suggestDirectorInstructions = (story: string, opts?: { title?: string; genre?: string; visualStyle?: string; language?: string; existing?: string }) =>
+export const suggestDirectorInstructions = (story: string, opts?: { title?: string; language?: string; existing?: string }) =>
   fetch("/api/director-instructions", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -568,7 +578,6 @@ export interface DirectorSongAnalysis {
   mood: string;
   structure: string;
   narrationStyle: string;
-  visualStyle: string;
   educationalFocus: string;
   segments: DirectorSongSegment[];
   source: "llm" | "heuristic";
@@ -582,7 +591,6 @@ export interface DirectorSongAnalysis {
 export const analyzeSong = (opts: {
   title: string;
   lyrics: string;
-  genre: string;
   language: string;
   durationSeconds: number;
   file?: string;
@@ -601,6 +609,12 @@ export const analyzeSong = (opts: {
 export const comfyStatus = () => get<ComfyStatus>("/api/comfy");
 export const listOutputs = (scenario: string) =>
   get<OutputsInfo>(`/api/outputs?scenario=${scenario}`);
+
+// Delete only the generated keyframe images + clip videos for these beats.
+// The saved project prompts and reference/final media are left untouched.
+export const deleteBeatMedia = (scenario: string, beats: number[]) =>
+  post<{ ok: boolean; deleted: { keyframes: number; clips: number }; outputs: OutputsInfo }>(
+    "/api/outputs/delete-beats", { scenario, beats });
 
 // Home dashboard + combined service health (real data, no mocks).
 export const getDashboard = () =>
@@ -911,6 +925,7 @@ export const listProjectAssets = (name: string, version?: number, mode?: "effect
 export interface DirectorInput {
   title: string;
   story: string;
+  analyzerType?: string;
   language: string;
   /**
    * The language of the SOURCE TEXT for the meaning analysis
@@ -918,16 +933,7 @@ export interface DirectorInput {
    * (the spoken language): a Hindi story can be narrated in English.
    */
   semanticsLanguage?: string;
-  genre: string;
-  genreCustom?: string;
-  visualStyle: string;
-  styleCustom?: string;
-  /**
-   * Master Prompt: auto-filled from the visual-style preset on style change,
-   * freely editable — a non-empty value becomes THE style lock appended to
-   * every image prompt (wins over the preset/custom text).
-   */
-  masterPrompt?: string;
+  directorTemplate?: string;
   targetSeconds: number;
   sceneSeconds: number;
   aspectRatio: string;
@@ -942,6 +948,8 @@ export interface DirectorInput {
   song?: DirectorSong | null;
   /** Optional narration/dialogue source; provides transcript/context without activating music-video rules. */
   sourceAudio?: DirectorSong | null;
+  /** The audio uploaded for the WhisperX analysis (Audio Upload tab). */
+  whisperxAudio?: DirectorSong | null;
   songAnalysis?: DirectorSongAnalysis | null;
 }
 
@@ -990,12 +998,20 @@ export interface DirectorScene {
   story_beat: string;
   duration_seconds: number;
   characters: string[];
+  /** Approved master asset IDs resolved after planning; no descriptions stored here. */
+  asset_refs?: { characters: string[]; locations: string[]; objects: string[] };
+  asset_reference_issues?: string[];
+  /** Canonical bible object ids visible in this scene. */
+  objects?: string[];
   location: string;
   time_of_day: string;
   action: string;
+  motion?: string;
   emotion: string;
   expression: string;
   body_language: string;
+  /** Exact source narration assigned to this scene, when the input is narrated. */
+  narration?: string;
   camera: { shot_type: string; angle: string; movement: string };
   lighting: string;
   environment: string;
@@ -1052,6 +1068,11 @@ export interface DirectorShot {
   semantic_meaning?: string;
   visual_event?: string;
   characters: string[];
+  /** Approved master asset IDs resolved after planning; no descriptions stored here. */
+  asset_refs?: { characters: string[]; locations: string[]; objects: string[] };
+  asset_reference_issues?: string[];
+  /** Canonical bible object ids visible in this shot. */
+  objects?: string[];
   // Intelligent Director direction (optional; absent on legacy shots).
   characters_detailed?: {
     character_id: string;
@@ -1067,6 +1088,7 @@ export interface DirectorShot {
   location: string;
   time_of_day?: string;
   action: string;
+  motion?: string;
   emotion?: string;
   expression?: string;
   body_language?: string;
@@ -1087,6 +1109,70 @@ export interface DirectorShot {
   continuity_required?: boolean;
   reference_source?: string;
   continuity_refs?: string[];
+  // --- KVP-based Prompt Architecture (Sanskriti AI Studio) ---
+  // Image generation KVP (7 keys). Stored on the shot so each beat carries
+  // its own authored keyframe specification alongside the legacy string prompt.
+  image_kvp?: ImageKVP;
+  // Video generation KVP (6 keys). Motion-only: never restates looks/style.
+  video_kvp?: VideoKVP;
+  // Conflict report between image & video KVP (computed server-side, stored on approve).
+  kvp_conflict_report?: KVPConflictReport;
+}
+
+/** Image Generation KVP — 7 keys describing the keyframe (static image). */
+export interface ImageKVP {
+  action: string;
+  emotion: string;
+  expression: string;
+  bodyLanguage: string;
+  setting: string;
+  lighting: string;
+  camera: string;
+}
+
+/** Video Generation KVP — 6 keys describing motion over time (i2v clip). */
+export interface VideoKVP {
+  characterMotion: string;
+  environmentMotion: string;
+  lightingAnimation: string;
+  facialAnimation: string;
+  bodyMotion: string;
+  cameraMotion: string;
+}
+
+/** Conflict detection result between image and video KVP. */
+export interface KVPConflictReport {
+  conflicts: string[];
+  severity: "low" | "medium" | "high";
+  resolved: boolean;
+}
+
+/** KVP key labels for the UI. */
+export const IMAGE_KVP_LABELS: Record<string, string> = {
+  action: "Action",
+  emotion: "Emotion",
+  expression: "Expression",
+  bodyLanguage: "Body Language",
+  setting: "Setting",
+  lighting: "Lighting",
+  camera: "Camera",
+};
+
+export const VIDEO_KVP_LABELS: Record<string, string> = {
+  characterMotion: "Character Motion",
+  environmentMotion: "Environment Motion",
+  lightingAnimation: "Lighting Animation",
+  facialAnimation: "Facial Animation",
+  bodyMotion: "Body Motion",
+  cameraMotion: "Camera Motion",
+};
+
+export function emptyImageKVP(): ImageKVP {
+  return { action: "", emotion: "", expression: "", bodyLanguage: "", setting: "", lighting: "", camera: "" };
+}
+
+export function emptyVideoKVP(): VideoKVP {
+  return { characterMotion: "", environmentMotion: "", lightingAnimation: "", facialAnimation: "", bodyMotion: "", cameraMotion: "" };
 }
 
 export interface DirectorBoard {
@@ -1099,16 +1185,33 @@ export interface DirectorBoard {
     characters: Record<string, unknown>[];
     locations: Record<string, unknown>[];
     objects: Record<string, unknown>[];
+    creatures: Record<string, unknown>[];
     beats: { n: number; title: string; summary: string }[];
     lyric_lines?: { lyric_line_id: number; lyric_text: string; semantic_analysis?: string; visual_complexity?: string; planned_shots?: number }[];
   } | null;
   scenes: DirectorScene[];
+  scenePlanningMetrics?: {
+    updatedAt?: string;
+    batches: {
+      from: number;
+      requested: number;
+      received: number;
+      accepted: number;
+      attempts: { attempt: number; startedAt: string; durationMs: number; outcome: "success" | "failed"; requestedScenes: number }[];
+      preparationMs: number;
+      llmMs: number;
+      postLlmMs: number;
+      totalMs: number;
+      recordedAt: string;
+    }[];
+  };
   audioTimeline?: DirectorAudioTimeline;
   sceneCount: number;
-  styleLock?: string;
   scenarioName?: string | null;
   /** Approved storyboard -> generated project link (integer projects id). */
   project_id?: number | null;
+  /** Director stages intentionally carried into a new project from another board. */
+  processedTabs?: string[];
   // Scenes already migrated into scenarioName (partial-migration flow).
   migratedScenes?: number | null;
   error?: string | null;
@@ -1119,6 +1222,9 @@ export interface DirectorBoard {
   // summary, lyric semantics, coverage snapshots). Optional; scenes stay the
   // executable source of truth.
   storyPlan?: Record<string, unknown> | null;
+  // Reviewed WhisperX lyric timeline (Story / Song). The transcript only
+  // supplies timing — `lines[].lyric_text` is always the user's own lyric.
+  lyric_timeline?: LyricTimeline | null;
   createdAt?: string | null;
   updatedAt?: string | null;
 }
@@ -1193,13 +1299,17 @@ export interface DirectorBoardMeta {
   updatedAt?: string | null;
   /** Card fields for the Saved Storyboards grid (null on old boards). */
   createdAt?: string | null;
-  genre?: string | null;
-  visualStyle?: string | null;
   language?: string | null;
   aspectRatio?: string | null;
   targetSeconds?: number | null;
   logline?: string | null;
 }
+
+/** Compact display label for the stable internal Director board key. */
+export const directorDisplayId = (id: string) => {
+  const match = String(id || "").match(/^DIRECTOR_(\d+)$/i);
+  return match ? `D${match[1]}` : String(id || "");
+};
 
 const directorOk = <T,>(label: string) => (r: Response) =>
   r.ok
@@ -1219,6 +1329,101 @@ export const directorBoards = () =>
 
 export const directorBoard = (id: string) =>
   get<DirectorBoard>(`/api/director/boards/${encodeURIComponent(id)}`);
+
+// ---------------------------------------------------------------------------
+// Pre-approval storyboard coverage / validation (Storyboard Planner 2.0).
+// The two GET views are read-only audits derived from the LIVE board on the
+// server; nothing here may mutate the board or approve it. The POST is an
+// EXPLICIT repair: it persists a repaired board, so the UI must reload the
+// board AND re-run both audits before Approve becomes available again.
+// ---------------------------------------------------------------------------
+export interface DirectorCoverageWindow {
+  id?: string;
+  lineId?: number | null;
+  start?: number;
+  end?: number;
+  from?: number;
+  to?: number;
+  seconds?: number;
+  scene?: number;
+  label?: string;
+  intentional?: boolean;
+}
+export interface DirectorStoryboardCoverage {
+  timingAuthority?: string;
+  approved?: boolean;
+  available?: boolean;
+  /** Full audio/story duration the board is audited against (seconds). */
+  totalAudioDuration?: number;
+  /** Seconds actually covered by merged scene windows. */
+  plannedDuration?: number;
+  unplannedDuration?: number;
+  durationCoveragePercent?: number;
+  /** Source-unit (lyric/narrative/instrumental/ending) coverage percentage. */
+  coveragePercent?: number;
+  complete?: boolean;
+  sceneCount?: number;
+  shotCount?: number;
+  gaps?: DirectorCoverageWindow[];
+  overlaps?: DirectorCoverageWindow[];
+  intentionalGaps?: DirectorCoverageWindow[];
+  uncoveredLyricEvents?: DirectorCoverageWindow[];
+  uncoveredNarrativeEvents?: DirectorCoverageWindow[];
+  continuityWarnings?: string[];
+  endingCovered?: boolean;
+  note?: string;
+  /** Exact clock bounds reported by the audit (seconds); null when absent.
+   * The UI only falls back to the board's own scene windows when these are
+   * missing — it never fills in a fabricated bound. */
+  firstStart?: number | null;
+  lastEnd?: number | null;
+  exactCoverage?: boolean;
+}
+export interface DirectorApprovalIssue {
+  code: string;
+  message: string;
+}
+export interface DirectorStoryboardValidation {
+  canApprove: boolean;
+  errors: DirectorApprovalIssue[];
+  warnings?: DirectorApprovalIssue[];
+  checks?: Record<string, boolean>;
+  coverage?: DirectorStoryboardCoverage | null;
+  /** Issues above are mapped to their scenes (per-scene issue list). */
+  per_scene_issues?: Record<string, unknown> | null;
+}
+export interface DirectorStoryboardCoverageResponse {
+  board_id: string;
+  coverage: DirectorStoryboardCoverage;
+  readOnly: true;
+}
+export interface DirectorStoryboardValidationResponse {
+  board_id: string;
+  validation: DirectorStoryboardValidation;
+  readOnly: true;
+}
+export interface DirectorStoryboardRepairResponse {
+  board_id: string;
+  board: DirectorBoard;
+  /** Human-readable changes applied by the server's coverage repair. */
+  repairs: string[];
+  /** True only when the repair succeeded AND the fresh validation can approve. */
+  repaired: boolean;
+  /** Remaining unresolved issue rows reported after the repair. */
+  remaining: string[];
+  validation: DirectorStoryboardValidation;
+  /** Fresh audit of the persisted board (optional, best effort). */
+  coverage?: DirectorStoryboardCoverage;
+}
+export const directorStoryboardCoverage = (id: string) =>
+  get<DirectorStoryboardCoverageResponse>(
+    `/api/director/boards/${encodeURIComponent(id)}/storyboard/coverage`);
+export const directorStoryboardValidate = (id: string) =>
+  get<DirectorStoryboardValidationResponse>(
+    `/api/director/boards/${encodeURIComponent(id)}/storyboard/validate`);
+export const directorStoryboardRepair = (id: string) =>
+  post<DirectorStoryboardRepairResponse>(
+    `/api/director/boards/${encodeURIComponent(id)}/storyboard/repair`, {});
 
 export const directorAudioTimeline = (id: string) =>
   get<DirectorAudioTimeline>(`/api/director/boards/${encodeURIComponent(id)}/timeline`);
@@ -1268,6 +1473,19 @@ export interface DirectorPromptOptimize {
 export const directorOptimizePrompt = (prompt: string, title?: string) =>
   post<DirectorPromptOptimize>("/api/director/optimize-prompt", { prompt, ...(title ? { title } : {}) });
 
+// Optimize the full Director prompt (system + user) as a dry-run preview —
+// nothing is saved or sent to the planner.
+export interface DirectorPromptOptimizeFull {
+  optimized: string;
+  tokens: { original: number; optimized: number };
+  chars: { original: number; optimized: number };
+  reductionPct: number;
+  savings: number;
+  usage?: { prompt_tokens: number | null; completion_tokens: number | null } | null;
+}
+export const directorOptimizeFullPrompt = (body: { system: string; user: string; title?: string }) =>
+  post<DirectorPromptOptimizeFull>("/api/director/optimize-full-prompt", body);
+
 export const directorScenes = (id: string, count?: number, signal?: AbortSignal) =>
   fetch(`/api/director/boards/${encodeURIComponent(id)}/scenes`, {
     method: "POST",
@@ -1313,61 +1531,51 @@ export interface DirectorLive {
   batchFrom?: number | null;
   batchTo?: number | null;
   startedAt?: number;
+  elapsedMs?: number;
+  llmElapsedMs?: number | null;
+  currentAttempt?: number | null;
+  llmAttempts?: { attempt: number; durationMs: number }[];
   chars?: number;
+  /** True while a thinking model streams reasoning_content and no content token has arrived yet. */
+  thinking?: boolean;
+  /** Server-trimmed tail of the thinking buffer — shown while `thinking`. */
+  reasoning?: string;
   scenes: DirectorLiveScene[];
   tail: string;
 }
 export const directorLive = (id: string) =>
   get<DirectorLive>(`/api/director/boards/${encodeURIComponent(id)}/live`);
 
-// Intelligent Director: Lyric Coverage Map (read-only) — every lyric line
-// with its meaningful phrases, assigned scenes/shots and coverage status.
-export interface DirectorCoveragePhrase {
-  text: string;
-  meaning: string;
-  startMs: number | null;
-  endMs: number | null;
-  coveredByShot: boolean;
-  coverage: "covered" | "uncovered";
-  sceneIds: (number | string)[];
-  shotIds: string[];
+export interface DirectorPromptSettingsRule {
+  id: string;
+  scope: "director" | "kids" | "documentary";
+  title: string;
+  description: string;
+  defaultEnabled: boolean;
+  defaultText: string;
 }
-export interface DirectorCoverageLine {
-  lyric_line_id: number;
-  lyric_text: string;
-  phrases: DirectorCoveragePhrase[];
-  status: "covered" | "partial" | "uncovered" | "empty";
+export interface DirectorPromptSettings {
+  rules: Record<string, { enabled: boolean; text: string }>;
+  custom: { enabled: boolean; text: string };
 }
-export interface DirectorCoverage {
-  board_id: string;
-  lines: DirectorCoverageLine[];
-  summary: { totalPhrases: number; coveredPhrases: number; pct: number };
+export interface DirectorPromptSettingsResponse {
+  catalog: DirectorPromptSettingsRule[];
+  settings: DirectorPromptSettings;
+  appendedText: string;
+  appendedTextByWorkflow: Record<"director" | "kids" | "documentary", string>;
 }
-export const directorCoverage = (id: string) =>
-  get<DirectorCoverage>(`/api/director/boards/${encodeURIComponent(id)}/coverage`);
-
-// Intelligent Director: quality-control validation pass (read-only) — 0–100
-// rule-based score with breakdown, actionable issues, continuity findings and
-// the structural story-board gate.
-export interface DirectorValidation {
-  board_id: string;
-  score: number;
-  breakdown: {
-    lyricCoverage: number;
-    actionClarity: number;
-    continuity: number;
-    timing: number;
-    promptCompleteness: number;
-  };
-  issues: string[];
-  coverage: { totalPhrases: number; coveredPhrases: number; pct: number };
-  errors: string[];
-  warnings: string[];
-  continuity: string[];
-  genreNote: string;
-}
-export const directorValidate = (id: string) =>
-  get<DirectorValidation>(`/api/director/boards/${encodeURIComponent(id)}/validate`);
+export const getDirectorPromptSettings = () =>
+  get<DirectorPromptSettingsResponse>("/api/settings/director-prompts");
+export const saveDirectorPromptSettings = async (settings: DirectorPromptSettings) => {
+  const r = await fetch("/api/settings/director-prompts", {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(settings),
+  });
+  const d = await r.json().catch(() => null);
+  if (!r.ok) throw new Error(d?.error || `request failed (HTTP ${r.status})`);
+  return d as DirectorPromptSettingsResponse;
+};
 
 // ---------------------------------------------------------------------------
 // The MEANING-AWARE semantic analysis (lib/semantics.mjs).
@@ -1390,83 +1598,582 @@ export interface DirectorSemanticLine {
   beats: { start_seconds: number; end_seconds: number; action: string; estimated?: boolean }[];
   warnings: string[];
 }
-export interface DirectorSemantics {
+
+// ---- WhisperX lyric timeline (Story / Song) ------------------------------
+// The import is ANNOTATIVE: WhisperX supplies MEASURED timing, the user's own
+// lyric text stays authoritative (`lines[].lyric_text`) and `heard_text` keeps
+// what the transcript actually recognized. Stored on the board JSON, so it
+// survives reloads and feeds the existing scene planner.
+export interface LyricWordTiming {
+  word_index: number;
+  word: string;
+  start_seconds: number;
+  end_seconds: number;
+  confidence: number | null;
+  timing: "measured" | "estimated";
+}
+export interface LyricTimelineLine {
+  line_id: number;
+  lyric_text: string;
+  language: string;
+  start_seconds: number | null;
+  end_seconds: number | null;
+  timing: "measured" | "estimated" | "manual" | "unknown";
+  match: "whisperx" | "estimated" | "manual";
+  heard_text: string;
+  match_score: number;
+  confidence: number | null;
+  low_confidence: boolean;
+  occurrence: number;
+  edited?: boolean;
+  manual?: boolean;
+  ai_corrected?: boolean;
+  ai_match_confidence?: number;
+  words: LyricWordTiming[];
+}
+export interface LyricPhrase {
+  line_id: number;
+  phrase_index: number;
+  text: string;
+  start_seconds: number | null;
+  end_seconds: number | null;
+  timing: string;
+  occurrence: number;
+}
+export interface LyricActionItem {
+  line_id: number;
+  lyric: string;
+  heard_text: string;
+  occurrence: number;
+  start_seconds: number | null;
+  end_seconds: number | null;
+  timing: string;
+  kind: string;
+  meaning: string;
+  action: string;
+  body_part: string;
+  grounded: boolean;
+  camera: Record<string, unknown> | null;
+  beats: unknown[];
+  scene_number: number | null;
+  shot_id: string | null;
+}
+export interface LyricTimelineGap {
+  after_segment: number;
+  start_seconds: number;
+  end_seconds: number;
+  seconds: number;
+  reason: string;
+}
+export interface LyricTimelineValidation {
+  ok: boolean;
+  errors: string[];
+  warnings: string[];
+  stats: Record<string, number>;
+}
+export interface LyricTimeline {
+  schema_version: number;
+  language: string;
+  duration_seconds: number;
+  source: string;
+  imported_at?: string;
+  corrected_at?: string;
+  /** The REAL voice-activity rows the analysis measured (never transcript words). */
+  vocal_activity?: {
+    status: string;
+    method: string;
+    measured?: boolean;
+    voice_detectable?: boolean;
+    note?: string;
+    segments: { start: number; end: number; activity: string }[];
+  };
+  whisper: {
+    stats: Record<string, number>;
+    gaps: LyricTimelineGap[];
+    segments: { segment_index: number; start_seconds: number; end_seconds: number; text: string; instrumental: boolean; words: LyricWordTiming[] }[];
+  };
+  lines: LyricTimelineLine[];
+  phrases: LyricPhrase[];
+  actions: LyricActionItem[];
+  scene_map: {
+    line_id: number; start_seconds: number | null; end_seconds: number | null;
+    scene_number: number | null; shot_id: string | null;
+    /** Every scene the window touches (>1 = the cut runs through the words). */
+    scene_numbers?: number[]; crosses_scenes?: boolean;
+  }[];
+  warnings: string[];
+  stats: Record<string, number>;
+  validation?: LyricTimelineValidation;
+}
+export interface LyricTimelineResponse {
   board_id: string;
+  timeline: LyricTimeline | null;
+  lyric_lines: { lyric_line_id: number; lyric_text: string }[];
+  /** The board's saved authoritative/original lyrics (Method B) — empty until saved. */
+  original_lyrics?: string;
+  /** The stored windows no longer cover the board's current lines (re-import). */
+  stale?: boolean;
+  duration_seconds: number;
+  validation: LyricTimelineValidation;
+}
+export interface LyricCorrection {
+  line_id: number;
+  start_seconds?: number | null;
+  end_seconds?: number | null;
+  lyric_text?: string;
+}
+export const directorLyricTimeline = (id: string) =>
+  get<LyricTimelineResponse>(`/api/director/boards/${encodeURIComponent(id)}/lyric-timeline`);
+export const importWhisperTimeline = (id: string, whisper: unknown, language?: string) =>
+  post<{ board_id: string; timeline: LyricTimeline; master?: MasterTimeline | null; stale?: boolean; validation: LyricTimelineValidation; warnings: string[]; export?: { folder: string; run_folder: string } }>(
+    `/api/director/boards/${encodeURIComponent(id)}/whisper-import`,
+    { whisper, ...(language ? { language } : {}) },
+  );
+export const saveLyricCorrections = (id: string, corrections: LyricCorrection[], segmentCorrections?: MasterSegmentCorrection[]) =>
+  fetch(`/api/director/boards/${encodeURIComponent(id)}/lyric-timeline`, {
+    method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ corrections, ...(segmentCorrections ? { segment_corrections: segmentCorrections } : {}) }),
+  }).then(directorOk<{ board_id: string; timeline: LyricTimeline; master?: MasterTimeline | null; clips?: MasterTimelineClip[] | null; stale?: boolean; validation: LyricTimelineValidation }>("lyric correction save failed"));
+export const aiCorrectLyricTimeline = (id: string) =>
+  fetch(`/api/director/boards/${encodeURIComponent(id)}/lyric-timeline/ai-correct`, { method: "POST" })
+    .then(directorOk<{ board_id: string; corrected: number; needs_review: { line_id: number; occurrence?: number; reason: string }[]; timeline?: LyricTimeline; message?: string; export?: { folder: string; run_folder: string } }>("AI lyric correction failed"));
+
+// ---- Master timeline (audio-aligned chronological segments) --------------
+// DERIVED from the lyric timeline + vocal-activity rows: one chronological
+// segment list covering the WHOLE song (instrumental / singing / dialogue /
+// mixed / unknown), with repeats, Song Director assignments and 3–5 s clip
+// windows. The timing source of truth is the MEASURED alignment — nothing is
+// invented here.
+export type MasterSegmentType = "instrumental" | "singing" | "dialogue" | "mixed" | "unknown";
+export interface MasterWordTiming {
+  word: string;
+  start_seconds: number | null;
+  end_seconds: number | null;
+  confidence: number | null;
+  timing: string;
+}
+export interface MasterSegment {
+  segment_id: string;
+  segment_index: number;
+  type: MasterSegmentType;
+  start_seconds: number;
+  end_seconds: number;
+  duration_seconds: number;
+  lyric_line_id: number | null;
+  lyric_text: string;
+  heard_text: string;
+  words: MasterWordTiming[];
+  timing_source: string;
+  confidence: number | null;
+  low_confidence: boolean;
+  review_status: string;
+  character_id: string;
+  speaker: string;
+  speaker_source: string;
+  action: string;
+  expression: string;
+  location: string;
+  props: string[];
+  style_refs: string[];
+  camera: { shot_type: string; angle: string; movement: string; rationale: string } | null;
+  occurrence: number;
+  repeat_group: string | null;
+  scene_clip_ids: string[];
+  notes: string[];
+}
+export interface MasterTimelineAction {
+  segment_id: string;
+  action: string;
+  expression: string;
+  character_id: string;
+  absolute_start: number;
+  absolute_end: number;
+  clip_relative_start: number;
+  clip_relative_end: number;
+}
+export interface MasterTimelineClip {
+  clip_id: string;
+  start_seconds: number;
+  end_seconds: number;
+  duration_seconds: number;
+  kind: MasterSegmentType;
+  segment_ids: string[];
+  lyric_text: string;
+  character_id: string;
+  actions: MasterTimelineAction[];
+  flags: string[];
+}
+export interface MasterTimelineRepeat {
+  group: string;
+  lines: { line_id: number | null; occurrence: number; start_seconds: number; end_seconds: number; lyric_text: string }[];
+  occurrences: number;
+}
+export interface MasterTimeline {
+  schema_version: number;
+  duration_seconds: number;
   language: string;
   source: string;
-  warning?: string;
-  lines: DirectorSemanticLine[];
-  issues: string[];
-  attached?: number;
-  repaired?: number;
+  activity: {
+    status: string;
+    method: string;
+    measured: boolean;
+    voice_detectable: boolean;
+    note: string;
+    segments: { start: number; end: number; activity: string }[];
+  };
+  segments: MasterSegment[];
+  repeats: MasterTimelineRepeat[];
+  stats: Record<string, number | Record<string, number>>;
+  warnings: string[];
+  corrections?: MasterSegmentCorrection[];
+  approved?: string;
+  approval_released?: boolean;
+  validation: LyricTimelineValidation;
+  clips?: MasterTimelineClip[];
 }
-export const directorSemantics = (id: string) =>
-  get<DirectorSemantics>(`/api/director/boards/${encodeURIComponent(id)}/semantics`);
-export const directorAnalyzeSemantics = (id: string, body: { useModel?: boolean; language?: string } = {}) =>
-  post<DirectorSemantics>(`/api/director/boards/${encodeURIComponent(id)}/semantics`, body);
+export interface MasterSegmentCorrection {
+  segment_id: string;
+  start_seconds?: number | null;
+  end_seconds?: number | null;
+  type?: MasterSegmentType;
+  character_id?: string;
+  action?: string;
+  expression?: string;
+  location?: string;
+  lyric_text?: string;
+}
+export interface MasterTimelineResponse extends LyricTimelineResponse {
+  master: MasterTimeline | null;
+  director_segments?: DirectorSegmentsExport | null;
+  director_segments_error?: string | null;
+  segment_types: MasterSegmentType[];
+  clip_bounds: { min: number; max: number };
+  characters: { character_id: string; name: string; visual_identity_prompt: string }[];
+  /** The board's uploaded WAV, served back for the sync'd audio player. */
+  whisperx_audio_url: string | null;
+}
+export interface DirectorSegmentsExport {
+  schema_version: number;
+  source: "whisperx";
+  target_seconds: { min: number; max: number; ideal: number };
+  transcript: string;
+  text_preserved: boolean;
+  validation: { ok: boolean; errors: string[]; segment_count: number; text_preserved: boolean };
+  segments: {
+    segment_id: string;
+    start_seconds: number;
+    end_seconds: number;
+    duration_seconds: number;
+    text: string;
+    cut_note: string;
+    words: Array<Record<string, unknown> & { word: string; start_seconds: number; end_seconds: number; segment_id: string }>;
+  }[];
+}
+export const directorMasterTimeline = (id: string) =>
+  get<MasterTimelineResponse>(`/api/director/boards/${encodeURIComponent(id)}/master-timeline`);
+export const saveMasterCorrections = (id: string, segmentCorrections: MasterSegmentCorrection[], opts: { unlock?: boolean } = {}) =>
+  fetch(`/api/director/boards/${encodeURIComponent(id)}/master-timeline`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ corrections: [], segment_corrections: segmentCorrections, ...(opts.unlock ? { unlock: true } : {}) }),
+  }).then(directorOk<{ board_id: string; timeline: LyricTimeline; master: MasterTimeline | null; clips: MasterTimelineClip[] | null; stale?: boolean; validation: LyricTimelineValidation }>("master correction save failed"));
+export const approveMasterTimeline = (id: string) =>
+  post<{ board_id: string; approved: boolean; approved_at: string; master: MasterTimeline; clips: MasterTimelineClip[] }>(
+    `/api/director/boards/${encodeURIComponent(id)}/master-timeline/approve`,
+    {},
+  );
+export const unlockMasterTimeline = (id: string) =>
+  post<{ board_id: string; approved: boolean; master: MasterTimeline }>(
+    `/api/director/boards/${encodeURIComponent(id)}/master-timeline/unlock`,
+    {},
+  );
+export const generateMasterTimelineClips = (id: string) =>
+  post<{ name: string; config: Scenario; clips: MasterTimelineClip[]; clip_count: number; note: string }>(
+    `/api/director/boards/${encodeURIComponent(id)}/master-timeline/generate`,
+    {},
+  );
+/** The board's uploaded audio (streamed) — the player's src when no local file. */
+export const directorBoardAudioUrl = (id: string) =>
+  `/api/director/boards/${encodeURIComponent(id)}/audio-file`;
+
+// ---------------------------------------------------------------------------
+// Synchronized Audio-Visual Timeline (18 tracks — the Sanskriti AI Studio
+// master AV timeline ported to the Kids Director; lip-sync is intentionally
+// absent everywhere). The original uploaded audio is the ONLY clock.
+// ---------------------------------------------------------------------------
+export interface AVTimelineClock {
+  masterAudioId: string;
+  masterAudioFilename: string;
+  audioDurationSec: number;
+  sampleRateHz: number;
+  channels: number;
+  frameRate: number;
+  bpm: number;
+  totalBeats: number;
+  beatPositionsSec: number[] | null;
+}
+export interface AVTimelineTrack {
+  id: string;
+  index: number;
+  name: string;
+  color: string;
+  visible: boolean;
+  locked: boolean;
+  collapsed: boolean;
+}
+export interface AVTimelineEvent {
+  id: string;
+  productionId: string;
+  trackId: string;
+  startSec: number;
+  endSec: number;
+  startFrame: number;
+  endFrame: number;
+  startSample: number;
+  endSample: number;
+  eventType: string;
+  label: string;
+  description: string;
+  sourceRef: string | null;
+  sceneId: string | null;
+  shotId: string | null;
+  characterId: string | null;
+  speakerId: string | null;
+  confidence: number;
+  estimated: boolean;
+  origin: string;
+  payload: Record<string, unknown>;
+  approvalStatus: string;
+  locked: boolean;
+}
+export interface AVValidationIssue {
+  id: string;
+  severity: "error" | "warning" | "info";
+  code: string;
+  message: string;
+  trackId?: string;
+  eventId?: string;
+  segmentNumber?: number;
+  suggestion?: string;
+  confidence?: number;
+}
+export interface AVValidationReport {
+  validatedAt: string;
+  status: string;
+  errors: AVValidationIssue[];
+  warnings: AVValidationIssue[];
+  info: AVValidationIssue[];
+  checkedCount: number;
+  acknowledgedWarningIds: string[];
+}
+export interface AVApprovalGate {
+  id: string;
+  label: string;
+  approved: boolean;
+  approvedAt: string | null;
+}
+export interface AVEntity {
+  id: string;
+  name: string;
+  description: string;
+  source: string;
+  attributes: Record<string, unknown>;
+  referenceRequirement: string;
+  approved: boolean;
+}
+export interface AVProductionPackage {
+  schemaVersion: string;
+  packageId: string;
+  productionId: string;
+  timelineId: string;
+  version: number;
+  createdAt: string;
+  approved: boolean;
+  projectMetadata: Record<string, unknown>;
+  audioAnalysis: Record<string, unknown>;
+  storyIntelligence: Record<string, unknown>;
+  productionDirection: Record<string, unknown>;
+  generationRequirements: Record<string, unknown>;
+  validation: Record<string, unknown>;
+}
+export interface AVTimeline {
+  id: string;
+  productionId: string;
+  version: number;
+  status: string;
+  createdAt: string;
+  updatedAt: string;
+  clock: AVTimelineClock;
+  tracks: AVTimelineTrack[];
+  events: AVTimelineEvent[];
+  entities: { characters: AVEntity[]; locations: AVEntity[]; objects: AVEntity[] };
+  story: Record<string, unknown>;
+  generation: {
+    generatedAt: string;
+    updatedAt: string;
+    modelUsed: string;
+    engineMode: string;
+    tasks: { id: string; name: string; status: string; modelUsed: string | null; durationMs: number | null; message: string }[];
+  };
+  validation: AVValidationReport | null;
+  approval: {
+    status: "pending" | "approved";
+    approvedAt: string | null;
+    gates: AVApprovalGate[];
+    acknowledgedWarningIds: string[];
+    downstreamOutdated: boolean;
+  };
+  approvedPackage: AVProductionPackage | null;
+  versions: { version: number; createdAt: string; note: string; package: AVProductionPackage }[];
+  untimedLyricLines?: number;
+}
+export type AVExportFormat = "json" | "csv" | "srt" | "vtt" | "ass" | "report";
+export interface AVTimelineResponse {
+  board_id: string;
+  timeline: AVTimeline | null;
+  has_audio: boolean;
+  audio_url: string | null;
+  audio_duration: number;
+  audio_file_name: string | null;
+  untimed_lyric_lines?: number;
+  tracks?: AVTimelineTrack[];
+}
+export interface AVGenerateResponse {
+  board_id: string;
+  timeline: AVTimeline;
+  lyric_timeline_approved: boolean;
+  events: number;
+  tracks: number;
+}
+export interface AVApproveResponse {
+  board_id: string;
+  timeline: AVTimeline;
+  approved_package: AVProductionPackage;
+  schema_errors: string[];
+  lyric_timeline_approved: boolean;
+}
+
+export const getAVTimeline = (id: string) =>
+  get<AVTimelineResponse>(`/api/director/boards/${encodeURIComponent(id)}/av-timeline`);
+export const generateAVTimeline = (id: string, opts: { unlock?: boolean } = {}) =>
+  post<AVGenerateResponse>(
+    `/api/director/boards/${encodeURIComponent(id)}/av-timeline/generate`,
+    opts.unlock ? { unlock: true } : {},
+  );
+export const replaceAVTimeline = (id: string, timeline: AVTimeline) =>
+  fetch(`/api/director/boards/${encodeURIComponent(id)}/av-timeline`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ timeline }),
+  }).then(directorOk<{ board_id: string; timeline: AVTimeline }>("timeline replace failed"));
+export const updateAVEvent = (id: string, eventId: string, patch: Partial<Pick<AVTimelineEvent, "label" | "description" | "eventType" | "startSec" | "endSec">> & { payload?: Record<string, unknown> }) =>
+  fetch(`/api/director/boards/${encodeURIComponent(id)}/av-timeline/events/${encodeURIComponent(eventId)}`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(patch),
+  }).then(directorOk<{ board_id: string; timeline: AVTimeline }>("event update failed"));
+export const splitAVEvent = (id: string, eventId: string, splitSec: number) =>
+  post<{ board_id: string; timeline: AVTimeline }>(
+    `/api/director/boards/${encodeURIComponent(id)}/av-timeline/events/${encodeURIComponent(eventId)}/split`,
+    { splitSec },
+  );
+export const mergeAVEvents = (id: string, eventIds: string[]) =>
+  post<{ board_id: string; timeline: AVTimeline }>(
+    `/api/director/boards/${encodeURIComponent(id)}/av-timeline/events/merge`,
+    { eventIds },
+  );
+export const deleteAVEvents = (id: string, eventIds: string[]) =>
+  post<{ board_id: string; timeline: AVTimeline }>(
+    `/api/director/boards/${encodeURIComponent(id)}/av-timeline/events/delete`,
+    { eventIds },
+  );
+export const updateAVTrack = (id: string, trackId: string, patch: { visible?: boolean; locked?: boolean; collapsed?: boolean }) =>
+  fetch(`/api/director/boards/${encodeURIComponent(id)}/av-timeline/tracks/${encodeURIComponent(trackId)}`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(patch),
+  }).then(directorOk<{ board_id: string; timeline: AVTimeline }>("track update failed"));
+export const validateAVTimelineApi = (id: string) =>
+  post<{ board_id: string; timeline: AVTimeline }>(
+    `/api/director/boards/${encodeURIComponent(id)}/av-timeline/validate`,
+    {},
+  );
+export const approveAVTimelineApi = (id: string, payload: { approvedGateIds: string[]; acknowledgedWarningIds: string[] }) =>
+  post<AVApproveResponse>(
+    `/api/director/boards/${encodeURIComponent(id)}/av-timeline/approve`,
+    payload,
+  );
+export const setAVGate = (id: string, gateId: string, approved: boolean) =>
+  fetch(`/api/director/boards/${encodeURIComponent(id)}/av-timeline/gates/${encodeURIComponent(gateId)}`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ approved }),
+  }).then(directorOk<{ board_id: string; timeline: AVTimeline }>("gate update failed"));
+export const avExportUrl = (id: string, format: AVExportFormat) =>
+  `/api/director/boards/${encodeURIComponent(id)}/av-timeline/export/${format}`;
+
+
+// Upload audio for WhisperX analysis (WAV/MP3/M4A)
+export const uploadLyricAudio = (id: string, data: string, fileName: string) =>
+  fetch(`/api/director/boards/${encodeURIComponent(id)}/audio-upload`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ data, fileName }),
+  }).then(
+    directorOk<{
+      file: string;
+      fileName: string;
+      durationSeconds: number;
+      sizeBytes: number;
+      valid: boolean;
+    }>("audio upload failed")
+  );
+
+// Save the authoritative/original lyrics for a board so the Time-Aligned
+// Lyrics & Discrepancy Audit can compare ASR-heard text against them verbatim.
+export const saveOriginalLyrics = (id: string, originalLyrics: string) =>
+  fetch(`/api/director/boards/${encodeURIComponent(id)}/lyrics`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ originalLyrics }),
+  }).then(directorOk<{ board_id: string; originalLyrics: string }>("failed to save original lyrics"));
+
+// Start WhisperX analysis job
+export const startWhisperXAnalysis = (id: string, opts: { language?: string; lyrics?: string } = {}) =>
+  fetch(`/api/director/boards/${encodeURIComponent(id)}/whisperx/analyze`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(opts),
+  }).then(directorOk<{ jobId: string; status: string }>("failed to start analysis"));
+
+// Get WhisperX analysis job status
+export const getWhisperXJobStatus = (id: string, jobId: string) =>
+  get<{
+    jobId: string;
+    status: "pending" | "running" | "succeeded" | "failed" | "cancelled";
+    progress: number;
+    stage?: string;
+    message?: string;
+    log?: string | null;
+    error?: string;
+    timeline?: LyricTimeline;
+    export?: { folder: string; run_folder: string } | null;
+  }>(`/api/director/boards/${encodeURIComponent(id)}/whisperx/jobs/${encodeURIComponent(jobId)}`);
+
+// Cancel WhisperX analysis job
+export const cancelWhisperXJob = (id: string, jobId: string) =>
+  fetch(`/api/director/boards/${encodeURIComponent(id)}/whisperx/jobs/${encodeURIComponent(jobId)}/cancel`, {
+    method: "POST",
+  }).then(directorOk<{ ok: boolean }>("cancel failed"));
+
+// Preflight check for WhisperX
+export const whisperXPreflight = () =>
+  get<{
+    ok: boolean;
+    checks: Record<string, { ok: boolean; message?: string }>;
+  }>("/api/whisperx/preflight");
 
 // Chief Director Story Plan + stage pipeline (read-only) — the authoritative
 // narrative source with per-stage done/ready/blocked status and approvals.
-export interface DirectorPlanTask {
-  id: string;
-  label: string;
-  stage: string;
-  status: "pending" | "ready" | "done" | "approved";
-  dependsOn: string[];
-}
-export interface DirectorStageStatus {
-  stage: string;
-  status: "done" | "ready" | "blocked" | "approved";
-  approvedAt: string | null;
-  detail: string;
-}
-export interface DirectorPlan {
-  board_id: string;
-  storyPlan: {
-    version: number;
-    logline: string;
-    theme: string;
-    structure: { beginning: string; development: string; climax: string; resolution: string };
-    narrativeOutline: string[];
-    characterRoster: { character_id: string; name: string; role: string; motivation: string }[];
-    uncertainties: string[];
-    productionTasks: DirectorPlanTask[];
-    approvals: Record<string, string>;
-    revisions: number;
-    visualGuide?: string;
-    cinematography?: string;
-    motionPlan?: string;
-    audioSync?: string;
-    editPlan?: string;
-  };
-  stages: DirectorStageStatus[];
-}
-export const directorPlan = (id: string) =>
-  get<DirectorPlan>(`/api/director/boards/${encodeURIComponent(id)}/plan`);
-
-// Chief Director approval checkpoint — sign off one pipeline stage.
-// Enforces dependency order server-side (force overrides for user edits).
-export const directorApproveStage = (id: string, stage: string, force = false) =>
-  fetch(`/api/director/boards/${encodeURIComponent(id)}/approve-stage`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ stage, force }),
-  }).then(directorOk<DirectorPlan>("stage approval failed"));
-
-export interface DirectorUncovered {
-  board_id: string;
-  uncovered: {
-    lyric_line_id: number;
-    lyric_text: string;
-    phrase: string;
-    song_start_time: number | null;
-    song_end_time: number | null;
-    timing_confidence: string;
-  }[];
-}
-export const directorUncovered = (id: string) =>
-  get<DirectorUncovered>(`/api/director/boards/${encodeURIComponent(id)}/uncovered`);
-
 // World & Asset Intelligence (Phase 2) — reference map + duplicates +
 // style guide + continuity. Read-only.
 export interface DirectorAssetMap {
@@ -1480,47 +2187,101 @@ export interface DirectorAssetMap {
   duplicates: { name: string; ids: string[] }[];
   styleGuide: { style: string; characters: number; locations: number; palettes: string[]; lighting: string[]; layout: string };
   issues: string[];
+  /** Generate Assets stage state (added by the real asset stage). */
+  production?: DirectorAssetProduction | null;
+}
+
+/** One master asset reused across every scene of a Director board. */
+export interface DirectorMasterAsset {
+  id: string;
+  reference_id?: string;
+  type: "character" | "location" | "object" | "creature";
+  name: string;
+  blueprint_id: string;
+  prompt: string;
+  description: string;
+  reference: string | null;
+  status: "pending" | "no-prompt" | "queued" | "generating" | "review" | "approved" | "skipped";
+  approvedAt: string | null;
+  error: string | null;
+  version: number;
+  /** The render the user APPROVED (null while unapproved) — the picker marks
+   * this chip and the workspace anchors on it. */
+  approved_version?: number | null;
+  image_versions?: { version: number; reference: string; reference_id?: string; prompt?: string }[];
+  workflow?: string;
+  model?: string;
+}
+export interface DirectorAssetJob {
+  id: string;
+  asset_id: string;
+  kind: string;
+  status: "PENDING" | "PROCESSING" | "COMPLETED" | "FAILED";
+  workflow: string;
+  error: string | null;
+  created_at: string;
+  updated_at: string;
+}
+export interface DirectorAssetProduction {
+  status: "idle" | "generating" | "review" | "approved";
+  assets: DirectorMasterAsset[];
+  jobs: DirectorAssetJob[];
+  skipped: boolean;
+  /** Bible version these assets were derived from; a change requires a rebuild. */
+  sourceSignature?: string | null;
+  updatedAt: string | null;
+}
+export interface DirectorAssetResult {
+  production: DirectorAssetProduction;
+  queued?: number;
+  no_prompt?: string[];
+  approved?: number;
+  /** Asset ids whose approved render was re-pointed by a version pin. */
+  pinned?: string[];
 }
 export const directorAssets = (id: string) =>
   get<DirectorAssetMap>(`/api/director/boards/${encodeURIComponent(id)}/assets`);
 
-// Cinematography & shot planning (Phase 3) — read-only shot list, camera,
-// lighting, blocking, transitions + validation.
-export interface DirectorCinematography {
-  board_id: string;
-  shots: { scene_number: number; shot_id: string; lyric_line_id: number | null; lyric_segment: string; dramatic_purpose: string; shot_type: string; movement: string; duration_seconds: number }[];
-  camera: { shot_id: string; movement: string; speed: string; shot_type: string }[];
-  lighting: { scene_number: number; time_of_day: string; lighting: string; emphasis: string }[];
-  blocking: { shot_id: string; cast: { character_id: string; gaze_target: string; starting_state: string; action: string; ending_state: string }[] }[];
-  transitions: { scene_number: number; transition: string }[];
-  issues: string[];
-}
-export const directorCinematography = (id: string) =>
-  get<DirectorCinematography>(`/api/director/boards/${encodeURIComponent(id)}/cinematography`);
-
-// Acting, motion & audio sync (Phase 4) — read-only action/interaction/
-// timeline/audio/sync/lipsync plans + validation.
-export interface DirectorMotionAudio {
-  board_id: string;
-  actions: { shot_id: string; character_id: string; reference: string; starting_state: string; gaze_target: string; emotion: string; expression: string; action: string; ending_state: string; role: string }[];
-  interactions: { shot_id: string; initiator: string; responders: string[]; target: string; cause_effect: string }[];
-  timeline: { shot_id: string; start_time: number; end_time: number; phases: string[]; camera_movement: string }[];
-  audioTiming: { lyric_line_id: number; lyric_text: string; start_time: number | null; end_time: number | null; timing_confidence: string }[];
-  sync: { shot_id: string; lyric_line_id: number | null; lyric_segment: string; action: string; start_time: number | null; end_time: number | null; timing_confidence: string }[];
-  lipsync: { shot_id: string; speaker: string; line: string; estimated_seconds: number; timing_confidence: string }[];
-  issues: string[];
-}
-export const directorMotionAudio = (id: string) =>
-  get<DirectorMotionAudio>(`/api/director/boards/${encodeURIComponent(id)}/motion-audio`);
-
-// Prompt preview (Phase 5) — per-shot Flux image + LTX/Wan video prompts
-// with checklist issues. Dry run, no generation.
-export interface DirectorShotPrompts {
-  board_id: string;
-  shots: { shot_id: string; image_prompt: string; video_prompt: string; image_issues: string[]; video_issues: string[] }[];
-}
-export const directorShotPrompts = (id: string) =>
-  get<DirectorShotPrompts>(`/api/director/boards/${encodeURIComponent(id)}/prompts`);
+const directorAssetAction = (id: string, action: string, body: Record<string, unknown> = {}) =>
+  post<DirectorAssetResult>(`/api/director/boards/${encodeURIComponent(id)}/assets/${action}`, body);
+/** Queue master reference renders for all pending assets (or explicit ids). */
+export const directorGenerateAssets = (id: string, body: { ids?: string[]; workflow?: string } = {}) =>
+  directorAssetAction(id, "generate", body);
+/** Re-render one asset from an explicit prompt (saved prompt is the model input). */
+export const directorRegenerateAsset = (id: string, assetId: string, prompt?: string, workflow?: string) =>
+  directorAssetAction(id, "regenerate", { id: assetId, ...(prompt ? { prompt } : {}), ...(workflow ? { workflow } : {}) });
+/** Approve either every review-ready asset or an explicit id list. A version
+ * map pins WHICH render is approved (the version picker's choice), so the
+ * project migration imports the approved image — never a newer regeneration. */
+export const directorApproveAssets = (
+  id: string,
+  ids?: string[],
+  versions?: Record<string, { version: number; reference: string }>,
+) =>
+  directorAssetAction(id, "approve", {
+    ...(ids?.length ? { ids } : {}),
+    ...(versions && Object.keys(versions).length ? { versions } : {}),
+  });
+/** Continue the pipeline without rendering assets (honest, explicit skip). */
+export const directorSkipAssets = (id: string) => directorAssetAction(id, "skip", {});
+/** Upload a user-provided reference image for one master asset (character/location/object). */
+export const directorUploadAsset = (id: string, assetId: string, data: string) =>
+  post<{ production: any; assetId: string; reference: string; version: number }>(
+    `/api/director/boards/${encodeURIComponent(id)}/assets/${encodeURIComponent(assetId)}/upload`,
+    { data }
+  );
+export const directorAssetFileUrl = (filePath: string) =>
+  (() => {
+    const input = String(filePath || "").trim();
+    if (/^(https?:|data:|blob:)/i.test(input)) return input;
+    let rel = input.replace(/\\/g, "/").replace(/^\/+/, "");
+    // Older Windows-backed board snapshots may have persisted the absolute
+    // binary path instead of the relative path used by the current writer.
+    const rootAt = rel.toLowerCase().lastIndexOf("director_assets/");
+    if (rootAt >= 0) rel = rel.slice(rootAt + "director_assets/".length);
+    if (rel.toLowerCase().startsWith("director-assets/")) rel = rel.slice("director-assets/".length);
+    return `/director-assets/${rel.split("/").filter(Boolean).map(encodeURIComponent).join("/")}`;
+  })();
 
 // Delivery (Phase 7) — edit plan, assembly timeline, render-job spec + QC.
 export interface DirectorDelivery {
@@ -1539,15 +2300,6 @@ export const directorDelivery = (id: string, opts?: { format?: string; beats?: s
   return get<DirectorDelivery>(`/api/director/boards/${encodeURIComponent(id)}/delivery${s ? `?${s}` : ""}`);
 };
 
-// Intelligent Director: staged repair — re-plans ONLY the flagged scenes via
-// the reasoning engine, preserving ids and approved neighbours.
-export const directorRepair = (id: string, scene_numbers?: number[]) =>
-  fetch(`/api/director/boards/${encodeURIComponent(id)}/repair`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(scene_numbers?.length ? { scene_numbers } : {}),
-  }).then(directorOk<{ board_id: string; repaired: number[]; score: number; board: DirectorBoard }>("repair failed"));
-
 export const directorUpdateBoard = (id: string, patch: Record<string, unknown>) =>
   fetch(`/api/director/boards/${encodeURIComponent(id)}`, {
     method: "PUT",
@@ -1555,17 +2307,36 @@ export const directorUpdateBoard = (id: string, patch: Record<string, unknown>) 
     body: JSON.stringify(patch),
   }).then(directorOk<DirectorBoard>("board update failed"));
 
-export type DirectorEntryKind = "character" | "location" | "object";
+export type DirectorEntryKind = "character" | "location" | "object" | "creature";
 
 // AI append: the server re-reads the board's master input (title +
-// story/lyrics + genre/style + instructions + song) plus the already
-// generated bible and appends exactly one new entry of `kind`.
+// story/lyrics + instructions + song) plus the already generated bible and
+// appends exactly one new entry of `kind`.
 export const directorAddEntry = (id: string, kind: DirectorEntryKind, hint?: string) =>
   fetch(`/api/director/boards/${encodeURIComponent(id)}/add-entry`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ kind, ...(hint?.trim() ? { hint: hint.trim().slice(0, 300) } : {}) }),
   }).then(directorOk<DirectorBoard>("add failed"));
+
+// MANUAL add: the user authors the entry themselves (no LLM) — name +
+// generation prompt + optional reference image (data URL). The entry joins
+// the bible exactly like an AI-added one; an image becomes the asset's first
+// reference version (version auto-set server-side, status review).
+export const directorAddManualEntry = (
+  id: string,
+  kind: DirectorEntryKind,
+  body: { name: string; prompt: string; image?: string },
+) =>
+  fetch(`/api/director/boards/${encodeURIComponent(id)}/entries`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ kind, ...body }),
+  }).then(directorOk<{
+    board: DirectorBoard;
+    added: { kind: string; name: string; id: string; assetId: string };
+    upload: { assetId: string; reference: string; version: number } | null;
+  }>("manual add failed"));
 
 // AI rewrite: regenerate the selected bible entry (character | location |
 // object) in place — the server re-reads the master input + full bible and
@@ -1587,14 +2358,19 @@ export const directorRegenScene = (id: string, index: number) =>
 export const directorApprove = (id: string) =>
   fetch(`/api/director/boards/${encodeURIComponent(id)}/approve`, {
     method: "POST",
-  }).then(directorOk<{ name: string; config: Scenario }>("approve failed"));
+  }).then(directorOk<{
+    name: string; config: Scenario; partial?: boolean; migrated?: number; sceneCount?: number;
+    /** Scenes whose windows were snapped to the approved master timeline. */
+    timing_corrections?: { scene_number: number; from: number[]; to: number[] }[];
+  }>("approve failed"));
 
 // Duplicate a board as a fresh version (exact copy of characters, locations,
 // objects, beats + scenes prompts; no linked project so images/videos
 // regenerate from scratch). The server auto-versions the title (v2, v3, …).
-export const directorDuplicateBoard = (id: string) =>
+export const directorDuplicateBoard = (id: string, options?: { title: string; imports: string[] }) =>
   fetch(`/api/director/boards/${encodeURIComponent(id)}/duplicate`, {
     method: "POST",
+    ...(options ? { headers: { "Content-Type": "application/json" }, body: JSON.stringify(options) } : {}),
   }).then(directorOk<DirectorBoard>("duplicate failed"));
 
 export const directorDeleteBoard = (id: string) =>
@@ -1615,7 +2391,6 @@ export interface DocBrief {
   aspectRatio?: string;
   audience?: string;
   tone?: string;
-  visualStyle?: string;
   narrationStyle?: string;
   narrationVoice?: string;
   musicStyle?: string;
@@ -1694,7 +2469,6 @@ export interface DocBoard {
   // Past Plan executions (newest first, capped server-side) for the tabs'
   // past-runs view. Each entry mirrors the 15-stage checklist.
   stage_history?: { at: string; source: string; stages: { key: string; done: boolean; detail: string }[] }[];
-  styleLock?: string;
   scenarioName?: string | null;
   project_id?: number | null;
   error?: string | null;

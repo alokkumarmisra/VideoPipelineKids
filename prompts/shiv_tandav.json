@@ -1,0 +1,1056 @@
+{
+  "description": "Shiv Tandav — एक गहन आध्यात्मिक यात्रा जो भगवान शिव की शांत योगी अवस्था से लेकर उनके रौद्र तांडव प्रलय के रूप तक का सफर दर्शाती है, जहाँ वे सृष्टि, स्थिति और संहार के संतुलन को बनाए रखते हैं।",
+  "directorPromptMode": "verbatim",
+  "duration": 3,
+  "referencePrompt": "STATIC portrait: Divine Indian deity, male, tall muscular yogi physique, ash-smeared skin tone, serene calm expression, dark deep-set eyes with glowing third eye in forehead center, bare chest, tiger skin loincloth wrapped around waist, thick long matted hair flowing freely, crescent moon on head, snake coiled around neck, holding trident and damaru, ultra-detailed 8k UHD, sharp focus, self-contained look prompt: Majestic Himalayan mountain peak covered in thick eternal snow, jagged icy cliffs, dark stormy sky with lightning, mist swirling around the summit, cold blue and white color palette, ultra-detailed 8k UHD, sharp focus, no people, ultra-detailed 8k uhd, highly clear, sharp focus, intricate details, professional cinematic lighting, no distortion, no distorted faces, no deformed faces, no extra limbs, no missing limbs, no blurry, no low quality, no watermark",
+  "chainContinuity": true,
+  "sourceAudio": {
+    "file": "wx_master_b8c34b2a61cd4b2a8532e6a8a281a991.wav",
+    "fileName": "शिव का तंडाव.wav",
+    "durationSeconds": 446.76
+  },
+  "sequence": [
+    {
+      "title": "the_divine_presence_a",
+      "image": "self-contained image prompt: Vast cosmic expanse with nebulae and starry background, soft ambient light, ultra-detailed 8k UHD, sharp focus, no characters or faces visible",
+      "image_reference": "self-contained image prompt: Vast cosmic expanse with nebulae and starry background, soft ambient light, ultra-detailed 8k UHD, sharp focus, no characters or faces visible",
+      "motion": "Camera slowly pushes forward through a starry cosmos; light flares subtly; cosmic dust swirls gently.",
+      "duration": 13,
+      "emotion": "Awe and reverence",
+      "expression": "",
+      "body_language": "",
+      "dialogue": [],
+      "location": "",
+      "identity_free": false,
+      "asset_refs": {
+        "characters": [],
+        "locations": [],
+        "objects": []
+      },
+      "reference_images": [],
+      "scene_number": 1,
+      "shot_id": "2-A",
+      "shot_number": 1,
+      "start_time": 0,
+      "end_time": 13,
+      "semantic_meaning": "The divine presence without origin.",
+      "song_start_time": 5,
+      "song_end_time": 18,
+      "continuity_required": false,
+      "reference_source": "NONE",
+      "scene_id": "SCN-002",
+      "audio_timeline_segment_ids": [
+        "lbl-1_o1",
+        "snk-0",
+        "lbl-2_o1"
+      ],
+      "segment_ids": [
+        "lbl-1_o1",
+        "snk-0",
+        "lbl-2_o1"
+      ],
+      "lyric_start_time": 2.727,
+      "lyric_end_time": 18.957,
+      "narrative_event_id": "narrative-lbl-1_o1",
+      "audio_type": "singing",
+      "timing_source": "approved-master-timeline",
+      "previous_scene_id": "SCN-001",
+      "next_scene_id": "SCN-003",
+      "lyric_segment": "वे देवों के देव हैं... महादेव हैं। न उनका कोई आदि दिखाई देता है...",
+      "image_kvp": {
+        "action": "starry background, ultra-detailed 8k UHD, sharp focus, no characters or faces visible",
+        "emotion": "Awe and reverence",
+        "expression": "",
+        "bodyLanguage": "",
+        "setting": "",
+        "lighting": "soft ambient light",
+        "camera": "self-contained image prompt: Vast cosmic expanse with nebulae"
+      },
+      "video_kvp": {
+        "characterMotion": "Cosmic forms emerge, vastness expands, timelessness implied.",
+        "environmentMotion": "",
+        "lightingAnimation": "",
+        "facialAnimation": "",
+        "bodyMotion": "Camera slowly pushes forward through a starry cosmos; light flares subtly; cosmic dust swirls gently.",
+        "cameraMotion": "Camera slowly pushes forward through a starry cosmos; light flares subtly; cosmic dust swirls gently."
+      },
+      "kvp_conflict_report": {
+        "conflicts": [],
+        "severity": "low",
+        "resolved": false
+      },
+      "reference_image_path": null,
+      "reference_audit": {
+        "scene_id": "SCN-002",
+        "scene_number": 1,
+        "analysis_confidence": "high",
+        "required": [],
+        "references": [],
+        "validation": {
+          "valid": false,
+          "issues": [
+            {
+              "code": "NO_CHARACTER_REFERENCE_FOR_CHARACTER_SCENE",
+              "severity": "warning",
+              "asset_id": null,
+              "asset_name": null,
+              "message": "SCN-002 depicts a character but has no character reference — the character's identity will not be anchored."
+            }
+          ]
+        }
+      }
+    },
+    {
+      "title": "the_timeless_void_a",
+      "image": "self-contained image prompt: Vast cosmic expanse with nebulae and starry background, soft ambient light deepening slowly, ultra-detailed 8k UHD, sharp focus, no characters or faces visible",
+      "image_reference": "self-contained image prompt: Vast cosmic expanse with nebulae and starry background, soft ambient light deepening slowly, ultra-detailed 8k UHD, sharp focus, no characters or faces visible",
+      "motion": "Faint star-like specks drift slowly from left to right; ambient light deepens gradually; camera holds static.",
+      "duration": 1.8,
+      "emotion": "Awe and mystery",
+      "expression": "",
+      "body_language": "",
+      "dialogue": [],
+      "location": "",
+      "identity_free": false,
+      "asset_refs": {
+        "characters": [],
+        "locations": [],
+        "objects": []
+      },
+      "reference_images": [],
+      "scene_number": 2,
+      "shot_id": "3-A",
+      "shot_number": 1,
+      "start_time": 0,
+      "end_time": 1.8,
+      "semantic_meaning": "The idea gathers weight — a slow drift of faint star-like specks crosses the frame while the light deepens around them.",
+      "song_start_time": 19,
+      "song_end_time": 20.8,
+      "continuity_required": false,
+      "reference_source": "NONE",
+      "scene_id": "SCN-003",
+      "audio_timeline_segment_ids": [
+        "lbl-2_o1"
+      ],
+      "segment_ids": [
+        "lbl-2_o1"
+      ],
+      "lyric_start_time": 18.957,
+      "lyric_end_time": 19.457,
+      "narrative_event_id": "narrative-lbl-2_o1",
+      "audio_type": "singing",
+      "timing_source": "approved-master-timeline",
+      "previous_scene_id": "SCN-002",
+      "next_scene_id": "SCN-004",
+      "lyric_segment": "न उनका कोई आदि दिखाई देता है... \nन कोई अंत।",
+      "image_kvp": {
+        "action": "starry background, ultra-detailed 8k UHD, sharp focus, no characters or faces visible",
+        "emotion": "Awe and mystery",
+        "expression": "",
+        "bodyLanguage": "",
+        "setting": "",
+        "lighting": "soft ambient light deepening slowly",
+        "camera": "self-contained image prompt: Vast cosmic expanse with nebulae"
+      },
+      "video_kvp": {
+        "characterMotion": "The frame gathers weight; faint star-like specks drift slowly across the dark void while ambient light deepens.",
+        "environmentMotion": "",
+        "lightingAnimation": "",
+        "facialAnimation": "",
+        "bodyMotion": "Faint star-like specks drift slowly from left to right; ambient light deepens gradually; camera holds static.",
+        "cameraMotion": "Faint star-like specks drift slowly from left to right; ambient light deepens gradually; camera holds static."
+      },
+      "kvp_conflict_report": {
+        "conflicts": [],
+        "severity": "low",
+        "resolved": false
+      },
+      "reference_image_path": null,
+      "reference_audit": {
+        "scene_id": "SCN-003",
+        "scene_number": 2,
+        "analysis_confidence": "high",
+        "required": [],
+        "references": [],
+        "validation": {
+          "valid": false,
+          "issues": [
+            {
+              "code": "NO_CHARACTER_REFERENCE_FOR_CHARACTER_SCENE",
+              "severity": "warning",
+              "asset_id": null,
+              "asset_name": null,
+              "message": "SCN-003 depicts a character but has no character reference — the character's identity will not be anchored."
+            }
+          ]
+        }
+      }
+    },
+    {
+      "title": "the_pre_creation_silence_a",
+      "image": "self-contained image prompt: Vast cosmic expanse with nebulae and starry background, soft ambient light deepening slowly, ultra-detailed 8k UHD, sharp focus, no characters or faces visible",
+      "image_reference": "self-contained image prompt: Vast cosmic expanse with nebulae and starry background, soft ambient light deepening slowly, ultra-detailed 8k UHD, sharp focus, no characters or faces visible",
+      "motion": "Faint star-like specks drift slowly across the frame; ambient light deepens gradually; camera holds static.",
+      "duration": 3.4,
+      "emotion": "Stillness and contemplation",
+      "expression": "",
+      "body_language": "",
+      "dialogue": [],
+      "location": "",
+      "identity_free": false,
+      "asset_refs": {
+        "characters": [],
+        "locations": [],
+        "objects": []
+      },
+      "reference_images": [],
+      "scene_number": 3,
+      "shot_id": "4-A",
+      "shot_number": 1,
+      "start_time": 0,
+      "end_time": 3.4,
+      "semantic_meaning": "The idea gathers weight — a slow drift of faint star-like specks crosses the frame while the light deepens around them.",
+      "song_start_time": 20.8,
+      "song_end_time": 24.2,
+      "continuity_required": false,
+      "reference_source": "NONE",
+      "scene_id": "SCN-004",
+      "audio_timeline_segment_ids": [
+        "lbl-3_o1"
+      ],
+      "segment_ids": [
+        "lbl-3_o1"
+      ],
+      "lyric_start_time": 20.758,
+      "lyric_end_time": 24.06,
+      "narrative_event_id": "narrative-lbl-3_o1",
+      "audio_type": "singing",
+      "timing_source": "approved-master-timeline",
+      "previous_scene_id": "SCN-003",
+      "next_scene_id": "SCN-005",
+      "lyric_segment": "जब सृष्टि का अस्तित्व भी नहीं था...",
+      "image_kvp": {
+        "action": "starry background, ultra-detailed 8k UHD, sharp focus, no characters or faces visible",
+        "emotion": "Stillness and contemplation",
+        "expression": "",
+        "bodyLanguage": "",
+        "setting": "",
+        "lighting": "soft ambient light deepening slowly",
+        "camera": "self-contained image prompt: Vast cosmic expanse with nebulae"
+      },
+      "video_kvp": {
+        "characterMotion": "A slow drift of faint star-like specks crosses the frame while the light deepens around them.",
+        "environmentMotion": "",
+        "lightingAnimation": "",
+        "facialAnimation": "",
+        "bodyMotion": "Faint star-like specks drift slowly across the frame; ambient light deepens gradually; camera holds static.",
+        "cameraMotion": "Faint star-like specks drift slowly across the frame; ambient light deepens gradually; camera holds static."
+      },
+      "kvp_conflict_report": {
+        "conflicts": [],
+        "severity": "low",
+        "resolved": false
+      },
+      "reference_image_path": null,
+      "reference_audit": {
+        "scene_id": "SCN-004",
+        "scene_number": 3,
+        "analysis_confidence": "high",
+        "required": [],
+        "references": [],
+        "validation": {
+          "valid": false,
+          "issues": [
+            {
+              "code": "NO_CHARACTER_REFERENCE_FOR_CHARACTER_SCENE",
+              "severity": "warning",
+              "asset_id": null,
+              "asset_name": null,
+              "message": "SCN-004 depicts a character but has no character reference — the character's identity will not be anchored."
+            }
+          ]
+        }
+      }
+    },
+    {
+      "title": "the_pre_creation_silence_b",
+      "image": "self-contained image prompt: Vast cosmic expanse with nebulae and starry background, soft ambient light deepening slowly, ultra-detailed 8k UHD, sharp focus, no characters or faces visible",
+      "image_reference": "self-contained image prompt: Vast cosmic expanse with nebulae and starry background, soft ambient light deepening slowly, ultra-detailed 8k UHD, sharp focus, no characters or faces visible",
+      "motion": "Faint star-like specks drift slowly across the frame; ambient light deepens gradually; camera holds static.",
+      "duration": 3.7,
+      "emotion": "Stillness and contemplation",
+      "expression": "",
+      "body_language": "",
+      "dialogue": [],
+      "location": "",
+      "identity_free": false,
+      "asset_refs": {
+        "characters": [],
+        "locations": [],
+        "objects": []
+      },
+      "reference_images": [],
+      "scene_number": 3,
+      "shot_id": "4-B",
+      "shot_number": 2,
+      "start_time": 3.4,
+      "end_time": 7.1,
+      "semantic_meaning": "The idea gathers weight — a slow drift of faint star-like specks crosses the frame while the light deepens around them.",
+      "song_start_time": 24.2,
+      "song_end_time": 27.9,
+      "continuity_required": false,
+      "reference_source": "NONE",
+      "scene_id": "SCN-004",
+      "audio_timeline_segment_ids": [
+        "lbl-3_o1"
+      ],
+      "segment_ids": [
+        "lbl-3_o1"
+      ],
+      "lyric_start_time": 24.06,
+      "lyric_end_time": 27.834,
+      "narrative_event_id": "narrative-lbl-3_o1",
+      "audio_type": "singing",
+      "timing_source": "approved-master-timeline",
+      "previous_scene_id": "SCN-003",
+      "next_scene_id": "SCN-005",
+      "lyric_segment": "जब समय ने चलना शुरू नहीं किया था...",
+      "image_kvp": {
+        "action": "starry background, ultra-detailed 8k UHD, sharp focus, no characters or faces visible",
+        "emotion": "Stillness and contemplation",
+        "expression": "",
+        "bodyLanguage": "",
+        "setting": "",
+        "lighting": "soft ambient light deepening slowly",
+        "camera": "self-contained image prompt: Vast cosmic expanse with nebulae"
+      },
+      "video_kvp": {
+        "characterMotion": "A slow drift of faint star-like specks crosses the frame while the light deepens around them.",
+        "environmentMotion": "",
+        "lightingAnimation": "",
+        "facialAnimation": "",
+        "bodyMotion": "Faint star-like specks drift slowly across the frame; ambient light deepens gradually; camera holds static.",
+        "cameraMotion": "Faint star-like specks drift slowly across the frame; ambient light deepens gradually; camera holds static."
+      },
+      "kvp_conflict_report": {
+        "conflicts": [],
+        "severity": "low",
+        "resolved": false
+      },
+      "reference_image_path": null,
+      "reference_audit": {
+        "scene_id": "SCN-004",
+        "scene_number": 3,
+        "analysis_confidence": "high",
+        "required": [],
+        "references": [],
+        "validation": {
+          "valid": false,
+          "issues": [
+            {
+              "code": "NO_CHARACTER_REFERENCE_FOR_CHARACTER_SCENE",
+              "severity": "warning",
+              "asset_id": null,
+              "asset_name": null,
+              "message": "SCN-004 depicts a character but has no character reference — the character's identity will not be anchored."
+            }
+          ]
+        }
+      }
+    },
+    {
+      "title": "the_eternal_element_a",
+      "image": "self-contained image prompt: Vast cosmic expanse with nebulae and starry background, soft ambient light deepening slowly, ultra-detailed 8k UHD, sharp focus, no characters or faces visible",
+      "image_reference": "self-contained image prompt: Vast cosmic expanse with nebulae and starry background, soft ambient light deepening slowly, ultra-detailed 8k UHD, sharp focus, no characters or faces visible",
+      "motion": "Soft ambient light deepens slowly; empty space settles into stillness; camera holds static.",
+      "duration": 2.5,
+      "emotion": "Reverence and awe",
+      "expression": "",
+      "body_language": "",
+      "dialogue": [],
+      "location": "",
+      "identity_free": false,
+      "asset_refs": {
+        "characters": [],
+        "locations": [],
+        "objects": []
+      },
+      "reference_images": [],
+      "scene_number": 4,
+      "shot_id": "5-A",
+      "shot_number": 1,
+      "start_time": 0,
+      "end_time": 2.5,
+      "semantic_meaning": "Quiet significance fills the frame — soft light deepens slowly and the empty space settles into stillness.",
+      "song_start_time": 27.8,
+      "song_end_time": 30.3,
+      "continuity_required": false,
+      "reference_source": "NONE",
+      "scene_id": "SCN-005",
+      "audio_timeline_segment_ids": [
+        "lbl-4_o1"
+      ],
+      "segment_ids": [
+        "lbl-4_o1"
+      ],
+      "lyric_start_time": 27.834,
+      "lyric_end_time": 32.08,
+      "narrative_event_id": "narrative-lbl-4_o1",
+      "audio_type": "singing",
+      "timing_source": "approved-master-timeline",
+      "previous_scene_id": "SCN-004",
+      "next_scene_id": "SCN-006",
+      "lyric_segment": "तब भी जो तत्व विद्यमान था— \nवही शिव था।",
+      "image_kvp": {
+        "action": "starry background, ultra-detailed 8k UHD, sharp focus, no characters or faces visible",
+        "emotion": "Reverence and awe",
+        "expression": "",
+        "bodyLanguage": "",
+        "setting": "",
+        "lighting": "soft ambient light deepening slowly",
+        "camera": "self-contained image prompt: Vast cosmic expanse with nebulae"
+      },
+      "video_kvp": {
+        "characterMotion": "Quiet significance fills the frame — soft light deepens slowly and the empty space settles into stillness.",
+        "environmentMotion": "",
+        "lightingAnimation": "",
+        "facialAnimation": "",
+        "bodyMotion": "Soft ambient light deepens slowly; empty space settles into stillness; camera holds static.",
+        "cameraMotion": "Soft ambient light deepens slowly; empty space settles into stillness; camera holds static."
+      },
+      "kvp_conflict_report": {
+        "conflicts": [],
+        "severity": "low",
+        "resolved": false
+      },
+      "reference_image_path": null,
+      "reference_audit": {
+        "scene_id": "SCN-005",
+        "scene_number": 4,
+        "analysis_confidence": "high",
+        "required": [],
+        "references": [],
+        "validation": {
+          "valid": false,
+          "issues": [
+            {
+              "code": "NO_CHARACTER_REFERENCE_FOR_CHARACTER_SCENE",
+              "severity": "warning",
+              "asset_id": null,
+              "asset_name": null,
+              "message": "SCN-005 depicts a character but has no character reference — the character's identity will not be anchored."
+            }
+          ]
+        }
+      }
+    },
+    {
+      "title": "the_eternal_element_b",
+      "image": "self-contained image prompt: Vast cosmic expanse with nebulae and starry background, soft ambient light deepening slowly, ultra-detailed 8k UHD, sharp focus, no characters or faces visible",
+      "image_reference": "self-contained image prompt: Vast cosmic expanse with nebulae and starry background, soft ambient light deepening slowly, ultra-detailed 8k UHD, sharp focus, no characters or faces visible",
+      "motion": "Soft ambient light deepens slowly; empty space settles into stillness; camera holds static.",
+      "duration": 1.7,
+      "emotion": "Reverence and awe",
+      "expression": "",
+      "body_language": "",
+      "dialogue": [],
+      "location": "",
+      "identity_free": false,
+      "asset_refs": {
+        "characters": [],
+        "locations": [],
+        "objects": []
+      },
+      "reference_images": [],
+      "scene_number": 4,
+      "shot_id": "5-B",
+      "shot_number": 2,
+      "start_time": 2.5,
+      "end_time": 4.2,
+      "semantic_meaning": "Quiet significance fills the frame — soft light deepens slowly and the empty space settles into stillness.",
+      "song_start_time": 30.3,
+      "song_end_time": 32,
+      "continuity_required": false,
+      "reference_source": "NONE",
+      "scene_id": "SCN-005",
+      "audio_timeline_segment_ids": [
+        "lbl-4_o1"
+      ],
+      "segment_ids": [
+        "lbl-4_o1"
+      ],
+      "lyric_start_time": 32.08,
+      "lyric_end_time": 36.08,
+      "narrative_event_id": "narrative-lbl-4_o1",
+      "audio_type": "singing",
+      "timing_source": "approved-master-timeline",
+      "previous_scene_id": "SCN-004",
+      "next_scene_id": "SCN-006",
+      "lyric_segment": "और जब एक दिन यह संपूर्ण सृष्टि अपने अंतिम क्षण में प्रवेश करेगी...",
+      "image_kvp": {
+        "action": "starry background, ultra-detailed 8k UHD, sharp focus, no characters or faces visible",
+        "emotion": "Reverence and awe",
+        "expression": "",
+        "bodyLanguage": "",
+        "setting": "",
+        "lighting": "soft ambient light deepening slowly",
+        "camera": "self-contained image prompt: Vast cosmic expanse with nebulae"
+      },
+      "video_kvp": {
+        "characterMotion": "Quiet significance fills the frame — soft light deepens slowly and the empty space settles into stillness.",
+        "environmentMotion": "",
+        "lightingAnimation": "",
+        "facialAnimation": "",
+        "bodyMotion": "Soft ambient light deepens slowly; empty space settles into stillness; camera holds static.",
+        "cameraMotion": "Soft ambient light deepens slowly; empty space settles into stillness; camera holds static."
+      },
+      "kvp_conflict_report": {
+        "conflicts": [],
+        "severity": "low",
+        "resolved": false
+      },
+      "reference_image_path": null,
+      "reference_audit": {
+        "scene_id": "SCN-005",
+        "scene_number": 4,
+        "analysis_confidence": "high",
+        "required": [],
+        "references": [],
+        "validation": {
+          "valid": false,
+          "issues": [
+            {
+              "code": "NO_CHARACTER_REFERENCE_FOR_CHARACTER_SCENE",
+              "severity": "warning",
+              "asset_id": null,
+              "asset_name": null,
+              "message": "SCN-005 depicts a character but has no character reference — the character's identity will not be anchored."
+            }
+          ]
+        }
+      }
+    },
+    {
+      "title": "the_dissolution_of_elements_a",
+      "image": "self-contained image prompt: Vast cosmic expanse with nebulae and starry background, faint star-like specks drifting slowly across the frame, deepening light around them, ultra-detailed 8k UHD, sharp focus, no characters or faces visible",
+      "image_reference": "self-contained image prompt: Vast cosmic expanse with nebulae and starry background, faint star-like specks drifting slowly across the frame, deepening light around them, ultra-detailed 8k UHD, sharp focus, no characters or faces visible",
+      "motion": "Faint star-like specks drift slowly across the frame; ambient light deepens gradually.",
+      "duration": 3.1,
+      "emotion": "Awe and solemnity",
+      "expression": "",
+      "body_language": "",
+      "dialogue": [],
+      "location": "",
+      "identity_free": false,
+      "asset_refs": {
+        "characters": [],
+        "locations": [],
+        "objects": []
+      },
+      "reference_images": [],
+      "scene_number": 5,
+      "shot_id": "6-A",
+      "shot_number": 1,
+      "start_time": 0,
+      "end_time": 3.1,
+      "semantic_meaning": "The universe enters its final moment.",
+      "song_start_time": 32.1,
+      "song_end_time": 35.2,
+      "continuity_required": false,
+      "reference_source": "NONE",
+      "scene_id": "SCN-006",
+      "audio_timeline_segment_ids": [
+        "lbl-13_o1",
+        "lbl-14_o1"
+      ],
+      "segment_ids": [
+        "lbl-13_o1",
+        "lbl-14_o1"
+      ],
+      "lyric_start_time": 30.665,
+      "lyric_end_time": 38.213,
+      "narrative_event_id": "narrative-lbl-13_o1",
+      "audio_type": "singing",
+      "timing_source": "approved-master-timeline",
+      "previous_scene_id": "SCN-005",
+      "next_scene_id": "SCN-007",
+      "lyric_segment": "और जब एक दिन यह संपूर्ण सृष्टि अपने अंतिम क्षण में प्रवेश करेगी...",
+      "image_kvp": {
+        "action": "starry background, faint star-like specks drifting slowly across the frame, ultra-detailed 8k UHD, sharp focus, no characters or faces visible",
+        "emotion": "Awe and solemnity",
+        "expression": "",
+        "bodyLanguage": "",
+        "setting": "",
+        "lighting": "deepening light around them",
+        "camera": "self-contained image prompt: Vast cosmic expanse with nebulae"
+      },
+      "video_kvp": {
+        "characterMotion": "The universe enters its final moment.",
+        "environmentMotion": "",
+        "lightingAnimation": "Faint star-like specks drift slowly across the frame; ambient light deepens gradually.",
+        "facialAnimation": "",
+        "bodyMotion": "Faint star-like specks drift slowly across the frame as light deepens around them.",
+        "cameraMotion": "Slow Push-In"
+      },
+      "kvp_conflict_report": {
+        "conflicts": [],
+        "severity": "low",
+        "resolved": false
+      },
+      "reference_image_path": null,
+      "reference_audit": {
+        "scene_id": "SCN-006",
+        "scene_number": 5,
+        "analysis_confidence": "high",
+        "required": [],
+        "references": [],
+        "validation": {
+          "valid": false,
+          "issues": [
+            {
+              "code": "NO_CHARACTER_REFERENCE_FOR_CHARACTER_SCENE",
+              "severity": "warning",
+              "asset_id": null,
+              "asset_name": null,
+              "message": "SCN-006 depicts a character but has no character reference — the character's identity will not be anchored."
+            }
+          ]
+        }
+      }
+    },
+    {
+      "title": "the_dissolution_of_elements_b",
+      "image": "self-contained image prompt: Vast cosmic expanse with nebulae and starry background, visual representation of elements fading and merging back into the void, light intensifies, ultra-detailed 8k UHD, sharp focus, no characters or faces visible",
+      "image_reference": "self-contained image prompt: Vast cosmic expanse with nebulae and starry background, visual representation of elements fading and merging back into the void, light intensifies, ultra-detailed 8k UHD, sharp focus, no characters or faces visible",
+      "motion": "Visual representation of elements fading and merging back into the void; light intensifies.",
+      "duration": 3,
+      "emotion": "Awe and solemnity",
+      "expression": "",
+      "body_language": "",
+      "dialogue": [],
+      "location": "",
+      "identity_free": false,
+      "asset_refs": {
+        "characters": [],
+        "locations": [],
+        "objects": []
+      },
+      "reference_images": [],
+      "scene_number": 5,
+      "shot_id": "6-B",
+      "shot_number": 2,
+      "start_time": 3.1,
+      "end_time": 6.1,
+      "semantic_meaning": "The elements dissolve into their primal states.",
+      "song_start_time": 35.2,
+      "song_end_time": 38.2,
+      "continuity_required": false,
+      "reference_source": "NONE",
+      "scene_id": "SCN-006",
+      "audio_timeline_segment_ids": [
+        "lbl-13_o1",
+        "lbl-14_o1"
+      ],
+      "segment_ids": [
+        "lbl-13_o1",
+        "lbl-14_o1"
+      ],
+      "lyric_start_time": 30.665,
+      "lyric_end_time": 38.213,
+      "narrative_event_id": "narrative-lbl-13_o1",
+      "audio_type": "singing",
+      "timing_source": "approved-master-timeline",
+      "previous_scene_id": "SCN-005",
+      "next_scene_id": "SCN-007",
+      "lyric_segment": "जब आकाश, पृथ्वी, अग्नि, जल और वायु अपने मूल में विलीन हो जाएंगे...",
+      "image_kvp": {
+        "action": "starry background, visual representation of elements fading, merging back into the void, ultra-detailed 8k UHD, sharp focus, no characters or faces visible",
+        "emotion": "Awe and solemnity",
+        "expression": "",
+        "bodyLanguage": "",
+        "setting": "",
+        "lighting": "light intensifies",
+        "camera": "self-contained image prompt: Vast cosmic expanse with nebulae"
+      },
+      "video_kvp": {
+        "characterMotion": "Visual representation of elements fading",
+        "environmentMotion": "",
+        "lightingAnimation": "merging back into the void; light intensifies.",
+        "facialAnimation": "",
+        "bodyMotion": "Visual representation of elements fading and merging back into the void; light intensifies.",
+        "cameraMotion": "Static"
+      },
+      "kvp_conflict_report": {
+        "conflicts": [],
+        "severity": "low",
+        "resolved": false
+      },
+      "reference_image_path": null,
+      "reference_audit": {
+        "scene_id": "SCN-006",
+        "scene_number": 5,
+        "analysis_confidence": "high",
+        "required": [],
+        "references": [],
+        "validation": {
+          "valid": false,
+          "issues": [
+            {
+              "code": "NO_CHARACTER_REFERENCE_FOR_CHARACTER_SCENE",
+              "severity": "warning",
+              "asset_id": null,
+              "asset_name": null,
+              "message": "SCN-006 depicts a character but has no character reference — the character's identity will not be anchored."
+            }
+          ]
+        }
+      }
+    },
+    {
+      "title": "the_remnant_a",
+      "image": "self-contained image prompt: Vast cosmic expanse with nebulae and starry background, soft ambient light deepening slowly, ultra-detailed 8k UHD, sharp focus, no characters or faces visible",
+      "image_reference": "self-contained image prompt: Vast cosmic expanse with nebulae and starry background, soft ambient light deepening slowly, ultra-detailed 8k UHD, sharp focus, no characters or faces visible",
+      "motion": "Soft ambient light deepens slowly; empty space settles into stillness.",
+      "duration": 3,
+      "emotion": "Reverence and awe",
+      "expression": "",
+      "body_language": "",
+      "dialogue": [],
+      "location": "",
+      "identity_free": false,
+      "asset_refs": {
+        "characters": [],
+        "locations": [],
+        "objects": []
+      },
+      "reference_images": [],
+      "scene_number": 6,
+      "shot_id": "7-A",
+      "shot_number": 1,
+      "start_time": 0,
+      "end_time": 3,
+      "semantic_meaning": "Quiet significance fills the frame as soft light deepens slowly and the empty space settles into stillness.",
+      "song_start_time": 37,
+      "song_end_time": 40,
+      "continuity_required": false,
+      "reference_source": "NONE",
+      "scene_id": "SCN-007",
+      "audio_timeline_segment_ids": [
+        "lbl-14_o1",
+        "lbl-15_o1"
+      ],
+      "segment_ids": [
+        "lbl-14_o1",
+        "lbl-15_o1"
+      ],
+      "lyric_start_time": 32.08,
+      "lyric_end_time": 44.346,
+      "narrative_event_id": "narrative-lbl-14_o1",
+      "audio_type": "singing",
+      "timing_source": "approved-master-timeline",
+      "previous_scene_id": "SCN-006",
+      "next_scene_id": "SCN-008",
+      "lyric_segment": "तब भी जो शेष रहेगा— \nवही शिव होगा।",
+      "image_kvp": {
+        "action": "starry background, ultra-detailed 8k UHD, sharp focus, no characters or faces visible",
+        "emotion": "Reverence and awe",
+        "expression": "",
+        "bodyLanguage": "",
+        "setting": "",
+        "lighting": "soft ambient light deepening slowly",
+        "camera": "self-contained image prompt: Vast cosmic expanse with nebulae"
+      },
+      "video_kvp": {
+        "characterMotion": "Quiet significance fills the frame as soft light deepens slowly and the empty space settles into stillness.",
+        "environmentMotion": "",
+        "lightingAnimation": "Soft ambient light deepens slowly; empty space settles into stillness.",
+        "facialAnimation": "",
+        "bodyMotion": "Soft ambient light deepens slowly; empty space settles into stillness.",
+        "cameraMotion": "Static"
+      },
+      "kvp_conflict_report": {
+        "conflicts": [],
+        "severity": "low",
+        "resolved": false
+      },
+      "reference_image_path": null,
+      "reference_audit": {
+        "scene_id": "SCN-007",
+        "scene_number": 6,
+        "analysis_confidence": "high",
+        "required": [],
+        "references": [],
+        "validation": {
+          "valid": false,
+          "issues": [
+            {
+              "code": "NO_CHARACTER_REFERENCE_FOR_CHARACTER_SCENE",
+              "severity": "warning",
+              "asset_id": null,
+              "asset_name": null,
+              "message": "SCN-007 depicts a character but has no character reference — the character's identity will not be anchored."
+            }
+          ]
+        }
+      }
+    },
+    {
+      "title": "the_reveal_at_kailash_a",
+      "image": "self-contained image prompt: Divine Indian deity, male, tall muscular yogi physique, ash-smeared skin tone, serene calm expression, dark deep-set eyes with glowing third eye in forehead center, bare chest, tiger skin loincloth wrapped around waist, thick long matted hair flowing freely, crescent moon on head, snake coiled around neck, holding trident and damaru, seated on high peak of Mount Kailash covered in snow, ultra-detailed 8k UHD, sharp focus",
+      "image_reference": "self-contained image prompt: Divine Indian deity, male, tall muscular yogi physique, ash-smeared skin tone, serene calm expression, dark deep-set eyes with glowing third eye in forehead center, bare chest, tiger skin loincloth wrapped around waist, thick long matted hair flowing freely, crescent moon on head, snake coiled around neck, holding trident and damaru, seated on high peak of Mount Kailash covered in snow, ultra-detailed 8k UHD, sharp focus",
+      "motion": "Camera slowly zooms in on his form; subtle wind swirls around him.",
+      "duration": 6.1,
+      "emotion": "Reverence and awe",
+      "expression": "Serene",
+      "body_language": "Seated in meditation posture",
+      "dialogue": [],
+      "location": "kailash",
+      "identity_free": false,
+      "asset_refs": {
+        "characters": [],
+        "locations": [],
+        "objects": []
+      },
+      "reference_images": [],
+      "scene_number": 7,
+      "shot_id": "8-A",
+      "shot_number": 1,
+      "start_time": 0,
+      "end_time": 6.1,
+      "semantic_meaning": "Revealing Lord Shiva seated on Mount Kailash.",
+      "song_start_time": 38.2,
+      "song_end_time": 44.3,
+      "continuity_required": false,
+      "reference_source": "NONE",
+      "scene_id": "SCN-008",
+      "audio_timeline_segment_ids": [
+        "lbl-15_o1"
+      ],
+      "segment_ids": [
+        "lbl-15_o1"
+      ],
+      "lyric_start_time": 38.213,
+      "lyric_end_time": 44.346,
+      "narrative_event_id": "narrative-lbl-15_o1",
+      "audio_type": "singing",
+      "timing_source": "approved-master-timeline",
+      "previous_scene_id": "SCN-007",
+      "next_scene_id": "SCN-009",
+      "lyric_segment": "कैलाश पर्वत की ऊंचाइयों पर...",
+      "image_kvp": {
+        "action": "self-contained image prompt: Divine Indian deity, male, tall muscular yogi physique, ash-smeared skin tone, dark deep-set eyes with glowing third eye in forehead center, bare chest, tiger skin loincloth wrapped around waist, thick long matted hair flowing freely, snake coiled around neck, damaru, ultra-detailed 8k UHD, sharp focus",
+        "emotion": "Reverence and awe",
+        "expression": "serene calm expression",
+        "bodyLanguage": "holding trident",
+        "setting": "seated on high peak of Mount Kailash covered in snow",
+        "lighting": "crescent moon on head",
+        "camera": "Medium Shot, Eye Level, Slow Push-In"
+      },
+      "video_kvp": {
+        "characterMotion": "Lord Shiva is revealed seated majestically on the high peak of Mount Kailash.",
+        "environmentMotion": "",
+        "lightingAnimation": "",
+        "facialAnimation": "Serene",
+        "bodyMotion": "Camera slowly zooms in on his form; subtle wind swirls around him.",
+        "cameraMotion": "Camera slowly zooms in on his form; subtle wind swirls around him."
+      },
+      "kvp_conflict_report": {
+        "conflicts": [],
+        "severity": "low",
+        "resolved": false
+      },
+      "reference_image_path": null,
+      "reference_audit": {
+        "scene_id": "SCN-008",
+        "scene_number": 7,
+        "analysis_confidence": "high",
+        "required": [],
+        "references": [],
+        "validation": {
+          "valid": false,
+          "issues": [
+            {
+              "code": "NO_CHARACTER_REFERENCE_FOR_CHARACTER_SCENE",
+              "severity": "warning",
+              "asset_id": null,
+              "asset_name": null,
+              "message": "SCN-008 depicts a character but has no character reference — the character's identity will not be anchored."
+            }
+          ]
+        }
+      }
+    },
+    {
+      "title": "the_dissolution_of_elements_a",
+      "image": "self-contained image prompt: Abstract cosmic void with faint star-like specks drifting slowly across a deepening dark blue background, soft ethereal light surrounding them, ultra-detailed 8k UHD, sharp focus, no characters, no text",
+      "image_reference": "self-contained image prompt: Abstract cosmic void with faint star-like specks drifting slowly across a deepening dark blue background, soft ethereal light surrounding them, ultra-detailed 8k UHD, sharp focus, no characters, no text",
+      "motion": "Slow drift of faint star-like specks crosses the frame; light deepens gradually.",
+      "duration": 6,
+      "emotion": "Awe and Mystery",
+      "expression": "",
+      "body_language": "",
+      "dialogue": [],
+      "location": "",
+      "identity_free": false,
+      "asset_refs": {
+        "characters": [],
+        "locations": [],
+        "objects": []
+      },
+      "reference_images": [],
+      "scene_number": 8,
+      "shot_id": "9-A",
+      "shot_number": 1,
+      "start_time": 0,
+      "end_time": 6,
+      "semantic_meaning": "The idea gathers weight — a slow drift of faint star-like specks crosses the frame while the light deepens around them.",
+      "song_start_time": 44,
+      "song_end_time": 50,
+      "continuity_required": false,
+      "reference_source": "NONE",
+      "scene_id": "SCN-009",
+      "audio_timeline_segment_ids": [
+        "lbl-15_o1"
+      ],
+      "segment_ids": [
+        "lbl-15_o1"
+      ],
+      "lyric_start_time": 38.213,
+      "lyric_end_time": 48.12,
+      "narrative_event_id": "narrative-lbl-15_o1",
+      "audio_type": "singing",
+      "timing_source": "approved-master-timeline",
+      "previous_scene_id": "SCN-008",
+      "next_scene_id": "SCN-010",
+      "lyric_segment": "जब आकाश, पृथ्वी, अग्नि, जल और वायु अपने मूल में विलीन हो जाएंगे... तब भी जो शेष रहेगा— वही शिव होगा।",
+      "image_kvp": {
+        "action": "self-contained image prompt: Abstract cosmic void with faint star-like specks drifting slowly across a deepening dark blue background, ultra-detailed 8k UHD, sharp focus, no characters, no text",
+        "emotion": "Awe and Mystery",
+        "expression": "",
+        "bodyLanguage": "",
+        "setting": "",
+        "lighting": "soft ethereal light surrounding them",
+        "camera": "Medium Shot, Eye Level, Static"
+      },
+      "video_kvp": {
+        "characterMotion": "Faint star-like specks drift slowly across the frame as light deepens around them.",
+        "environmentMotion": "",
+        "lightingAnimation": "Slow drift of faint star-like specks crosses the frame; light deepens gradually.",
+        "facialAnimation": "",
+        "bodyMotion": "Slow drift of faint star-like specks crosses the frame; light deepens gradually.",
+        "cameraMotion": "Static"
+      },
+      "kvp_conflict_report": {
+        "conflicts": [],
+        "severity": "low",
+        "resolved": false
+      },
+      "reference_image_path": null,
+      "reference_audit": {
+        "scene_id": "SCN-009",
+        "scene_number": 8,
+        "analysis_confidence": "high",
+        "required": [],
+        "references": [],
+        "validation": {
+          "valid": true,
+          "issues": []
+        }
+      }
+    },
+    {
+      "title": "the_reveal_at_kailash_a",
+      "image": "self-contained image prompt: Divine Indian deity, male, tall muscular yogi physique, ash-smeared skin tone, serene calm expression, dark deep-set eyes with glowing third eye in forehead center, bare chest, tiger skin loincloth wrapped around waist, thick long matted hair flowing freely, crescent moon on head, snake coiled around neck, holding trident and damaru, seated on high peak of Mount Kailash covered in snow, ultra-detailed 8k UHD, sharp focus",
+      "image_reference": "self-contained image prompt: Divine Indian deity, male, tall muscular yogi physique, ash-smeared skin tone, serene calm expression, dark deep-set eyes with glowing third eye in forehead center, bare chest, tiger skin loincloth wrapped around waist, thick long matted hair flowing freely, crescent moon on head, snake coiled around neck, holding trident and damaru, seated on high peak of Mount Kailash covered in snow, ultra-detailed 8k UHD, sharp focus",
+      "motion": "Camera slowly zooms in on his form; subtle wind swirls around him; snow drifts gently.",
+      "duration": 14.6,
+      "emotion": "Reverence and awe",
+      "expression": "Serene",
+      "body_language": "Seated in meditation posture",
+      "dialogue": [],
+      "location": "kailash",
+      "identity_free": false,
+      "asset_refs": {
+        "characters": [],
+        "locations": [],
+        "objects": []
+      },
+      "reference_images": [],
+      "scene_number": 9,
+      "shot_id": "10-A",
+      "shot_number": 1,
+      "start_time": 0,
+      "end_time": 14.6,
+      "semantic_meaning": "Revealing Lord Shiva seated on Mount Kailash in his full divine form.",
+      "song_start_time": 48.1,
+      "song_end_time": 62.7,
+      "continuity_required": false,
+      "reference_source": "NONE",
+      "scene_id": "SCN-010",
+      "audio_timeline_segment_ids": [
+        "lbl-18_o1"
+      ],
+      "segment_ids": [
+        "lbl-18_o1"
+      ],
+      "lyric_start_time": 48.12,
+      "lyric_end_time": 59.914,
+      "narrative_event_id": "narrative-lbl-18_o1",
+      "audio_type": "singing",
+      "timing_source": "approved-master-timeline",
+      "previous_scene_id": "SCN-009",
+      "lyric_segment": "कैलाश पर्वत की ऊंचाइयों पर... जहां बर्फीली हवाएं निरंतर बहती हैं... जहां आकाश धरती को छूता हुआ प्रतीत होता है... वहां विराजमान हैं— भगवान शिव। उनका शरीर भस्म से विभूषित है।",
+      "image_kvp": {
+        "action": "self-contained image prompt: Divine Indian deity, male, tall muscular yogi physique, ash-smeared skin tone, dark deep-set eyes with glowing third eye in forehead center, bare chest, tiger skin loincloth wrapped around waist, thick long matted hair flowing freely, snake coiled around neck, damaru, ultra-detailed 8k UHD, sharp focus",
+        "emotion": "Reverence and awe",
+        "expression": "serene calm expression",
+        "bodyLanguage": "holding trident",
+        "setting": "seated on high peak of Mount Kailash covered in snow",
+        "lighting": "crescent moon on head",
+        "camera": "Medium Shot, Eye Level, Slow Push-In"
+      },
+      "video_kvp": {
+        "characterMotion": "Lord Shiva is revealed seated majestically on the high peak of Mount Kailash.",
+        "environmentMotion": "",
+        "lightingAnimation": "",
+        "facialAnimation": "Serene",
+        "bodyMotion": "Camera slowly zooms in on his form; subtle wind swirls around him; snow drifts gently.",
+        "cameraMotion": "Camera slowly zooms in on his form; subtle wind swirls around him; snow drifts gently."
+      },
+      "kvp_conflict_report": {
+        "conflicts": [],
+        "severity": "low",
+        "resolved": false
+      },
+      "reference_image_path": null,
+      "reference_audit": {
+        "scene_id": "SCN-010",
+        "scene_number": 9,
+        "analysis_confidence": "high",
+        "required": [],
+        "references": [],
+        "validation": {
+          "valid": false,
+          "issues": [
+            {
+              "code": "NO_CHARACTER_REFERENCE_FOR_CHARACTER_SCENE",
+              "severity": "warning",
+              "asset_id": null,
+              "asset_name": null,
+              "message": "SCN-010 depicts a character but has no character reference — the character's identity will not be anchored."
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "tts": {
+    "language": "Hindi",
+    "defaultVoice": "hi-IN-SwaraNeural",
+    "voices": {}
+  },
+  "display_name": "Shiv Tandav",
+  "internal_project_id": "PROJECT_005",
+  "director_board_id": "DIRECTOR_004",
+  "folder_name": "shiv_tandav_63954d026e41"
+}

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  folderOf, getScenario, listRuns, listScenarios, outScenario, saveScenario, slugFolder,
+  folderOf, getScenario, listOutputs, listRuns, listScenarios, outScenario, saveScenario, slugFolder,
   type Engine, type ImageMode, type RegenSpec, type RunRequest, type VideoFormat, type VideoType,
 } from "../api";
 import type { AssetKind } from "../types";
@@ -11,10 +11,14 @@ import RunPanel from "./RunPanel";
 import GenerateReference from "./GenerateReference";
 import OutputGallery from "./OutputGallery";
 import InstagramCut from "./InstagramCut";
+import DirectorProjectAssets from "./DirectorProjectAssets";
 
 interface Props {
   /** Linked project display name (board.scenarioName). Empty = not approved yet. */
   projectName: string | null;
+  /** User-typed project name for LABELS only — projectName stays the
+      space-free internal key used for every API call. */
+  displayName?: string | null;
   /** Board scenes (for the multi-shot header pill only — generation itself
       reads the approved project's flattened shot-beats, one beat per shot). */
   boardScenes?: { scene_number: number; shots?: { shot_id?: unknown }[] }[];
@@ -24,6 +28,9 @@ interface Props {
   imageMode?: ImageMode;
   /** Callback when image mode changes. */
   onImageMode?: (mode: ImageMode) => void;
+  /** Keep the long-running generation panel mounted while switching tabs. */
+  activeSection?: "media" | "export";
+  onStatus?: (status: { mediaReady: boolean; exportReady: boolean; runningStage: "media" | "export" | null; progressPct: number }) => void;
 }
 
 const sameRequest = (a: RunRequest, b: RunRequest) =>
@@ -70,19 +77,21 @@ export function foreignRunForProject(
 // is untouched. Multi-shot scenes need no special casing here: APPROVE
 // already flattens each shot to one generation beat (scene_N_a/b/…), so the
 // beats gallery naturally renders one image + clip per shot.
-export default function DirectorGeneration({ projectName, boardScenes = [], onOpenProject, imageMode: initialImageMode, onImageMode }: Props) {
+export default function DirectorGeneration({ projectName, displayName, boardScenes = [], onOpenProject, imageMode: initialImageMode, onImageMode, activeSection = "media", onStatus }: Props) {
   const [engine, setEngine] = useState<Engine>("ltx");
   const [videoType, setVideoType] = useState<VideoType>("YOUTUBE");
   // Always use the passed prop; if not provided, default to "flux_text_image"
-  const imageMode = initialImageMode ?? "flux_text_image";
+  const imageMode = initialImageMode ?? "flux";
   const [folder, setFolder] = useState("");
   const [cfg, setCfg] = useState<Scenario | null>(null);
   const [refPrompt, setRefPrompt] = useState("");
   const [refreshKey, setRefreshKey] = useState(0);
+  const [mediaCounts, setMediaCounts] = useState({ scenes: 0, shots: 0, images: 0, videos: 0 });
   const refresh = useCallback(() => setRefreshKey((k) => k + 1), []);
 
   // Run wiring (mirrors App's workspace queue, scoped to this panel).
   const [runActive, setRunActive] = useState(false);
+  const [runStage, setRunStage] = useState<"media" | "export">("media");
   const [runScenario, setRunScenario] = useState<string | null>(null);
   const [runFormat, setRunFormat] = useState<VideoFormat>("landscape");
   const [regenTarget, setRegenTarget] = useState<{ kind: AssetKind; index?: number } | null>(null);
@@ -165,8 +174,10 @@ export default function DirectorGeneration({ projectName, boardScenes = [], onOp
       setFolder("");
       setCfg(null);
       setRefPrompt("");
+      setMediaCounts({ scenes: 0, shots: 0, images: 0, videos: 0 });
       return;
     }
+    setMediaCounts({ scenes: 0, shots: 0, images: 0, videos: 0 });
     let cancelled = false;
     (async () => {
       try {
@@ -211,6 +222,7 @@ export default function DirectorGeneration({ projectName, boardScenes = [], onOp
     if (runActive) {
       setRunQueue((q) => (q.some((x) => sameRequest(x, item)) ? q : [...q, item]));
     } else {
+      setRunStage(item.stitch ? "export" : "media");
       setPendingRun({ nonce: Date.now(), ...item });
     }
   };
@@ -220,6 +232,7 @@ export default function DirectorGeneration({ projectName, boardScenes = [], onOp
     if (runActivePrev.current && !runActive && runQueue.length > 0) {
       const [next, ...rest] = runQueue;
       setRunQueue(rest);
+      setRunStage(next.stitch ? "export" : "media");
       setPendingRun({ nonce: Date.now(), ...next });
     }
     runActivePrev.current = runActive;
@@ -257,6 +270,7 @@ export default function DirectorGeneration({ projectName, boardScenes = [], onOp
         }
         return next;
       });
+      setRunStage(first.stitch ? "export" : "media");
       setPendingRun({ nonce: Date.now(), ...first });
     }
   };
@@ -308,14 +322,63 @@ export default function DirectorGeneration({ projectName, boardScenes = [], onOp
   const refGenerating =
     runActive && regenTarget?.kind === "ref" && !!projectName && runScenario === projectName;
 
+  useEffect(() => {
+    if (!cutDir || !cfg) {
+      onStatus?.({ mediaReady: false, exportReady: false, runningStage: runActive ? runStage : attachRun ? (attachRun.stitch ? "export" : "media") : null, progressPct: genProgress.pct });
+      return;
+    }
+    let cancelled = false;
+    const readStatus = async () => {
+      try {
+        const outputs = await listOutputs(cutDir);
+        if (cancelled) return;
+        const sequence = Array.isArray((cfg as Scenario).sequence) ? (cfg as Scenario).sequence : [];
+        const generated = sequence.map((_, i) => {
+          const beat = outputs.versions?.beats?.[String(i + 1)];
+          return {
+            image: Boolean(beat?.keyframe?.length),
+            video: Boolean(beat?.clip?.length),
+          };
+        });
+        const mediaReady = sequence.length > 0 && generated.every((beat) => beat.image && beat.video);
+        const sceneBeats = new Map<string, number[]>();
+        sequence.forEach((beat, i) => {
+          const sceneNumber = Number((beat as { scene_number?: unknown })?.scene_number);
+          const sceneKey = Number.isFinite(sceneNumber) && sceneNumber > 0 ? String(sceneNumber) : String(i + 1);
+          sceneBeats.set(sceneKey, [...(sceneBeats.get(sceneKey) ?? []), i]);
+        });
+        setMediaCounts({
+          scenes: [...sceneBeats.values()].filter((indices) => indices.every((i) => generated[i]?.image && generated[i]?.video)).length,
+          shots: generated.filter((beat) => beat.image && beat.video).length,
+          images: generated.filter((beat) => beat.image).length,
+          videos: generated.filter((beat) => beat.video).length,
+        });
+        const exportReady = Boolean(outputs.versions?.final?.length)
+          || outputs.files.some((file) => /_final(?:_v\d+)?\.mp4$/i.test(file));
+        onStatus?.({ mediaReady, exportReady, runningStage: runActive ? runStage : attachRun ? (attachRun.stitch ? "export" : "media") : null, progressPct: genProgress.pct });
+      } catch {
+        if (!cancelled) onStatus?.({ mediaReady: false, exportReady: false, runningStage: runActive ? runStage : attachRun ? (attachRun.stitch ? "export" : "media") : null, progressPct: genProgress.pct });
+      }
+    };
+    void readStatus();
+    const timer = runActive || attachRun ? window.setInterval(() => void readStatus(), 5000) : null;
+    return () => {
+      cancelled = true;
+      if (timer != null) window.clearInterval(timer);
+    };
+  }, [cutDir, cfg, refreshKey, runActive, runStage, attachRun, genProgress.pct, onStatus]);
+
   if (!projectName) return null;
 
   return (
-    <section className="card" aria-label={`Generation for ${projectName}`} style={{ marginTop: 12 }}>
+    <section className="card" aria-label={`Generation for ${displayName || projectName}`} style={{ marginTop: 12 }}>
       <div className="card-head">
-        <h2>🎬 Generation — {projectName}</h2>
+        <h2>🎬 Generation — {displayName || projectName}</h2>
         <span className="pill" title="Multi-shot scenes flatten to one image + video clip per shot">
           🎞 {shotInfo.scenes} scenes · {shotInfo.beats} shots/beats{shotInfo.multi ? ` · ${shotInfo.multi} multi-shot` : ""}
+        </span>
+        <span className="pill" title={`Images ${mediaCounts.images}/${shotInfo.beats} · Videos ${mediaCounts.videos}/${shotInfo.beats}`}>
+          ✓ Scenes {mediaCounts.scenes}/{shotInfo.scenes} · Shots {mediaCounts.shots}/{shotInfo.beats} · Assets {mediaCounts.images + mediaCounts.videos}/{shotInfo.beats * 2}
         </span>
         <span className="spacer" />
         {onOpenProject && (
@@ -329,8 +392,10 @@ export default function DirectorGeneration({ projectName, boardScenes = [], onOp
         Each timed shot renders its own keyframe + clip.
       </p>
 
+      <div id="director-panel-media" hidden={activeSection !== "media"}>
       <RunPanel
         scenario={projectName}
+        projectDisplayName={displayName || cfg?.display_name || projectName || undefined}
         folder={folder}
         engine={engine}
         onEngine={setEngine}
@@ -375,6 +440,7 @@ export default function DirectorGeneration({ projectName, boardScenes = [], onOp
           ) : null}
         />
       </div>
+      {cfg?.director_board_id && <DirectorProjectAssets boardId={cfg.director_board_id} />}
 
       {cutDir ? (
         <div style={{ marginTop: 12 }}>
@@ -392,6 +458,17 @@ export default function DirectorGeneration({ projectName, boardScenes = [], onOp
             onUploaded={refresh}
             totalScenes={totalScenes}
             beats={cfg && Array.isArray((cfg as Scenario).sequence) ? (cfg as Scenario).sequence : null}
+            onPromptChange={async (beatIndex, kind, prompt) => {
+              if (!cfg) throw new Error("Project configuration is not loaded");
+              const sequence = Array.isArray(cfg.sequence) ? [...cfg.sequence] : [];
+              const beat = sequence[beatIndex - 1];
+              if (!beat) throw new Error(`Beat ${beatIndex} was not found`);
+              sequence[beatIndex - 1] = { ...beat, [kind === "image" ? "image" : "motion"]: prompt };
+              const updated: Scenario = { ...cfg, sequence };
+              await saveScenario(projectName, updated);
+              setCfg(updated);
+              refresh();
+            }}
             progress={genProgress}
             projectName={projectName}
             dialogueEngine={engine}
@@ -420,6 +497,22 @@ export default function DirectorGeneration({ projectName, boardScenes = [], onOp
           />
         </div>
       )}
+      </div>
+      <div id="director-panel-export" hidden={activeSection !== "export"} style={{ marginTop: 12 }}>
+        {cutDir && (
+          <OutputGallery
+            key={`dir-final:${cutDir}`}
+            scenario={cutDir}
+            refreshKey={refreshKey}
+            section="output"
+            generatingScenario={runFolderBase}
+            generatingFormat={runActive ? runFormat : null}
+            runQueue={runQueue}
+            onStitch={() => requestRun({ stitch: true, format: cutFormat })}
+            onUploaded={refresh}
+          />
+        )}
+      </div>
     </section>
   );
 }

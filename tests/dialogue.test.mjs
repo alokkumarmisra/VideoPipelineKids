@@ -74,10 +74,10 @@ describe("normalizeScene dialogue", () => {
 });
 
 describe("buildScenesPrompt dialogue", () => {
-  const input = { title: "T", genre: "Kids", visualStyle: "3D Cinematic", sceneSeconds: 4, language: "Hindi" };
+  const input = { title: "T", sceneSeconds: 4, language: "Hindi" };
   const bp = { characters: [], locations: [], objects: [] };
   it("asks for speakable dialogue + frontal staging", () => {
-    const p = buildScenesPrompt({ input, blueprint: bp, beats: [], prevScene: null, startNumber: 1, count: 2, styleLock: "lock" });
+    const p = buildScenesPrompt({ input, blueprint: bp, beats: [], prevScene: null, startNumber: 1, count: 2 });
     assert.match(p, /dialogue/);
     assert.match(p, /FRONT-FACING/);
     assert.match(p, /Hindi/);
@@ -86,7 +86,7 @@ describe("buildScenesPrompt dialogue", () => {
 
 describe("boardToScenario dialogue handoff", () => {
   const board = {
-    input: { title: "Rabbit and Lion", sceneSeconds: 4, visualStyle: "3D Cinematic", styleCustom: "" },
+    input: { title: "Rabbit and Lion", sceneSeconds: 4 },
     blueprint: { characters: [], locations: [], objects: [] },
     scenes: [{
       title: "Talk", duration_seconds: 5, characters: [],

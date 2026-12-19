@@ -34,10 +34,12 @@ import {
 } from "../lib/comfy.mjs";
 import {
   VERTICAL, VERTICAL_FLUX_WIDTH, VERTICAL_FLUX_HEIGHT, VERTICAL_LTX_RATIO, VERTICAL_LTX_MEGAPIXELS,
-  normalizeFormat, outDirName, prefixForDir, verticalImagePrompt, verticalMotionPrompt,
+  normalizeFormat, outDirName, prefixForDir, fileSlug, verticalImagePrompt, verticalMotionPrompt,
 } from "../lib/variant.mjs";
 import { runSequence, stitchSequence } from "../lib/sequence.mjs";
 import { beatTargetDuration } from "../lib/tts.mjs";
+import { resolvePromptsJson } from "../lib/config_load.mjs";
+import { configSlug } from "../lib/variant.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 
@@ -48,9 +50,10 @@ const scenario = args.find((a) => !a.startsWith("--")) || "anime_sequence";
 // under the display name (prompts/<displayName>.json). The server passes
 // both when they differ; CLI use omits the flag (config == storage arg).
 const cfgNameIdx = args.indexOf("--config-name");
-// --image-mode <value>: image mode ("flux" = pure t2i, "flux_text_image" = reference-based)
+// --image-mode <value>: image mode ("flux" = fast Flux 2 Klein t2i/img2img,
+// "flux_text_image" / "flux_reference_image" = slower Flux.1-dev t2i).
 const imageModeIdx = args.indexOf("--image-mode");
-const imageMode = imageModeIdx >= 0 && args[imageModeIdx + 1] ? args[imageModeIdx + 1] : "flux_text_image";
+const imageMode = imageModeIdx >= 0 && args[imageModeIdx + 1] ? args[imageModeIdx + 1] : "flux";
 const cfgName = cfgNameIdx >= 0 && args[cfgNameIdx + 1] ? args[cfgNameIdx + 1] : scenario;
 // --vertical: regenerate every asset at 9:16 into outputs/<scenario>_vertical/
 // (Instagram Reel cut). Never touches the landscape outputs.
@@ -61,22 +64,30 @@ const regen = regenIdx >= 0
   ? { kind: args[regenIdx + 1], index: Number(args[regenIdx + 2]) || 0 }
   : null;
 
-const cfgPath = path.join(here, `../prompts/${cfgName}.json`);
+// Storage identity is SPACE-FREE: the positional arg may be a display name
+// in CLI use — the slug is applied idempotently (server-passed folders are
+// already slugified, so this is a no-op for server runs).
+const storageName = configSlug(scenario);
+const cfgPath = resolvePromptsJson(path.join(here, "../prompts"), cfgName);
 if (!fs.existsSync(cfgPath)) {
   console.error(`[char] no prompts/${cfgName}.json — available:`);
   console.error("  " + fs.readdirSync(path.join(here, "../prompts")).filter((f) => f.endsWith(".json")).join("\n  "));
   process.exit(1);
 }
 const cfg = JSON.parse(fs.readFileSync(cfgPath, "utf8"));
-const outDir = path.resolve(here, `../outputs/${outDirName(scenario, "ltx", format)}`);
-const prefix = prefixForDir(outDirName(scenario, "ltx", format));
+// Music beds are an extra ComfyUI job per project. Opt in explicitly with
+// --music-bed (or cfg.musicBed=true); --no-music-bed / cfg.skipMusicBed win.
+if (args.includes("--music-bed")) { cfg.musicBed = true; cfg.skipMusicBed = false; }
+if (args.includes("--no-music-bed")) { cfg.musicBed = false; cfg.skipMusicBed = true; }
+const outDir = path.resolve(here, `../outputs/${outDirName(storageName, "ltx", format)}`);
+const prefix = prefixForDir(outDirName(storageName, "ltx", format));
 fs.mkdirSync(outDir, { recursive: true });
 
 const fluxSize = vertical ? { width: VERTICAL_FLUX_WIDTH, height: VERTICAL_FLUX_HEIGHT } : {};
 const frame = (prompt) => (vertical ? verticalImagePrompt(prompt) : prompt);
 const move = (motion) => (vertical ? verticalMotionPrompt(motion) : motion);
 // Flux quality: scenario may request higher steps for photoreal detail
-// (documentary devotional boards set fluxSteps=14; default 4 stays fast for
+// (documentary devotional boards set fluxSteps=8; default 4 stays fast for
 // cartoon/kids). CLI override: --flux-steps N.
 const fluxStepsIdx = args.indexOf("--flux-steps");
 const fluxSteps = fluxStepsIdx >= 0 && Number(args[fluxStepsIdx + 1])
@@ -114,31 +125,42 @@ const opts = {
   cfg,
   imageMode,
   buildRef: (prompt) =>
-    buildImageGraph(imageMode, { prompt: frame(prompt), ...imgSize, prefix: `${scenario}/ref`, steps: imgSteps }),
+    buildImageGraph(imageMode, { prompt: frame(prompt), ...imgSize, prefix: `${storageName}/ref`, steps: imgSteps }),
   buildKeyframe: (prompt, i, refImage) =>
-    buildImageGraph(imageMode, { prompt: frame(prompt), ...imgSize, prefix: `${scenario}/seq${i + 1}`, steps: imgSteps, image: refImage }),
+    buildImageGraph(imageMode, { prompt: frame(prompt), ...imgSize, prefix: `${storageName}/seq${i + 1}`, steps: imgSteps, image: refImage }),
   buildClip: (motion, image, i) => buildLtxGraph({
     prompt: move(motion),
     image,
-    // Dialogue beats grow to fit their voice audio (lib/tts.mjs) instead
-    // of the fixed global duration.
-    duration: beatTargetDuration({ outDir, prefix, n: i + 1, beat: cfg.sequence[i], fallback: cfg.duration ?? 3 }),
+    // LTX native audio must be sized from the storyboard dialogue exactly
+    // like the Wan/dialogue runner. The legacy static duration made long
+    // lines cut off and short lines leave native audio running past the clip.
+    // buildLtxGraph feeds a PrimitiveInt, so round the dialogue estimate UP
+    // to whole seconds (the final cutter trims to the approved window).
+    duration: Math.max(1, Math.ceil(beatTargetDuration({
+      outDir, prefix, n: i + 1, beat: cfg.sequence[i], fallback: cfg.duration ?? 3,
+    }))),
+    fps: Number.isFinite(Number(cfg.fps)) ? Math.min(24, Math.max(8, Math.round(Number(cfg.fps)))) : 16,
     ratio: vertical ? VERTICAL_LTX_RATIO : "16:9 (Widescreen)",
-    megapixels: vertical ? VERTICAL_LTX_MEGAPIXELS : 0.5,
+    megapixels: vertical ? VERTICAL_LTX_MEGAPIXELS
+      : (Number.isFinite(Number(cfg.megapixels)) ? Math.min(1, Math.max(0.1, Number(cfg.megapixels))) : 0.25),
+    // Opt-in speed: cfg.fastVideo / --fast-video drops the second LTX sampler.
+    fast: cfg.fastVideo === true || args.includes("--fast-video"),
+    sigmas: cfg.ltxSigmas,
     negative: cfg.negative, // explicit override; undefined -> cartoon-aware auto default in buildLtxGraph
-    prefix: `${scenario}/clip${i + 1}_${cfg.sequence[i].title}`,
+    prefix: `${storageName}/clip${i + 1}_${fileSlug(cfg.sequence[i].title)}`,
   }),
   videoNode: "75",
+  nativeAudio: true,
 };
 
 if (process.argv.includes("--stitch")) {
-  try { stitchSequence(opts); }
+  try { await stitchSequence(opts); }
   catch (e) { console.error(`[char] ${e.message}`); process.exit(1); }
   process.exit(0);
 }
 
 try {
-  await runSequence({ ...opts, regen, noDialogue: process.argv.includes("--no-dialogue"), chain: process.argv.includes("--chain") });
+  await runSequence({ ...opts, regen, nativeAudio: true, noDialogue: process.argv.includes("--no-dialogue"), chain: process.argv.includes("--chain") });
 } catch (e) {
   console.error(`[char] ${e.message}`);
   process.exit(1);

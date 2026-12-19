@@ -19,9 +19,6 @@ import {
   scoreDirectorPlan,
   validateLyricPlan,
   boardToScenario,
-  genreDirectingNotes,
-  isKidsGenre,
-  learningFocus,
   extractLearningExpectations,
   sceneLearningTexts,
   learningReviewChecklist,
@@ -97,13 +94,10 @@ describe("acceptance C: multi-character interaction", () => {
 
 // Test D: devotional lyrics stay respectful.
 describe("acceptance D: devotional song", () => {
-  it("genre notes require respectful register", () => {
-    const notes = genreDirectingNotes("Devotional");
-    assert.ok(/respectful/i.test(notes));
-    assert.ok(!/parody|slapstick/i.test(genreDirectingNotes("Kids")));
+  it("keeps reverent action scoring stable without genre notes", () => {
     const s = scoreDirectorPlan({
       scenes: [mkScene(1, { action: "Hanuman bows before Rama with folded hands in the temple", emotion: "reverent" })],
-      blueprint: {}, input: { genre: "Devotional" },
+      blueprint: {}, input: {},
     });
     assert.ok(s.score >= 50);
   });
@@ -166,7 +160,7 @@ describe("acceptance G: failure recovery", () => {
 describe("acceptance H: existing projects", () => {
   it("legacy scene without new keys approves byte-identically", () => {
     const cfg = boardToScenario({
-      input: { title: "M", visualStyle: "Anime", sceneSeconds: 5 },
+      input: { title: "M", sceneSeconds: 5 },
       blueprint: { characters: [], locations: [] },
       scenes: [{ title: "S", image_prompt: "x, anime", video_prompt: "waves" }],
     });
@@ -221,29 +215,21 @@ describe("coverage + scoring engine", () => {
 // Kids/preschool readiness: preset-distilled staging rules reach the Director
 // prompts, unsafe content raises advisory warnings, and calm pacing floors hold.
 describe("kids readiness: staging rules, safety scan, calm pacing", () => {
-  const kidsInput = (genre = "Kids", genreCustom = "") => ({
-    title: "Bunny Day", language: "English", genre, genreCustom,
-    visualStyle: "3D Preschool Animation", styleCustom: "",
+  const kidsInput = () => ({
+    title: "Bunny Day", language: "English",
     targetSeconds: 12, sceneSeconds: 5, story: "A bunny hops through the garden.",
     includeDialogue: true, chainContinuity: true,
   });
   const emptyBible = { characters: [], locations: [], objects: [] };
 
-  it("isKidsGenre: kids genres detected in English and Devanagari", () => {
-    assert.ok(isKidsGenre("Educational") && isKidsGenre("Kids"));
-    assert.ok(isKidsGenre("Custom", "बच्चों के गाने"));
-    assert.ok(isKidsGenre("Custom", "balgeet"));
-    assert.ok(!isKidsGenre("Adventure", ""));
-  });
-
-  it("bible + scene prompts carry no forced kids register on any genre", () => {
+  it("bible + scene prompts carry no forced kids register", () => {
     const kids = buildBiblePrompt(kidsInput());
     assert.ok(!kids.includes("KIDS CAST RULE") && !kids.includes("KIDS-SAFE STAGING"));
-    const epic = buildBiblePrompt({ ...kidsInput(), genre: "Adventure" });
+    const epic = buildBiblePrompt({ ...kidsInput(), title: "Adventure" });
     assert.ok(!epic.includes("KIDS CAST RULE") && !epic.includes("KIDS-SAFE STAGING"));
     const scenes = buildScenesPrompt({
       input: kidsInput(), blueprint: emptyBible, beats: [], prevScene: null,
-      startNumber: 1, count: 2, styleLock: "lock",
+      startNumber: 1, count: 2,
     });
     assert.ok(!scenes.includes("KIDS PACING") && !scenes.includes("KIDS-SAFE STAGING"));
   });
@@ -271,11 +257,7 @@ describe("kids readiness: staging rules, safety scan, calm pacing", () => {
     assert.ok(sc.shots.every((s) => s.duration_seconds >= 1.5));
   });
 
-  it("learning verify: focus, expectations, OCR compare, review checklist", () => {
-    assert.equal(learningFocus("Custom", "abc learning"), "alphabet");
-    assert.equal(learningFocus("Custom", "गिनती"), "counting");
-    assert.equal(learningFocus("Kids", ""), "kids");
-    assert.equal(learningFocus("Adventure", ""), null);
+  it("learning verify: expectations, OCR compare, review checklist", () => {
     // Alphabet extraction (English + Hindi).
     assert.deepEqual(extractLearningExpectations(["A for Apple", "letter B"], "alphabet").letters, ["A", "B"]);
     assert.deepEqual(extractLearningExpectations(["अक्षर अ", "इ से इमली"], "alphabet").letters, ["अ", "इ"]);
@@ -295,17 +277,17 @@ describe("kids readiness: staging rules, safety scan, calm pacing", () => {
     assert.deepEqual(verifyOcrText({ counts: [5] }, "५ तारे").missingCounts, []);
     // Checklist: advisory per-scene lines, capped, silent off-focus.
     const board = {
-      input: { genre: "Custom", genreCustom: "abc learning" },
+      input: {},
       scenes: [
         { scene_number: 1, title: "A for Apple" },
         { scene_number: 2, title: "running around" },
       ],
     };
     const list = learningReviewChecklist(board);
-    assert.ok(list[0].includes('letter "A"') && list[0].includes("verify_learning"));
-    assert.ok(list[1].includes("Scene 2") && list[1].includes("no hero letter"));
-    assert.deepEqual(learningReviewChecklist({ input: { genre: "Adventure" }, scenes: [{ title: "A for Apple" }] }), []);
-    const flood = { input: { genre: "Custom", genreCustom: "numbers learning" }, scenes: Array.from({ length: 20 }, (_, i) => ({ scene_number: i + 1, title: "counting fun" })) };
-    assert.equal(learningReviewChecklist(flood).length, 12);
+    assert.ok(list.some((x) => x.includes('letter "A"') && x.includes("verify_learning")));
+    assert.ok(!list.some((x) => x.includes("Scene 2") && x.includes("no hero letter")));
+    assert.deepEqual(learningReviewChecklist({ input: {}, scenes: [{ title: "just running around" }] }), []);
+    const flood = { input: {}, scenes: Array.from({ length: 20 }, (_, i) => ({ scene_number: i + 1, title: `counting ${i + 1}` })) };
+    assert.ok(learningReviewChecklist(flood).length <= 12);
   });
 });

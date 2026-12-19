@@ -13,7 +13,7 @@ import {
   alignSemanticsToTiming, buildLyricActionPlan, mergeModelSemantics,
   attachSemantics, SEMANTIC_SYSTEM, ACTION_LEXICON,
   extractEmotionCues, classifyLine, isTtsVoiceId, kidsVoiceForCharacter,
-  buildKidsVoiceMap,
+  buildKidsVoiceMap, transliterateDevanagari, textMentionsName,
 } from "../lib/semantics.mjs";
 
 // ---------------------------------------------------------------------------
@@ -96,6 +96,42 @@ test("extractEntities resolves subject from bible by name", () => {
   assert.equal(e.subjects[0]?.source, "bible");
 });
 
+// ---------------------------------------------------------------------------
+// 3b. Script-bridge matching (Devanagari story <-> Latin-script imported bible)
+// ---------------------------------------------------------------------------
+
+test("transliterateDevanagari produces forgiving latin forms", () => {
+  assert.equal(transliterateDevanagari("महादेव"), "mahadev");
+  assert.equal(transliterateDevanagari("गणेश"), "ganesh");
+  assert.equal(transliterateDevanagari("गंगा"), "ganga");
+  assert.equal(transliterateDevanagari("वासुकी"), "vasuki");
+  assert.equal(transliterateDevanagari("पार्वती"), "parvati");
+  assert.equal(transliterateDevanagari("नंदी"), "nandi");
+  assert.equal(transliterateDevanagari("शांति"), "shanti");
+  assert.equal(transliterateDevanagari("Mahadev meditates"), "mahadev meditates", "latin text passes through");
+});
+
+test("textMentionsName bridges the script gap in both directions", () => {
+  assert.equal(textMentionsName("देवों के देव हैं महादेव हैं", "Mahadev"), true);
+  assert.equal(textMentionsName("Mahadev meditates", "महादेव"), true);
+  assert.equal(textMentionsName("शांति भी... भय भी...", "Mahadev"), false);
+  assert.equal(textMentionsName("वासुकि फन", "VASUKI"), true, "aspiration-tolerant stem");
+  assert.equal(textMentionsName("same script is exact", "script"), true);
+});
+
+test("extractEntities matches a Devanagari line against a Latin-script bible", () => {
+  const bible = {
+    characters: [{ character_id: "mahadev", name: "Mahadev" }],
+    locations: [{ location_id: "kailash", name: "KAILASH" }],
+    objects: [{ object_id: "trishul", name: "Trident (Trishul)" }],
+  };
+  const e = extractEntities("महादेव कैलाश पर त्रिशूल उठाते हैं", { language: "hi", bible });
+  assert.ok(e.matched.some((m) => m.kind === "characters" && m.id === "mahadev"), "cast matched across scripts");
+  assert.ok(e.matched.some((m) => m.kind === "locations" && m.id === "kailash"), "location matched across scripts");
+  assert.ok(e.matched.some((m) => m.kind === "objects" && m.id === "trishul"), "compound object name matches its distinctive word");
+});
+
+
 test("extractEntities heuristics pick the first noun as subject (English)", () => {
   const e = extractEntities("The elephant raises its trunk", { language: "en" });
   assert.ok(e.subjects.some((s) => s.text === "elephant"), "elephant should be the subject");
@@ -129,7 +165,7 @@ test("buildActionPlan builds a grounded action with the line's object", () => {
   assert.equal(plan[0].body_part, "arms");
 });
 
-test("buildActionPlan flags an unresolved verb instead of inventing", () => {
+test("buildActionPlan flags an unresolved verb with a concrete symbolic visual", () => {
   const sem = {
     text: "The child does something impossible",
     language: "en",
@@ -138,7 +174,9 @@ test("buildActionPlan flags an unresolved verb instead of inventing", () => {
   };
   const plan = buildActionPlan(sem);
   assert.equal(plan[0].grounded, false);
-  assert.ok(plan[0].note.includes("no known verb matched"));
+  assert.ok(plan[0].note.includes("no physical verb matched"));
+  assert.equal(plan[0].symbolic, true);
+  assert.ok(!/performs the action described/i.test(plan[0].action));
 });
 
 // ---------------------------------------------------------------------------

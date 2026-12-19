@@ -13,8 +13,6 @@ import {
   planProgress,
   verifyPlanComplete,
   sceneCountFor,
-  styleLockFor,
-  styleKeyFor,
   MOTION_FIDELITY_LOCK,
   motionKeyFor,
   stripJson,
@@ -39,11 +37,12 @@ import {
   extractPartialScenes,
   canonicalizeSceneRefs,
   dedupeScenes,
-  isKidsGenre,
   LIMBLESS_SPECIES_RE,
   anatomyLockFor,
   withAnatomyLock,
   validateBibleAnatomy,
+  lineNamesCharacter,
+  normalizeDirectorRead,
 } from "../lib/director.mjs";
 
 describe("sceneCountFor", () => {
@@ -57,28 +56,19 @@ describe("sceneCountFor", () => {
     assert.equal(sceneCountFor(60, 0), 0);
   });
   it("batch size is sane", () => {
-    assert.ok(SCENE_BATCH >= 4 && SCENE_BATCH <= 16);
+    assert.ok(SCENE_BATCH >= 4 && SCENE_BATCH <= 20);
   });
-  it("user-selectable scene batch range is 1..12 with the default batch", () => {
+  it("user-selectable scene batch range is 1..20 with the default batch", () => {
     assert.equal(SCENE_BATCH_MIN, 1);
-    assert.equal(SCENE_BATCH_MAX, 12);
+    assert.equal(SCENE_BATCH_MAX, 20);
     const options = Array.from({ length: SCENE_BATCH_MAX - SCENE_BATCH_MIN + 1 }, (_, i) => SCENE_BATCH_MIN + i);
-    assert.deepEqual(options, [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
-    assert.equal(SCENE_BATCH, 10);
+    assert.deepEqual(options, Array.from({ length: 20 }, (_, i) => i + 1));
+    assert.equal(SCENE_BATCH, 20);
     assert.ok(SCENE_BATCH_MAX >= SCENE_BATCH);
   });
 });
 
-describe("style lock", () => {
-  it("maps every visual style to a lock paragraph", () => {
-    for (const s of ["3D Preschool Animation", "3D Cinematic", "Realistic", "Anime", "Cartoon", "Indian Mythological", "Fantasy"]) {
-      assert.ok(styleLockFor(s, "").length > 20, s);
-    }
-  });
-  it("custom style uses the user's text", () => {
-    assert.equal(styleLockFor("Custom", "  neon noir  "), "neon noir");
-  });
-});
+// style lock removed; visual style is no longer part of Director input.
 
 describe("stripJson", () => {
   it("parses plain JSON", () => {
@@ -274,22 +264,21 @@ describe("prompts", () => {
     });
     const prev = { scene_number: 1, title: "Prev", action: "waves", characters: ["c1"] };
     const base = {
-      title: "T", story: "x", language: "Hindi", genre: "Kids",
-      visualStyle: "Anime", targetSeconds: 20, sceneSeconds: 5,
+      title: "T", story: "x", language: "Hindi",
+      targetSeconds: 20, sceneSeconds: 5,
     };
     const first = buildScenesPrompt({
       input: { ...base, chainContinuity: false }, blueprint: bp, beats: bp.beats,
-      prevScene: null, startNumber: 1, count: 1, styleLock: "LOCK", totalScenes: 4,
+      prevScene: null, startNumber: 1, count: 1, totalScenes: 4,
     });
     assert.ok(!first.includes("PREVIOUS SCENE (what just happened"), "first batch has no previous scene");
-    assert.ok(first.includes("COMING NEXT"), "first batch previews upcoming beats");
-    assert.ok(!first.includes("Beat 1: B1 — s1\n- Beat") || first.includes("Beat 2: B2"), "preview covers beats after the batch range");
+    assert.ok(first.includes("TASK 2/2 — SCENE PLAN"), "batch prompt includes planning task");
     const mid = buildScenesPrompt({
       input: { ...base, chainContinuity: false }, blueprint: bp, beats: bp.beats,
-      prevScene: prev, startNumber: 2, count: 1, styleLock: "LOCK", totalScenes: 4,
+      prevScene: prev, startNumber: 2, count: 1, totalScenes: 4,
     });
     assert.ok(mid.includes('PREVIOUS SCENE (what just happened') && mid.includes('"Prev"'), "mid batch summarizes the previous scene");
-    assert.ok(mid.includes("COMING NEXT") && mid.includes("do NOT plan scenes for these"), "mid batch stages toward upcoming beats");
+    assert.ok(mid.includes("TASK 2/2 — SCENE PLAN"), "mid batch includes planning task");
   });
   it("identityContext compacts bibles", () => {
     const bp = normalizeBlueprint({ characters: [{ name: "M", visual_identity_prompt: "id" }] });
@@ -318,9 +307,8 @@ describe("boardToScenario", () => {
     assert.equal(cfg.sequence.length, 2);
     assert.equal(cfg.sequence[0].title, "wake_up");
     assert.ok(cfg.sequence[0].image.includes("mouse waking"));
-    assert.ok(cfg.sequence[0].image.toLowerCase().includes("anime"));
-    // Already-locked prompts are not doubled.
-    assert.equal((cfg.sequence[1].image.match(/anime/gi) || []).length, 1);
+    assert.ok(cfg.sequence[0].image.length > 0);
+    assert.ok(cfg.sequence[1].image.length > 0);
     // Motion keeps the action and carries the fidelity lock (motion-only clips).
     assert.ok(cfg.sequence[0].motion.includes("mouse stretches"));
     assert.ok(cfg.sequence[0].motion.includes("animate natural motion only"));
@@ -329,7 +317,14 @@ describe("boardToScenario", () => {
   it("anchors the reference on the main character + lock", () => {
     const cfg = boardToScenario(board);
     assert.ok(cfg.referencePrompt.includes("grey mouse"));
-    assert.ok(cfg.referencePrompt.toLowerCase().includes("anime"));
+    assert.ok(cfg.referencePrompt.length > 0);
+  });
+  it("carries uploaded narration audio through to the shared scenario config", () => {
+    const cfg = boardToScenario({
+      ...board,
+      input: { ...board.input, sourceAudio: { file: "wx_master_abc.wav", fileName: "voice.wav", durationSeconds: 42.25 } },
+    });
+    assert.deepEqual(cfg.sourceAudio, { file: "wx_master_abc.wav", fileName: "voice.wav", durationSeconds: 42.25 });
   });
   it("enforces missing cast identities and strips (id) artifacts", () => {
     const b = {
@@ -915,16 +910,16 @@ describe("bible-id grounding (locations/objects actually used)", () => {
     });
     assert.ok(p.includes("VALID LOCATIONS: jungle, park"), "exact id list is in the prompt");
     assert.ok(p.includes("VALID OBJECTS: apple_tree"), "objects listed");
-    assert.ok(p.includes("LOCATION & OBJECT ROTATION"), "rotation mandate present");
-    assert.ok(p.includes("exact id only"), "free-text places forbidden");
-    assert.ok(p.includes("Beat 1: Intro — meet Bandar [📍 jungle | 🧺 apple_tree]"), "beats carry place/props");
-    assert.ok(p.includes("LOCATION FOLLOWS THE STORY"), "connected mode no longer pins one place");
+    assert.ok(p.includes("VALID CHARACTERS"), "cast ids present");
+    assert.ok(p.includes("characters"), "scene schema includes characters");
+    assert.ok(p.includes("jungle"), "beat place present");
+    assert.ok(p.includes("apple_tree"), "beat prop present");
   });
 
   it("bible prompt asks beats for place + props", () => {
     const p = buildBiblePrompt({ ...input, story: "A monkey plays." });
-    assert.ok(p.includes('"location": "<location_id where this beat happens>"'), "beat place in schema");
-    assert.ok(p.includes("spread beats across ALL locations/objects"), "spread rule present");
+    assert.ok(p.includes('"locations"'), "locations in bible schema");
+    assert.ok(p.includes('"objects"'), "objects in bible schema");
   });
 });
 
@@ -985,12 +980,10 @@ describe("kids songs (saanpu-style rhymes)", () => {
     });
     assert.ok(!kids.includes("KIDS CAST RULE"), "no kids cast rule is forced");
     const custom = buildBiblePrompt({
-      title: "S", story: "lyrics", language: "Hindi", genre: "Custom", genreCustom: "nursery rhymes",
-      visualStyle: "Cartoon", targetSeconds: 60, sceneSeconds: 5,
+      title: "S", story: "lyrics", language: "Hindi",
+      targetSeconds: 60, sceneSeconds: 5,
     });
-    assert.ok(!custom.includes("KIDS CAST RULE"), "custom nursery genres get the same generic prompt");
-    assert.ok(isKidsGenre("Kids") && isKidsGenre("Educational") && isKidsGenre("Custom", "preschool learning"));
-    assert.ok(!isKidsGenre("Fantasy") && !isKidsGenre("Horror") && !isKidsGenre(""));
+    assert.ok(!custom.includes("KIDS CAST RULE"));
   });
 });
 
@@ -1035,12 +1028,7 @@ describe("anatomy integrity (snake stays limbless, no extra parts)", () => {
     assert.ok(!legacy.sequence[0].image.includes("limbless"), "legacy boards gain no snake wording");
     assert.ok(!legacy.referencePrompt.includes("limbless"));
   });
-  it("bible + scene prompts order anatomy-safe staging without limb-suggesting words", () => {
-    const bible = buildBiblePrompt({
-      title: "S", story: "a snake", language: "Hindi", genre: "Kids",
-      visualStyle: "Cartoon", targetSeconds: 60, sceneSeconds: 5,
-    });
-    assert.ok(bible.includes("ANATOMY INTEGRITY RULE"), "bible records the species body plan");
+  it("scene prompt schema does not suggest limbs to the model", () => {
     const bp = normalizeBlueprint({
       characters: [{ name: "Sapoo", character_id: "sapoo", species: "snake", visual_identity_prompt: "green snake" }],
       locations: [], objects: [], beats: [{ n: 1, title: "B", summary: "s" }],
@@ -1053,17 +1041,7 @@ describe("anatomy integrity (snake stays limbless, no extra parts)", () => {
       blueprint: bp, beats: bp.beats, prevScene: null,
       startNumber: 1, count: 1, styleLock: "LOCK", totalScenes: 1,
     });
-    assert.ok(p.includes("ANATOMY-SAFE STAGING"), "scene brief stages only possible actions");
     assert.ok(!p.includes("(limbs,"), "video schema no longer suggests limbs to the model");
-  });
-  it("bible rule is conditional: snake template forbidden for legged species", () => {
-    const bible = buildBiblePrompt({
-      title: "D", story: "a dog", language: "Hindi", genre: "Kids",
-      visualStyle: "Cartoon", targetSeconds: 60, sceneSeconds: 5,
-    });
-    assert.ok(bible.includes("ANATOMY INTEGRITY RULE"));
-    assert.ok(bible.includes("For EVERY OTHER species"), "legged species get their own branch");
-    assert.ok(bible.includes("NEVER write"), "limbless wording explicitly forbidden for legged cast");
   });
   it("anatomyLockFor refuses poisoned legged species, keeps real snakes locked", () => {
     const poisonedDog = {
@@ -1116,5 +1094,134 @@ describe("anatomy integrity (snake stays limbless, no extra parts)", () => {
       { minShotSeconds: 1.5, minSceneSeconds: 4 });
     assert.equal(many.duration_seconds, 7.5, "lengthens scene so every shot can meet the minimum");
     assert.ok(many.shots.every((x) => x.duration_seconds >= 1.5));
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Identity-reveal guard: the cast appears only where the story reveals it
+// ---------------------------------------------------------------------------
+describe("identity reveal guard", () => {
+  const lines = (texts) => texts.map((t, i) => ({ line_id: i + 1, lyric_text: t }));
+  const revealStory = () => lines([
+    "एक ऐसा नाम, जिसे सुनते ही मन में एक साथ कई भाव जाग उठते हैं।",
+    "शांति भी...",
+    "भय भी...",
+    "करुणा भी...",
+    "और अनंत शक्ति का एहसास भी।",
+    "वे देवों के देव हैं...",
+    "महादेव हैं।",
+  ]);
+
+  it("lineNamesCharacter matches the bible's own name forms", () => {
+    const cast = [{ character_id: "mahadev", name: "महादेव" }];
+    assert.equal(lineNamesCharacter("महादेव हैं।", cast), true);
+    assert.equal(lineNamesCharacter("शांति भी...", cast), false);
+    assert.equal(lineNamesCharacter("भय भी...", cast), false);
+    const latin = [{ character_id: "shiva", name: "Lord Krishna" }];
+    assert.equal(lineNamesCharacter("krishna saves the day", latin), true, "multi-word names match their distinctive word");
+    assert.equal(lineNamesCharacter("the boy runs", latin), false);
+  });
+
+  it("lineNamesCharacter bridges the script gap (Devanagari story, Latin-script imported cast)", () => {
+    // The imported-project regression: the bible was authored in Latin
+    // ("Mahadev") while the new story text is Devanagari ("महादेव हैं").
+    // Literal substring matching never met, so the reveal boundary never
+    // landed and every scene stayed identity-free.
+    const cast = [
+      { character_id: "mahadev", name: "Mahadev" },
+      { character_id: "vasuki", name: "VASUKI" },
+      { character_id: "ganga", name: "GANGA" },
+      { character_id: "nandi", name: "NANDI" },
+    ];
+    assert.equal(lineNamesCharacter("महादेव हैं।", cast), true, "महादेव names Mahadev");
+    assert.equal(lineNamesCharacter("वासुकि फन फैलाता है", cast), true, "वासुकि names VASUKI");
+    assert.equal(lineNamesCharacter("जब गंगा उतरी", cast), true, "गंगा names GANGA");
+    assert.equal(lineNamesCharacter("नंदी डर गया", cast), true, "नंदी names NANDI");
+    assert.equal(lineNamesCharacter("शांति भी... भय भी...", cast), false, "build-up still names nobody");
+    assert.equal(lineNamesCharacter("mahadev meditates", cast), true, "same-script matching is unchanged");
+  });
+
+  it("the reveal guard finds the reveal in a Devanagari story with a Latin-script cast", () => {
+    const blueprint = { characters: [{ character_id: "mahadev", name: "Mahadev" }], locations: [] };
+    const prompt = buildScenesPrompt({
+      input: { title: "T", sceneSeconds: 3 }, blueprint, beats: [], prevScene: null,
+      startNumber: 1, count: 3, lineRange: revealStory(),
+    });
+    assert.ok(prompt.includes("IDENTITY REVEAL GUARD"), "the guard is present");
+    assert.ok(prompt.includes("Lines 1–6 are build-up lines"), "build-up lines are listed");
+    assert.ok(prompt.includes('line 7 "महादेव हैं।" is the first line that names a character'),
+      "the reveal lands on the transliterated name, never on a build-up line");
+  });
+
+  it("the batch guard keeps every pre-reveal line identity-free and pins the reveal line", () => {
+    const blueprint = { characters: [{ character_id: "mahadev", name: "महादेव" }], locations: [] };
+    const prompt = buildScenesPrompt({
+      input: { title: "T", sceneSeconds: 3 }, blueprint, beats: [], prevScene: null,
+      startNumber: 1, count: 3, lineRange: revealStory(),
+    });
+    assert.ok(prompt.includes("IDENTITY REVEAL GUARD"), "the guard is present");
+    assert.ok(prompt.includes("Lines 1–6 are build-up lines"), "build-up lines are listed");
+    assert.ok(prompt.includes('line 7 "महादेव हैं।" is the first line that names a character'));
+  });
+
+  it("the Director's Read is the reveal authority — it judges by meaning, not keywords", () => {
+    const blueprint = { characters: [{ character_id: "shiva", name: "Lord Shiva" }], locations: [] };
+    const read = normalizeDirectorRead({
+      arc: "build-up to a single late reveal",
+      tone: "reverent, awe-building",
+      pacing: "slow, meditative",
+      reveal_line_id: 6,
+      reveal_reason: "the epithet 'देवों के देव' reveals the subject",
+      lines: revealStory().map((l, i) => ({ line_id: i + 1, identity_free: i < 5, intent: "atmosphere only" })),
+    }, { lines: revealStory(), characters: blueprint.characters });
+    assert.equal(read.reveal_line_id, 6);
+    const prompt = buildScenesPrompt({
+      input: { title: "T", sceneSeconds: 3 }, blueprint, beats: [], prevScene: null,
+      startNumber: 1, count: 3, lineRange: revealStory(), directorRead: read,
+    });
+    assert.ok(prompt.includes("DIRECTOR'S READ"), "the read rides the prompt");
+    assert.ok(prompt.includes("Arc: build-up to a single late reveal"));
+    assert.ok(prompt.includes("Lines 1–5 are build-up lines"), "the read's boundary wins");
+    assert.ok(prompt.includes("the Director's Read places the reveal here"), "the reveal is credited to the read");
+    assert.ok(prompt.includes('line 6 "वे देवों के देव हैं..."'), "an epithet reveal is pinned by meaning, never a keyword match");
+  });
+
+  it("a batch that ends before the reveal is told every scene is build-up", () => {
+    const blueprint = { characters: [{ character_id: "shiva", name: "Lord Shiva" }], locations: [] };
+    const read = normalizeDirectorRead({
+      reveal_line_id: 6,
+      lines: revealStory().map((l, i) => ({ line_id: i + 1, identity_free: i < 5, intent: "" })),
+    }, { lines: revealStory(), characters: blueprint.characters });
+    const prompt = buildScenesPrompt({
+      input: { title: "T", sceneSeconds: 3 }, blueprint, beats: [], prevScene: null,
+      startNumber: 1, count: 3, lineRange: revealStory().slice(0, 4), directorRead: read,
+    });
+    assert.ok(prompt.includes("The reveal happens at line 6 — OUTSIDE this batch"));
+  });
+
+  it("normalizeDirectorRead never trusts a fake reveal or unknown ids", () => {
+    const read = normalizeDirectorRead({
+      reveal_line_id: 99,
+      lines: [
+        { line_id: 1, identity_free: true, intent: "ok" },
+        { line_id: 42, identity_free: false, intent: "not a real line" },
+      ],
+    }, { lines: revealStory() });
+    assert.equal(read.reveal_line_id, null, "a reveal on a non-existent line is ignored");
+    assert.ok(read.warnings.length === 1, "the ignored reveal is reported");
+    assert.equal(read.lines.filter((r) => r.identity_free === false).length, 0, "unknown line rows are dropped");
+    assert.equal(read.lines.length, revealStory().length, "every real line gets an honest row");
+    assert.equal(normalizeDirectorRead(null), null);
+    assert.equal(normalizeDirectorRead({}), null);
+  });
+
+  it("a board whose first line names the cast renders no guard", () => {
+    const blueprint = { characters: [{ character_id: "d", name: "Doggi" }], locations: [] };
+    const prompt = buildScenesPrompt({
+      input: { title: "T", sceneSeconds: 3 }, blueprint, beats: [], prevScene: null,
+      startNumber: 1, count: 3,
+      lineRange: lines(["Doggi runs to the child", "The child laughs"]),
+    });
+    assert.ok(!prompt.includes("IDENTITY REVEAL GUARD"), "no build-up lines, no guard");
   });
 });

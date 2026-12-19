@@ -11,12 +11,8 @@ import {
   coverageSummary,
   boardLyricLines,
   boardToScenario,
-  genreDirectingNotes,
-  isKidsGenre,
-  learningFocus,
   extractLearningExpectations,
   validateBibleAnatomy,
-  styleLockFor,
   withQualityLock,
   withAnatomyLock,
   normalizeCharacter,
@@ -33,25 +29,6 @@ const mkScene = (n, extra = {}) => normalizeScene({
   duration_seconds: 3,
   ...extra,
 }, n, 3);
-
-// ── Kids genre detection ──
-describe("kids genre detection", () => {
-  it("detects English kids genres", () => {
-    assert.equal(isKidsGenre("Kids"), true);
-    assert.equal(isKidsGenre("Educational"), true);
-    assert.equal(isKidsGenre("Custom", "nursery rhyme for children"), true);
-    assert.equal(isKidsGenre("Adventure"), false);
-  });
-  it("detects Hindi kids genres (Devanagari)", () => {
-    assert.equal(isKidsGenre("Custom", "बच्चों की कहानी"), true);
-    assert.equal(isKidsGenre("Custom", "अक्षर गिनती जानवर"), true);
-    assert.equal(isKidsGenre("Custom", "लोरी नर्सरी तुकबंदी"), true);
-    assert.equal(isKidsGenre("Custom", "पंचतंत्र नैतिक कहानी"), true);
-  });
-  it("detects Hinglish kids genres", () => {
-    assert.equal(isKidsGenre("Custom", "balgeet lori ginti akshar"), true);
-  });
-});
 
 // ── Educational category validation ──
 describe("educational categories", () => {
@@ -152,23 +129,7 @@ describe("anatomy & covering validation", () => {
   });
 });
 
-// ── Learning focus detection ──
-describe("learning focus", () => {
-  it("detects alphabet focus", () => {
-    assert.equal(learningFocus("Custom", "alphabet phonics अक्षर वर्णमाला"), "alphabet");
-    assert.equal(learningFocus("Kids"), "kids");
-    assert.equal(learningFocus("Adventure"), null);
-  });
-  it("detects counting focus", () => {
-    assert.equal(learningFocus("Custom", "counting numbers गिनती संख्या"), "counting");
-  });
-  it("detects animals focus", () => {
-    assert.equal(learningFocus("Custom", "animals जानवर पशु"), "animals");
-  });
-  it("detects rhyme focus", () => {
-    assert.equal(learningFocus("Custom", "nursery rhyme लोरी तुकबंदी"), "rhyme");
-  });
-});
+
 
 // ── Learning expectations extraction ──
 describe("learning expectations", () => {
@@ -216,15 +177,6 @@ describe("timeline", () => {
 
 // ── Image prompt construction ──
 describe("image prompts", () => {
-  it("styleLockFor returns the preschool style lock", () => {
-    const lock = styleLockFor("3D Preschool Animation");
-    assert.ok(/preschool/i.test(lock));
-    assert.ok(lock.length > 20);
-  });
-  it("styleLockFor custom uses custom text", () => {
-    const lock = styleLockFor("Custom", "cute 3D cartoon style");
-    assert.ok(/cute 3D cartoon/i.test(lock));
-  });
   it("withQualityLock idempotent", () => {
     const base = "a cute rabbit, ultra-detailed 8k uhd, highly clear, no distortion";
     const once = withQualityLock(base);
@@ -310,7 +262,7 @@ describe("story board validation", () => {
 describe("boardToScenario (kids)", () => {
   it("flattens multi-shot scenes into beats", () => {
     const board = {
-      input: { title: "Kids Story", visualStyle: "3D Preschool Animation", sceneSeconds: 3 },
+      input: { title: "Kids Story", sceneSeconds: 3 },
       blueprint: { characters: [], locations: [], objects: [] },
       scenes: [normalizeScene({
         title: "S1", duration_seconds: 6,
@@ -327,7 +279,7 @@ describe("boardToScenario (kids)", () => {
   });
   it("includes TTS defaults for Hindi", () => {
     const board = {
-      input: { title: "Kids Story", visualStyle: "3D Preschool Animation", language: "Hindi", sceneSeconds: 3 },
+      input: { title: "Kids Story", language: "Hindi", sceneSeconds: 3 },
       blueprint: { characters: [], locations: [], objects: [] },
       scenes: [mkScene(1)],
     };
@@ -350,8 +302,6 @@ describe("end-to-end: short kids story", () => {
         title: "ABC & Counting",
         story,
         language: "Hindi",
-        genre: "Kids",
-        visualStyle: "3D Preschool Animation",
         targetSeconds: 60,
         sceneSeconds: 5,
         aspectRatio: "16:9",
