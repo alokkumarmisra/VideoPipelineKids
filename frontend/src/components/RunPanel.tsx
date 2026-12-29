@@ -398,6 +398,14 @@ export default function RunPanel({ scenario, projectDisplayName, projectLastUsed
 
   const begin = async (stitch: boolean, regen: RegenSpec | null = null, count = 1, which: "run" | "stitch" | "dialogue" | "external" = "external", runEngine: Engine = engine, runFormat: VideoFormat = "landscape", mode?: "dialogue" | "song", beats?: string, noStitch?: boolean, imageMode: ImageMode = "flux") => {
     if (!scenario) return;
+    if (serverRun) {
+      const when = serverRun.startedAt ? new Date(serverRun.startedAt).toLocaleTimeString() : "just now";
+      await dialog.alert(
+        `A generation is already running for "${serverRun.scenario}" (started ${when}). Stop it first, or wait for it to finish.`,
+        { title: "Run already active", tone: "warning" }
+      );
+      return;
+    }
     if (which !== "external") setStarting(which);
     try {
       const res = await startRun(scenario, { stitch, regen, engine: runEngine, format: runFormat, count, mode, beats, noStitch, chain, imageMode });
@@ -857,15 +865,15 @@ export default function RunPanel({ scenario, projectDisplayName, projectLastUsed
           <input type="checkbox" checked={chain} onChange={toggleChain} disabled={isCurrentProjectRun} aria-label="Chain scenes for a connected movie" />
             <span className="vt-label">🔗 Chain</span>
           </label>
-          <button className="primary run-head-btn" onClick={() => begin(false, null, 1, "run", engine, idleFormat, undefined, undefined, undefined, imageMode)} disabled={isCurrentProjectRun || starting !== null || !scenario} title={!scenario ? "Select or save a scenario first" : engine === "ltx" ? "Generate scenes with LTX native audio; dialogue cues are sent with each scene prompt. No Edge-TTS or separate lip-sync pass is used." : "Generate scenes with Wan video; dialogue is voiced and lip-synced with the existing audio tools."}>
+          <button className="primary run-head-btn" onClick={() => begin(false, null, 1, "run", engine, idleFormat, undefined, undefined, undefined, imageMode)} disabled={isCurrentProjectRun || !!serverRun || starting !== null || !scenario} title={!scenario ? "Select or save a scenario first" : engine === "ltx" ? "Generate scenes with LTX native audio; dialogue cues are sent with each scene prompt. No Edge-TTS or separate lip-sync pass is used." : "Generate scenes with Wan video; dialogue is voiced and lip-synced with the existing audio tools."}>
             {starting === "run" ? <Spinner size={12} /> : <IconPlay size={12} />}
             {starting === "run" ? "Starting…" : "Generate"}
           </button>
-          <button className="run-head-btn" onClick={() => begin(true, null, 1, "stitch", engine, idleFormat, undefined, undefined, undefined, imageMode)} disabled={isCurrentProjectRun || starting !== null || !scenario} title={!scenario ? "Select or save a scenario first" : videoType === "INSTAGRAM" ? "Re-stitch the Reel final from selected mains only" : "Re-stitch final from selected mains only"}>
+          <button className="run-head-btn" onClick={() => begin(true, null, 1, "stitch", engine, idleFormat, undefined, undefined, undefined, imageMode)} disabled={isCurrentProjectRun || !!serverRun || starting !== null || !scenario} title={!scenario ? "Select or save a scenario first" : videoType === "INSTAGRAM" ? "Re-stitch the Reel final from selected mains only" : "Re-stitch final from selected mains only"}>
             {starting === "stitch" ? <Spinner size={12} /> : <IconScissors size={12} />}
             {starting === "stitch" ? "Starting…" : "Stitch only"}
           </button>
-          {engine !== "ltx" && <button className="run-head-btn" onClick={() => begin(false, null, 1, "dialogue", engine, idleFormat, "dialogue", undefined, undefined, imageMode)} disabled={isCurrentProjectRun || starting !== null || !scenario || !dlgBeats} title={!scenario ? "Select or save a scenario first" : !dlgBeats ? "No dialogue lines in this project — add speaker: line dialogue in the Director or editor first" : `Re-voice ${dlgBeats} dialogue beat${dlgBeats === 1 ? "" : "s"} + re-lip-sync for Wan output` }>
+          {engine !== "ltx" && <button className="run-head-btn" onClick={() => begin(false, null, 1, "dialogue", engine, idleFormat, "dialogue", undefined, undefined, imageMode)} disabled={isCurrentProjectRun || !!serverRun || starting !== null || !scenario || !dlgBeats} title={!scenario ? "Select or save a scenario first" : !dlgBeats ? "No dialogue lines in this project — add speaker: line dialogue in the Director or editor first" : `Re-voice ${dlgBeats} dialogue beat${dlgBeats === 1 ? "" : "s"} + re-lip-sync for Wan output` }>
             {starting === "dialogue" ? <Spinner size={12} /> : <span aria-hidden="true">🎙</span>}
             {starting === "dialogue" ? "Starting…" : `Dialogue${dlgBeats ? ` (${dlgBeats})` : ""}`}
           </button>}

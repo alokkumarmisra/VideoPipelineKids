@@ -1,0 +1,158 @@
+{
+  "total_locations": 5,
+  "assets": [
+    {
+      "location_id": "LOC_001",
+      "location_name": "Smart Home (Aarav's Future Living Space)",
+      "location_type": "residential_interior",
+      "importance": "recurring",
+      "description": "A seamless blend of Indian living room aesthetics and smart technology. Walls display subtle digital art; furniture is organic shapes made of recycled bio-plastics and wood.",
+      "geographical_context": "New Delhi, 2050",
+      "architecture": "Modern fusion: Curved walls, large glass windows, traditional Jali screens acting as solar filters.",
+      "interior_or_exterior": "interior",
+      "environmental_details": ["Holographic assistants floating softly in corners", "Air purification plants integrated into furniture"],
+      "color_palette": ["Warm Cream", "Teak Wood Brown", "Soft Gold Accents", "Slate Grey Tech Panels"],
+      "materials_and_textures": ["Polished wood", "Matte smart-glass", "Leather-like bio-fabric", "Smooth concrete"],
+      "lighting_conditions": ["Soft diffused daylight", "Warm ambient LED strips", "No harsh overhead lights"],
+      "time_of_day_variants": ["Morning (Sunrise)", "Evening (Golden Hour)"],
+      "weather_conditions": ["Clear sky visible through glass", "Light rain controlled by smart roof"],
+      "background_elements": ["Family photos as holograms", "Smart kitchen counters"],
+      "permanent_visual_features": ["Curved entrance archway", "Central holographic hearth"],
+      "visual_identity_prompt": "Interior shot of a futuristic Indian smart home, warm cream and teak wood tones, large glass windows showing a green city, traditional Jali screens on walls filtering sunlight, soft ambient lighting, floating holographic interfaces, ARRI Alexa 65, anamorphic lens, ultra-detailed textures, cinematic depth of field.",
+      "negative_prompt": "exposed wires, dirty floors, western style furniture, dark gloomy corridors, plastic looking walls.",
+      "reference_images_required": [
+        "Wide establishing view (Living Room)",
+        "Medium shot (Kitchen area)",
+        "Detail shot (Holographic Interface in room)"
+      ],
+      "scene_appearances": ["Scene 2", "Scene 14", "Scene 30"],
+      "continuity_rules": [
+        "Always maintain the warm cream and wood color palette.",
+        "Technology must be invisible or subtle, not clunky.",
+        "Jali patterns must remain consistent on windows/walls."
+      ]
+    },
+    {
+      "location_id": "LOC_002",
+      "location_name": "Futuristic Smart City (Delhi 2050)",
+      "location_type": "urban_exterior",
+      "importance": "recurring",
+      "description": "A sprawling Indian metropolis where skyscrapers are vertical gardens. Traffic flows autonomously in the sky and on clean roads.",
+      "geographical_context": "Delhi National Capital Region",
+      "architecture": "Sustainable mega-structures with solar skins, traditional domes modified for wind energy, interconnected bridges.",
+      "interior_or_exterior": "exterior",
+      "environmental_details": ["Vertical forests on buildings", "Clean air streams", "Sky-lanes for flying vehicles"],
+      "color_palette": ["Steel Blue", "White Clouds", "Green Foliage", "Sandstone Beige"],
+      "materials_and_textures": ["Glass", "Carbon Fiber", "Living Wood", "Reflective Water Bodies"],
+      "lighting_conditions": ["Dynamic sunlight with lens flares", "Nighttime neon and city glow"],
+      "time_of_day_variants": ["Day (Bright)", "Twilight (Pink/Blue hour)", "Night (Illuminated)"],
+      "weather_conditions": ["Clear sunny", "Light drizzle (water harvesting shown)", "Cloudy atmospheric"],
+      "background_elements": ["Autonomous flying vehicles", "Walking drones", "Clean streets"],
+      "permanent_visual_features": ["The 'Lotus' central tower spire", "Canals replacing old drains"],
+      "visual_identity_prompt": "Wide exterior shot of futuristic Delhi 2050, skyscrapers covered in green vertical gardens, clean roads with autonomous vehicles flying and driving, bright daylight, lens flares from sun reflecting off glass towers, ARRI Alexa 65, anamorphic lens, ultra-detailed architecture, cinematic wide angle.",
+      "negative_prompt": "polluted sky, smog, crumbling buildings, western-style brutalist architecture, dirty streets.",
+      "reference_images_required": [
+        "Wide establishing view (Cityscape)",
+        "Eye-level street view",
+        "Aerial drone shot of city layout"
+      ],
+      "scene_appearances": ["Scene 1", "Scene 7", "Scene 20"],
+      "continuity_rules": [
+        "Always depict clean air and greenery.",
+        "Architecture must show Indian cultural motifs mixed with futurism.",
+        "Vehicle designs must be consistent across the city."
+      ]
+    },
+    {
+      "location_id": "LOC_003",
+      "location_name": "AI Research & Robotics Laboratory",
+      "location_type": "industrial_interior",
+      "importance": "recurring",
+      "description": "A sterile but warm environment where humans and robots collaborate. Clean white floors, large open spaces, and advanced testing rigs.",
+      "geographical_context": "Gurgaon or Bangalore Tech Hub",
+      "architecture": "Box-like structures with curved glass corners, minimalistic furniture.",
+      "interior_or_exterior": "interior",
+      "environmental_details": ["Holographic data streams on walls", "Robotic arms in motion (blurred)", "Sensors everywhere"],
+      "color_palette": ["Sterile White", "Electric Blue", "Safety Orange", "Charcoal Grey"],
+      "materials_and_textures": ["Polished concrete", "Stainless Steel", "Translucent Plastic", "Matte Black Screens"],
+      "lighting_conditions": ["Bright cool fluorescent accents", "Spotlights on workstations"],
+      "time_of_day_variants": ["Day (Artificial light dominant)"],
+      "weather_conditions": ["N/A - Controlled Environment"],
+      "background_elements": ["Blueprints floating in air", "Server racks with breathing LED lights"],
+      "permanent_visual_features": ["Central collaboration hub table", "Large transparent screen wall"],
+      "visual_identity_prompt": "Interior of high-tech robotics lab, sterile white and electric blue color palette, robotic arms moving in background (motion blur), holographic data floating in air, ARRI Alexa 65, anamorphic lens, clean lines, ultra-detailed reflections on polished floors.",
+      "negative_prompt": "cluttered tables, messy wires, dark corridors, western industrial look.",
+      "reference_images_required": [
+        "Wide establishing view (Lab Floor)",
+        "Medium shot (Robot interaction)",
+        "Detail shot (Holographic Interface)"
+      ],
+      "scene_appearances": ["Scene 10", "Scene 25"],
+      "continuity_rules": [
+        "Must remain clean and organized.",
+        "Robots must match ROBOT_001 design language.",
+        "Lighting must be cool/blue toned but not cold."
+      ]
+    },
+    {
+      "location_id": "LOC_004",
+      "location_name": "Smart Agricultural Field",
+      "location_type": "agriculture_exterior",
+      "importance": "recurring",
+      "description": "Rows of crops monitored by drones. Greenhouses integrated into the landscape. Water harvesting systems visible.",
+      "geographical_context": "Punjab or Haryana Farmlands",
+      "architecture": "Low-tech meets high-tech; greenhouses with smart glass, solar trackers.",
+      "interior_or_exterior": "exterior",
+      "environmental_details": ["Drones hovering over crops", "Water misters active", "Sensors in soil"],
+      "color_palette": ["Rich Green", "Deep Blue (Sky)", "Brown Soil", "Solar Panel Silver"],
+      "materials_and_textures": ["Organic Soil", "Glass", "Metal Frames", "Leaves"],
+      "lighting_conditions": ["Natural sunlight with soft shadows", "Overcast diffused light"],
+      "time_of_day_variants": ["Morning (Dew)"],
+      "weather_conditions": ["Sunny", "Light Rain (Irrigation)"],
+      "background_elements": ["Wind turbines in distance", "Solar panel arrays on horizon"],
+      "permanent_visual_features": ["Curved solar trackers following sun", "Drone landing pads"],
+      "visual_identity_prompt": "Exterior shot of smart agricultural field, lush green crops, hovering drones monitoring plants, wind turbines in background, bright sunny sky, ARRI Alexa 65, anamorphic lens, natural lighting, ultra-detailed plant textures.",
+      "negative_prompt": "dried crops, plastic pollution, abandoned machinery, dark gloomy weather.",
+      "reference_images_required": [
+        "Wide establishing view (Field)",
+        "Eye-level crop detail",
+        "Drone in action shot"
+      ],
+      "scene_appearances": ["Scene 27"],
+      "continuity_rules": [
+        "Must always look healthy and vibrant.",
+        "Technology must be helping nature, not replacing it visually."
+      ]
+    },
+    {
+      "location_id": "LOC_005",
+      "location_name": "Space Research Center (Observation Deck)",
+      "location_type": "research_exterior_interior_mix",
+      "importance": "secondary",
+      "description": "A massive glass dome overlooking Earth and space. High-tech observation deck inside.",
+      "geographical_context": "Near a high-altitude research facility",
+      "architecture": "Glass sphere or hexagonal structure, minimal interior furniture.",
+      "interior_or_exterior": "exterior/interior_boundary",
+      "environmental_details": ["Stars visible through glass", "Earth curvature view"],
+      "color_palette": ["Deep Black", "White Glass", "Blue Earth", "Starlight White"],
+      "materials_and_textures": ["Refractive Glass", "Metal Grates", "Transparent Floor Panels"],
+      "lighting_conditions": ["Natural starlight/moonlight", "Interior warm accent lights"],
+      "time_of_day_variants": ["Night (Space View)"],
+      "weather_conditions": ["Clear Sky"],
+      "background_elements": ["Satellite launch pads in distance", "Starfield"],
+      "permanent_visual_features": ["Central viewing portal", "Holographic star charts on wall"],
+      "visual_identity_prompt": "Exterior view of space research center at night, massive glass dome reflecting stars, interior lights glowing warmly from within, Earth visible in background, ARRI Alexa 65, anamorphic lens, deep blacks and vibrant blues, cinematic atmosphere.",
+      "negative_prompt": "daytime (unless specific scene), cluttered interior, western style architecture.",
+      "reference_images_required": [
+        "Wide establishing view (Exterior Night)",
+        "Interior looking out",
+        "Detail shot of Earth from glass"
+      ],
+      "scene_appearances": ["Scene 31"],
+      "continuity_rules": [
+        "Must maintain the deep night sky contrast.",
+        "Glass must be perfectly clear."
+      ]
+    }
+  ]
+}

@@ -1,0 +1,139 @@
+{
+  "total_characters": 3,
+  "assets": [
+    {
+      "character_id": "CHAR_001",
+      "character_name": "Narrator/Protagonist (Voice & Presence)",
+      "character_type": "human",
+      "importance": "main",
+      "story_role": "The unseen guide; represents the collective Indian consciousness and the future generation.",
+      "first_appearance": "Scene 1 (00:00)",
+      "last_appearance": "Scene 32 (05:00)",
+      "appearance_frequency": "recurring",
+      "age": "25-30 years (Youthful Adult)",
+      "gender_presentation": "male",
+      "ethnicity_or_visual_context": "Indian appearance. Represents the average modern Indian future citizen.",
+      "skin_tone": "Warm medium brown",
+      "face_description": "Contour-defining bone structure, confident expression, slight stubble or clean-shaven depending on time of day, intelligent eyes reflecting light from holographic interfaces.",
+      "eye_description": "Expressive dark brown eyes, often catching reflections of holograms or sunlight.",
+      "hair_description": "Short neat black hair with subtle silver strands hinting at the futuristic era, styled casually but cleanly.",
+      "body_structure": "Natural adult male proportions, athletic build indicating an active lifestyle enabled by health-tech.",
+      "distinctive_features": [],
+      "personality": ["Visionary", "Optimistic", "Inspirational"],
+      "clothing": {
+        "default_outfit": "Smart-casual futuristic attire: A sleek navy-blue breathable fabric tunic with subtle circuitry patterns on the hem, paired with dark grey tailored trousers.",
+        "color_palette": ["Navy Blue", "Dark Grey", "White", "Silver Accents"],
+        "footwear": "Clean, minimalist smart-boots with glowing soles (faint blue LED).",
+        "accessories": "Wearing a subtle neural-link earpiece or glasses that interface with the environment."
+      },
+      "voice_characteristics": "Deep, powerful, resonant Indian male voice. Calm but commanding.",
+      "emotional_range": ["Mysterious/Curious", "Hopeful", "Determined", "Inspirational"],
+      "character_development": "Transitions from observing the mystery of tomorrow to confidently leading the creation of that future.",
+      "visual_identity_prompt": "Photorealistic Indian male, age 28, warm medium brown skin, short neat black hair with silver tips, wearing navy blue smart-casual futuristic tunic with circuitry patterns and grey trousers, minimal silver-soled boots, standing in a futuristic Indian city at dawn, ARRI Alexa 65, anamorphic lens, cinematic lighting, volumetric fog, ultra-detailed skin texture, 8k resolution, futuristic documentary style.",
+      "negative_identity_prompt": "western clothing, long hair, beards inconsistent with clean-shaven look, dirty or torn clothes, dark gloomy shadows on face (unless night), distorted facial features, anime style, plastic looking skin.",
+      "reference_views_required": [
+        "Front portrait (Chest up)",
+        "Three-quarter portrait",
+        "Side profile",
+        "Full body front (walking)",
+        "Full body side (standing)",
+        "Expression sheet (Mystery, Hope, Determination)"
+      ],
+      "continuity_rules": [
+        "Always retain the specific facial structure and skin tone.",
+        "Clothing may change slightly based on setting (Home vs. City) but color palette remains Navy/Grey/Silver.",
+        "Hair style must remain 'neat short' even in futuristic settings.",
+        "Never use a beard unless explicitly for a gritty scene not present in this optimistic vision."
+      ],
+      "scene_appearances": ["All Scenes (00:00 - 05:00) - Visualized as the narrator figure or representative of the 'New India'" ]
+    },
+    {
+      "character_id": "CHAR_002",
+      "character_name": "The Future Child",
+      "character_type": "human",
+      "importance": "supporting_symbolic",
+      "story_role": "Represents the next generation; innocence and potential.",
+      "first_appearance": "Scene 14 (01:30 - Education context)",
+      "last_appearance": "Scene 32 (Ending)",
+      "appearance_frequency": "recurring",
+      "age": "6-8 years",
+      "gender_presentation": "boy/girl (Gender-neutral visual for universality, slight variation allowed in variants)",
+      "ethnicity_or_visual_context": "Indian appearance.",
+      "skin_tone": "Warm medium brown (slightly lighter or richer than Narrator depending on lighting).",
+      "face_description": "Rounder face, soft features, wide curious eyes, clean skin showing health and vitality.",
+      "eye_description": "Bright dark brown or hazel, reflecting holographic learning interfaces.",
+      "hair_description": "Messy but soft black hair, short cuts.",
+      "body_structure": "Natural child proportions, small stature.",
+      "distinctive_features": ["Wearing a simple school ID hologram on wrist"],
+      "personality": ["Curious", "Bright", "Tech-literate"],
+      "clothing": {
+        "default_outfit": "Modern Indian smart-school uniform: A white breathable tunic with colorful futuristic embroidery, dark grey comfortable pants.",
+        "color_palette": ["White", "Grey", "Vibrant Orange/Blue accent"],
+        "footwear": "Soft-soled smart sneakers.",
+        "accessories": "Wrist-based educational tablet/hologram projector."
+      },
+      "voice_characteristics": "",
+      "emotional_range": ["Curious", "Happy", "Excited"],
+      "character_development": "Grows in confidence as they interact with AI mentors.",
+      "visual_identity_prompt": "Photorealistic Indian child, age 7, warm medium skin tone, short messy black hair, wearing modern white smart-school tunic with colorful embroidery and grey pants, standing in a high-tech smart school classroom with holographic tables, ARRI Alexa 65, soft natural lighting coming from large windows, ultra-detailed skin texture, cinematic documentary style.",
+      "negative_identity_prompt": "western uniform, adult proportions, dirty clothes, exaggerated features, western hair styles.",
+      "reference_views_required": [
+        "Front portrait",
+        "Three-quarter portrait",
+        "Side profile",
+        "Full body front (holding tablet)",
+        "Expression sheet (Wonder, Curiosity)"
+      ],
+      "continuity_rules": [
+        "Must always appear clean and healthy.",
+        "Uniform colors must stay within White/Grey/Vibrant accent palette.",
+        "Facial identity must remain soft and childlike."
+      ],
+      "scene_appearances": ["Scene 14 (Education)", "Scene 28 (Home/Family)"]
+    },
+    {
+      "character_id": "CHAR_003",
+      "character_name": "The Elder / Wisdom Figure",
+      "character_type": "human",
+      "importance": "supporting_symbolic",
+      "story_role": "Represents experience, heritage, and the wisdom needed to guide technology.",
+      "first_appearance": "Scene 20 (Context of family care)",
+      "last_appearance": "Scene 30 (Conclusion)",
+      "appearance_frequency": "recurring",
+      "age": "70+ years",
+      "gender_presentation": "elderly male/female (Variant system used)",
+      "ethnicity_or_visual_context": "Indian appearance.",
+      "skin_tone": "Warm brown with natural age spots and texture (high fidelity wrinkle mapping).",
+      "face_description": "Weathered face, gentle eyes showing wisdom, hair starting to grey/white but kept neat.",
+      "eye_description": "Deep set, kind, expressive dark or grey eyes.",
+      "hair_description": "White or silver grey, short and combed back (hygienic futuristic look).",
+      "body_structure": "Natural elderly proportions, slight stoop indicating age but active life due to health-tech.",
+      "distinctive_features": ["Wearing a smart-wear device that monitors vital signs"],
+      "personality": ["Gentle", "Sage-like", "Supportive"],
+      "clothing": {
+        "default_outfit": "Traditional Indian kurta pajama or salwar kameez made of smart-fabric with self-cleaning properties.",
+        "color_palette": ["Cream/White", "Mustard Yellow", "Deep Green (nature)"],
+        "footwear": "Simple slip-on sandals with sensor tech.",
+        "accessories": "Smart cane or mobility aid if needed, wrist health monitor."
+      },
+      "voice_characteristics": "",
+      "emotional_range": ["Calm", "Encouraging", "Peaceful"],
+      "character_development": "Shows active independence thanks to AI healthcare.",
+      "visual_identity_prompt": "Photorealistic Indian elderly male, age 75, warm brown skin with natural wrinkles and age spots, white grey short combed hair, wearing traditional smart-fabric cream kurta pajama with mustard accents, standing in a serene garden with renewable energy background, ARRI Alexa 65, warm golden hour lighting, ultra-detailed skin texture, cinematic documentary style.",
+      "negative_identity_prompt": "western clothing, overly made-up looking skin, dark gloomy atmosphere (unless specific scene), cartoonish aging effects.",
+      "reference_views_required": [
+        "Front portrait",
+        "Three-quarter portrait",
+        "Side profile",
+        "Full body front (standing)",
+        "Expression sheet (Wisdom, Smiling)"
+      ],
+      "continuity_rules": [
+        "Must always look healthy and active.",
+        "Clothing must retain traditional Indian cut but with futuristic fabric texture.",
+        "Skin texture must be realistic, not 'plastic'."
+      ],
+      "scene_appearances": ["Scene 20", "Scene 30"]
+    }
+  ]
+}

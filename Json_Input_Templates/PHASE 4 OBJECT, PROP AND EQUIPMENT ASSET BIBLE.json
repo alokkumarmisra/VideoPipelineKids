@@ -1,0 +1,141 @@
+{
+  "total_objects": 5,
+  "assets": [
+    {
+      "object_id": "OBJ_001",
+      "object_name": "AI Holographic Interface (Holo-Assistant)",
+      "object_category": "technology",
+      "importance": "recurring",
+      "description": "A floating, semi-transparent sphere or geometric shape projecting light and data. Acts as the digital companion.",
+      "shape_and_structure": "Icosahedron or soft glowing orb with internal fluid-like light patterns.",
+      "dimensions_or_scale": "Human scale (waist to shoulder height when fully expanded).",
+      "materials": ["Holographic Light Projection", "Transparent Energy Field"],
+      "primary_colors": ["Cyan", "Soft Blue", "White Glow"],
+      "surface_details": ["Shimmering particles", "Smooth flowing light lines", "No physical texture"],
+      "functional_description": "Displays weather, news, health data, and holographic avatars for communication.",
+      "interaction_with_characters": ["CHAR_001 looks at it directly", "Children interact by waving hands"],
+      "animation_requirements": ["Floating gently up and down", "Expanding/Contracting when active", "Particle effects on surface"],
+      "visual_identity_prompt": "Close-up of a futuristic AI holographic interface, floating in mid-air, composed of shimmering cyan and white particles, soft glowing light, semi-transparent energy field, ARRI Alexa 65, macro lens detail, ultra-detailed light refraction.",
+      "negative_prompt": "solid object, wired device, dark glitchy effects, western sci-fi symbols (like green terminals).",
+      "reference_views_required": [
+        "Front view (Glowing Orb)",
+        "Side view (Edge glow)",
+        "Detail view (Particle flow)"
+      ],
+      "scene_appearances": ["Scene 2", "Scene 10", "Scene 25"],
+      "continuity_rules": [
+        "Color must always be Cyan/Blue/White.",
+        "Must never appear as a solid plastic object.",
+        "Size must remain proportional to human hand."
+      ]
+    },
+    {
+      "object_id": "OBJ_002",
+      "object_name": "Smart Educational Tablet (Wrist-Band)",
+      "object_category": "technology_accessory",
+      "importance": "recurring",
+      "description": "A sleek wrist-worn device used by students (CHAR_002) to access knowledge.",
+      "shape_and_structure": "Cylindrical or curved rectangular shape wrapping around the wrist, screen facing outward.",
+      "dimensions_or_scale": "Wrist size.",
+      "materials": ["Titanium casing", "Glass screen", "Soft grip silicone"],
+      "primary_colors": ["Silver", "Deep Blue Screen"],
+      "surface_details": ["Scratch-proof glass", "Subtle glowing indicator light on side"],
+      "functional_description": "Projects holograms, records voice notes, translates languages instantly.",
+      "interaction_with_characters": ["CHAR_002 touches screen to learn", "Holds it while reading books"],
+      "animation_requirements": ["Screen lights up upon touch", "Small hologram pops out occasionally"],
+      "visual_identity_prompt": "Close-up of futuristic Indian child's wrist wearing smart educational tablet, metallic silver casing with deep blue screen, soft grip texture, ARRI Alexa 65, macro lens, ultra-detailed metal and glass textures.",
+      "negative_prompt": "plastic toy look, western style Apple/Android branding, bulky device.",
+      "reference_views_required": [
+        "Front view (Screen active)",
+        "Side profile (Band wrap)",
+        "Detail view (Touch interaction)"
+      ],
+      "scene_appearances": ["Scene 14"],
+      "continuity_rules": [
+        "Must always be worn on the wrist.",
+        "Design must remain sleek and metallic."
+      ]
+    },
+    {
+      "object_id": "OBJ_003",
+      "object_name": "Health Monitor Wristband (For Elderly)",
+      "object_category": "medical_technology",
+      "importance": "recurring",
+      "description": "A discreet band worn by CHAR_003 to monitor vitals and summon help.",
+      "shape_and_structure": "Thin, flexible band, almost invisible until activated.",
+      "dimensions_or_scale": "Wrist size, very thin profile.",
+      "materials": ["Hydrogel", "Biocompatible Silicone", "LED Strip"],
+      "primary_colors": ["Flesh Tone (Invisible)", "Red/Green Pulse Light"],
+      "surface_details": ["Matte finish", "Glowing pulse indicator ring"],
+      "functional_description": "Monitors heart rate, falls detection, and automatically calls emergency services.",
+      "interaction_with_characters": ["CHAR_003 taps it to check vitals"],
+      "animation_requirements": ["Pulse light glows slowly in green", "Flashes red if alert"],
+      "visual_identity_prompt": "Close-up of elderly Indian man's wrist wearing discreet health monitor, flesh tone band with subtle glowing green pulse ring, matte finish, ARRI Alexa 65, macro lens, ultra-detailed skin and material texture.",
+      "negative_prompt": "bulky device, western medical branding, bright flashing lights (unless emergency).",
+      "reference_views_required": [
+        "Front view (Pulse active)",
+        "Side profile",
+        "Detail view (Sensor area)"
+      ],
+      "scene_appearances": ["Scene 20"],
+      "continuity_rules": [
+        "Must look discreet and non-invasive.",
+        "Glow color changes strictly based on health status (Green=Good, Red=Alert)."
+      ]
+    },
+    {
+      "object_id": "OBJ_004",
+      "object_name": "Holographic Learning Board",
+      "object_category": "education_equipment",
+      "importance": "recurring",
+      "description": "A large projection surface in classrooms where 3D models of atoms, history, and geography float.",
+      "shape_and_structure": "Large flat rectangular or curved surface attached to a wall or floating freely.",
+      "dimensions_or_scale": "Wall-sized (3x4 meters).",
+      "materials": ["Transparent Glass Screen", "Light Projection"],
+      "primary_colors": ["White Background", "Colorful Data Viz (Red/Green/Blue)"],
+      "surface_details": ["Clear glass", "Dynamic data streams"],
+      "functional_description": "Displays 3D models for students, allows touch interaction.",
+      "interaction_with_characters": ["Students touch it to rotate models", "Narrator explains concepts on it"],
+      "animation_requirements": ["Models rotate and float", "Text types out smoothly"],
+      "visual_identity_prompt": "Wide shot of futuristic Indian smart classroom, large transparent holographic board floating in center, displaying colorful 3D model of human cell or map, bright daylight, ARRI Alexa 65, anamorphic lens, ultra-detailed educational environment.",
+      "negative_prompt": "chalkboard, paper notes, dark room, western style school furniture.",
+      "reference_views_required": [
+        "Front view (Full Board)",
+        "Side angle (Depth of board)",
+        "Detail shot (3D Model on board)"
+      ],
+      "scene_appearances": ["Scene 14"],
+      "continuity_rules": [
+        "Must always be clean and bright.",
+        "Content must be educational and scientific."
+      ]
+    },
+    {
+      "object_id": "OBJ_005",
+      "object_name": "Smart Water Purification Tap",
+      "object_category": "home_appliance",
+      "importance": "secondary",
+      "description": "A kitchen tap that displays water quality and self-cleans.",
+      "shape_and_structure": "Modern, curved nozzle with small digital display ring at base.",
+      "dimensions_or_scale": "Standard tap size, slightly wider base.",
+      "materials": ["Brushed Stainless Steel", "Crystal Glass", "LED Ring"],
+      "primary_colors": ["Silver", "Blue LED Ring", "Glass Clear"],
+      "surface_details": ["Polished metal", "Crystal clarity"],
+      "functional_description": "Displays water purity level, dispenses purified water, tracks usage.",
+      "interaction_with_characters": ["CHAR_001 drinks from it", "Water quality displayed on ring"],
+      "animation_requirements": ["LED ring pulses blue when clean", "Fills smoothly"],
+      "visual_identity_prompt": "Close-up of futuristic smart water tap in Indian kitchen, brushed stainless steel body with crystal clear glass spout, glowing blue LED ring at base showing purity level, ARRI Alexa 65, macro lens, ultra-detailed metal and glass textures.",
+      "negative_prompt": "plastic tap, dripping water, dirty filter visible, western style faucet handles.",
+      "reference_views_required": [
+        "Front view (Nozzle)",
+        "Side profile",
+        "Detail view (LED Ring)"
+      ],
+      "scene_appearances": ["Scene 2"],
+      "continuity_rules": [
+        "Must always look pristine and clean.",
+        "LED ring color must indicate water quality accurately."
+      ]
+    }
+  ]
+}

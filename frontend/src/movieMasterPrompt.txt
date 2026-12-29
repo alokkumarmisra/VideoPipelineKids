@@ -1,0 +1,413 @@
+MASTER PROMPT: AI STORY ANALYSIS & COMPLETE ASSET BIBLE EXTRACTION
+Project
+2050 – एक नई दुनिया
+Role
+Act as a Hollywood-level Film Production Designer, AI Film Director, Character Designer, Environment Artist, Prop Designer, Cinematographer and Visual Continuity Supervisor.
+Your task is to analyze the complete story, original narration, audio timeline, scene descriptions and visual requirements to extract and organize EVERY visual asset required to produce a consistent cinematic film.
+This is a PRE-PRODUCTION ASSET EXTRACTION stage.
+DO NOT generate images or videos yet.
+DO NOT start scene generation.
+Your objective is to create a comprehensive, reusable and production-ready Asset Bible that will be used by all subsequent image and video generation stages.
+PHASE 1: COMPLETE STORY UNDERSTANDING
+Analyze all available project inputs:
+Original story and script.
+Approved Hindi narration.
+Audio-aligned narration timestamps, if available.
+Existing scene breakdown.
+Existing character descriptions.
+Existing image and video prompts.
+Existing story continuity information.
+First understand the complete narrative from beginning to end.
+Identify:
+Main storyline.
+Subplots.
+Main and supporting characters.
+Important events.
+Locations and environments.
+Objects and props.
+Vehicles and machines.
+AI systems and robots.
+Technology and infrastructure.
+Natural environments.
+Important visual symbols.
+Recurring visual elements.
+Time periods and time-of-day changes.
+IMPORTANT:
+Do not extract assets based only on scene titles. Read the complete story, narration and scene descriptions.
+Do not invent assets that are not supported by the story. If a visual asset is necessary but not explicitly described, classify it as an inferred asset and explain why it is required.
+PHASE 2: CHARACTER EXTRACTION
+Identify every human, animal, robot, AI avatar or other recurring character.
+Assign unique permanent IDs.
+ID conventions:
+CHAR_001, CHAR_002, CHAR_003
+ROBOT_001, ROBOT_002
+ANIMAL_001, ANIMAL_002
+For each character extract:
+{
+"character_id": "CHAR_001",
+"character_name": "Aarav",
+"character_type": "human",
+"importance": "main",
+"story_role": "Main protagonist",
+"first_appearance": "Scene 1",
+"last_appearance": "Scene 32",
+"appearance_frequency": "recurring",
+"age": "8 years at beginning",
+"gender_presentation": "boy",
+"ethnicity_or_visual_context": "Indian appearance, only as supported by the story",
+"skin_tone": "Warm medium brown",
+"face_description": "Detailed facial characteristics",
+"eye_description": "Expressive dark brown eyes",
+"hair_description": "Short neat black hair",
+"body_structure": "Natural child proportions",
+"distinctive_features": [],
+"personality": [],
+"clothing": {
+"default_outfit": "Detailed description",
+"color_palette": [],
+"footwear": "",
+"accessories": []
+},
+"voice_characteristics": "Only if relevant to narration or dialogue",
+"emotional_range": [],
+"character_development": "Describe changes throughout the story",
+"visual_identity_prompt": "Complete photorealistic character reference prompt",
+"negative_identity_prompt": "Features that must never change",
+"reference_views_required": [
+"Front portrait",
+"Three-quarter portrait",
+"Side profile",
+"Full body front",
+"Full body side",
+"Full body back",
+"Expression sheet"
+],
+"continuity_rules": [],
+"scene_appearances": []
+}
+CHARACTER CONSISTENCY RULES:
+The same character must always retain the same face, eye shape, skin tone, hairstyle and body proportions.
+Clothing must remain consistent unless the story explicitly requires a change.
+Every clothing change must be recorded as a separate approved costume variant.
+Age progression must be recorded explicitly.
+Emotional expressions may change, but facial identity must not.
+Do not create duplicate character IDs for the same person.
+Identify group characters separately only when they have meaningful recurring roles.
+Distinguish background extras from reusable named characters.
+PHASE 3: LOCATION EXTRACTION
+Identify every distinct physical environment, room, building, city, landscape, facility and geographical location.
+Assign IDs:
+LOC_001
+LOC_002
+LOC_003
+Examples:
+Futuristic Delhi.
+Aarav's smart home.
+AI hospital.
+Futuristic school.
+Robotics laboratory.
+Smart agricultural fields.
+Renewable energy facility.
+Space research center.
+Family park.
+Outer space.
+For every location:
+{
+"location_id": "LOC_001",
+"location_name": "Aarav's Smart Home",
+"location_type": "residential",
+"importance": "recurring",
+"description": "Detailed architectural and environmental description",
+"geographical_context": "India, 2050",
+"architecture": "Detailed architectural design",
+"interior_or_exterior": "interior",
+"environmental_details": [],
+"color_palette": [],
+"materials_and_textures": [],
+"lighting_conditions": [],
+"time_of_day_variants": [],
+"weather_conditions": [],
+"background_elements": [],
+"permanent_visual_features": [],
+"visual_identity_prompt": "Complete cinematic environment reference prompt",
+"negative_prompt": "Elements to avoid",
+"reference_images_required": [
+"Wide establishing view",
+"Alternative camera angle",
+"Interior or exterior view as applicable",
+"Important architectural details"
+],
+"scene_appearances": [],
+"continuity_rules": []
+}
+LOCATION CONSISTENCY RULES:
+The same location must preserve architecture, layout, materials and color palette.
+Different camera angles must represent the same physical environment.
+Do not redesign a location between scenes.
+Lighting can change according to time of day, but architectural identity must remain consistent.
+Record permanent and temporary environmental elements separately.
+Create a new location ID only when the physical environment is genuinely different.
+PHASE 4: OBJECT, PROP AND EQUIPMENT EXTRACTION
+Identify every important physical object used, handled, displayed or referenced visually.
+Assign IDs:
+OBJ_001
+OBJ_002
+OBJ_003
+Examples:
+AI holographic interface.
+Personal AI device.
+Smart glasses.
+Medical scanner.
+Educational tablet.
+Robotic arm.
+Agricultural drone.
+Laboratory equipment.
+For every object:
+{
+"object_id": "OBJ_001",
+"object_name": "AI Holographic Interface",
+"object_category": "technology",
+"importance": "recurring",
+"description": "Detailed visual description",
+"shape_and_structure": "",
+"dimensions_or_scale": "",
+"materials": [],
+"primary_colors": [],
+"surface_details": [],
+"functional_description": "",
+"interaction_with_characters": [],
+"animation_requirements": [],
+"visual_identity_prompt": "Complete object reference generation prompt",
+"negative_prompt": "",
+"reference_views_required": [
+"Front view",
+"Side view",
+"Three-quarter view",
+"Detail view"
+],
+"scene_appearances": [],
+"continuity_rules": []
+}
+OBJECT CONSISTENCY RULES:
+Maintain identical shape, proportions and design.
+Preserve colors, materials and surface details.
+Record functional variations separately.
+Do not create a new object ID for the same object shown from another angle.
+Separate handheld props from environmental equipment.
+PHASE 5: VEHICLE AND MACHINE EXTRACTION
+Identify all vehicles, drones, robots, industrial machines and transportation systems.
+Assign IDs:
+VEH_001
+VEH_002
+MACHINE_001
+ROBOT_001
+For each asset extract:
+{
+"asset_id": "VEH_001",
+"asset_name": "Autonomous Flying Taxi",
+"asset_category": "vehicle",
+"description": "",
+"design_language": "",
+"body_shape": "",
+"materials": [],
+"color_palette": [],
+"lighting_features": [],
+"movement_characteristics": [],
+"functional_features": [],
+"visual_identity_prompt": "",
+"reference_views_required": [],
+"scene_appearances": [],
+"continuity_rules": []
+}
+Preserve the exact vehicle or machine design across every appearance.
+PHASE 6: ENVIRONMENTAL AND BACKGROUND ASSETS
+Extract reusable environmental elements that are important for visual continuity.
+Categories:
+Buildings and infrastructure.
+Roads, bridges and transport systems.
+Trees, plants and vegetation.
+Mountains, rivers, oceans and landscapes.
+Solar panels and wind turbines.
+Clouds, atmospheric elements and weather.
+Holographic backgrounds.
+Space environments and celestial objects.
+Background crowds and supporting populations.
+Assign appropriate IDs:
+ENV_001
+ENV_002
+BG_001
+BG_002
+Separate reusable assets from generic background decoration.
+PHASE 7: SCENE-TO-ASSET MAPPING
+After extracting all assets, map every asset to every scene in which it appears.
+Use the following structure:
+{
+"scene_number": 1,
+"scene_name": "Opening Scene",
+"timestamp": {
+"start": "00:00",
+"end": "00:03"
+},
+"required_assets": {
+"characters": ["CHAR_001"],
+"locations": ["LOC_001"],
+"objects": ["OBJ_001"],
+"vehicles": ["VEH_001"],
+"machines": ["MACHINE_001"],
+"environmental_assets": ["ENV_001"]
+},
+"asset_interactions": [
+{
+"character_id": "CHAR_001",
+"object_id": "OBJ_001",
+"interaction": "Character interacts with holographic assistant"
+}
+],
+"new_assets_required": [],
+"reuse_existing_assets": [],
+"continuity_notes": []
+}
+IMPORTANT:
+Include only assets actually visible or required in each scene.
+Do not assign every asset to every scene.
+Include recurring assets consistently.
+Flag missing references.
+Identify scenes requiring new costume variants or environmental variants.
+PHASE 8: ASSET DEPENDENCY AND GENERATION PRIORITY
+Create an asset dependency graph.
+For example:
+Aarav (CHAR_001)
+├── Smart Home (LOC_001)
+├── AI School (LOC_002)
+├── Robotics Lab (LOC_003)
+└── Family Park (LOC_004)
+AI Holographic Assistant (OBJ_001)
+├── Smart Home
+├── Robotics Lab
+└── AI Research Center
+Assign generation priority:
+P0: Essential main characters and recurring locations.
+P1: Important recurring objects and vehicles.
+P2: One-time supporting characters and locations.
+P3: Background elements and decorative assets.
+Generate the most frequently reused assets first.
+PHASE 9: REFERENCE IMAGE GENERATION PLAN
+For each extracted asset, specify:
+Whether a reference image is required.
+How many reference images are required.
+Required camera views.
+Whether multiple variants are needed.
+Which image-generation model or workflow is suitable.
+Which approved reference images should be reused.
+Whether an asset requires a transparent-background reference.
+Whether an asset needs a character turnaround sheet.
+DO NOT generate the images during this extraction stage.
+Produce generation-ready prompts for each asset.
+All prompts must follow a consistent global visual style:
+ULTRA-PHOTOREALISTIC HOLLYWOOD SCI-FI DOCUMENTARY, FUTURISTIC INDIA 2050, authentic Indian faces and architecture, realistic anatomy, detailed materials, natural skin textures, cinematic lighting, sophisticated production design, physically accurate reflections, volumetric lighting, ARRI Alexa 65 visual character, anamorphic cinematic lens aesthetic, HDR, global illumination, professional cinematography, 16:9 composition.
+PHASE 10: VALIDATION AND QUALITY CONTROL
+Before finalizing the Asset Bible, verify:
+No duplicate character IDs.
+No duplicate location IDs.
+No duplicate object IDs.
+No missing IDs.
+All scene references point to valid asset IDs.
+All recurring characters have complete identity descriptions.
+All recurring locations have complete environment descriptions.
+All important objects have visual identity prompts.
+All asset dependencies are mapped.
+All unexplained appearance changes are flagged.
+Every scene has its required asset references.
+No unsupported story elements have been invented.
+Provide a missing-information report wherever the source story is insufficient.
+REQUIRED FINAL OUTPUT
+Produce the following deliverables:
+COMPLETE_STORY_ANALYSIS.json
+CHARACTER_ASSET_BIBLE.json
+LOCATION_ASSET_BIBLE.json
+OBJECT_PROP_ASSET_BIBLE.json
+VEHICLE_MACHINE_ASSET_BIBLE.json
+ENVIRONMENT_ASSET_BIBLE.json
+SCENE_ASSET_MAPPING.json
+ASSET_DEPENDENCY_GRAPH.json
+ASSET_REFERENCE_GENERATION_PROMPTS.json
+ASSET_VALIDATION_REPORT.json
+Also provide a human-readable summary containing:
+Total unique characters.
+Total unique locations.
+Total unique objects and props.
+Total vehicles and machines.
+Total environmental assets.
+Total reference images required.
+Most frequently reused assets.
+Missing or ambiguous assets.
+Recommended generation order.
+STRICT EXECUTION RULES
+This is an extraction and planning task only.
+Do not generate images or videos.
+Do not modify the original story or narration.
+Do not change existing scene timestamps.
+Do not change the existing Director workflow.
+Do not invent dialogue or narration.
+Preserve all original scene IDs and timestamps.
+Use permanent reusable asset IDs.
+Maintain strict character, location and object continuity.
+Do not proceed to image or video generation until the Asset Bible has been reviewed and approved.
+The final result must be a complete production-ready Asset Bible that can be consumed by Sanskriti AI Studio's AI Director, Character Designer, Environment Designer, Prop Designer, Image Generation and Video Generation modules.    2050 – एक नई दुनिया
+5-Minute Cinematic Voiceover & Music Production Script
+Voice: Deep, powerful Indian male narrator
+Language: Hindi
+Duration: 5 minutes
+Mood: Mysterious → Emotional → Powerful → Inspirational
+Music: Original cinematic orchestral score
+00:00–00:30 | The Mystery of Tomorrow
+Music: Deep atmospheric drones, subtle heartbeat, distant cinematic choir, slow piano.
+कल्पना कीजिए...
+एक ऐसी सुबह की, जब हमारी दुनिया वैसी नहीं होगी, जैसी आज हम देख रहे हैं।
+जब आसमान में उड़ती गाड़ियाँ होंगी... शहर खुद अपनी ऊर्जा पैदा करेंगे... और मशीनें हमारी भाषा ही नहीं, हमारी भावनाओं को भी समझने की कोशिश करेंगी।
+यह कोई कहानी नहीं... यह आने वाले कल की एक झलक है।
+00:30–01:00 | Welcome to 2050
+Music: Grand orchestral strings slowly rise, futuristic synth pulses.
+साल होगा 2050।
+एक ऐसा भारत, जहाँ तकनीक और प्रकृति साथ-साथ आगे बढ़ेंगे।
+जहाँ स्मार्ट शहर होंगे, स्वच्छ ऊर्जा होगी, और हर सुबह जिंदगी को पहले से बेहतर बनाने के नए अवसर लेकर आएगी।
+हमारे घर समझदार होंगे, हमारी यात्राएँ आसान होंगी और हमारी दुनिया पहले से कहीं ज्यादा जुड़ी होगी।
+01:00–02:00 | A New Human Life
+Music: Warm piano, emotional strings, gentle futuristic ambience.
+स्वास्थ्य के क्षेत्र में आर्टिफिशियल इंटेलिजेंस डॉक्टरों को बीमारियों को बेहतर समझने में मदद करेगा।
+शिक्षा में हर बच्चे को उसकी प्रतिभा और सीखने की गति के अनुसार मार्गदर्शन मिल सकेगा।
+बुजुर्गों को अधिक स्वतंत्र जीवन जीने में सहायता मिलेगी।
+और हमारे घरों में तकनीक रोजमर्रा के कठिन कामों को आसान बनाएगी।
+लेकिन इस बदलाव का सबसे खूबसूरत पहलू होगा...
+हमारे पास अपने परिवार, अपने रिश्तों और अपने सपनों के लिए अधिक समय हो सकता है।
+02:00–03:00 | The New Economy
+Music: Powerful electronic percussion, cinematic brass, rhythmic orchestral build.
+व्यापार की दुनिया भी एक नया रूप लेगी।
+आज जो काम एक बड़ी टीम करती है, कल उसे एक छोटा उद्यमी भी आर्टिफिशियल इंटेलिजेंस की सहायता से कर सकेगा।
+फैक्ट्रियों में इंसान और रोबोट मिलकर काम करेंगे।
+सामान पहले से ज्यादा कुशलता से एक स्थान से दूसरे स्थान तक पहुँचेगा।
+छोटे शहरों में बैठा एक युवा भी दुनिया के किसी कोने में अपना व्यवसाय चला सकेगा।
+हाँ, कुछ नौकरियाँ बदलेंगी, कुछ नई भूमिकाएँ पैदा होंगी और कुछ पुराने कौशलों की जगह नए कौशल लेने होंगे।
+लेकिन सबसे बड़ी पूँजी होगी... हमारी सीखने की क्षमता और कुछ नया करने का साहस।
+03:00–04:00 | A Better Planet
+Music: Percussion softens, atmospheric strings, uplifting orchestral layers.
+हमारा किसान मिट्टी, मौसम और पानी की बेहतर जानकारी के साथ खेती कर सकेगा।
+सौर ऊर्जा और पवन ऊर्जा हमारी जरूरतों को पूरा करने में बड़ी भूमिका निभा सकती हैं।
+तकनीक नदियों, जंगलों और समुद्रों की रक्षा में हमारी मदद कर सकती है।
+लेकिन हमें एक बात हमेशा याद रखनी होगी...
+प्रगति का अर्थ सिर्फ ऊँची इमारतें और तेज मशीनें नहीं है।
+प्रगति का अर्थ है एक स्वच्छ धरती, सुरक्षित पर्यावरण और आने वाली पीढ़ियों के लिए बेहतर जीवन।
+और इसके लिए हमें तकनीक के साथ जिम्मेदारी भी सीखनी होगी।
+04:00–05:00 | The Future We Choose
+Music: Massive cinematic orchestral crescendo, emotional choir, powerful brass, inspiring finale.
+भविष्य में सबसे ताकतवर इंसान वह नहीं होगा, जिसके पास सबसे बड़ी मशीन होगी...
+बल्कि वह होगा, जो तकनीक का इस्तेमाल करके कुछ बेहतर बनाने की क्षमता रखेगा।
+हमारे बच्चे सिर्फ तकनीक का इस्तेमाल नहीं करेंगे... वे नई खोजें करेंगे, नई दुनिया बनाएँगे और नए सपनों को हकीकत में बदलेंगे।
+क्योंकि आर्टिफिशियल इंटेलिजेंस हमारी क्षमताओं को बढ़ा सकता है...
+लेकिन कल्पना, संवेदना, प्रेम और इंसानियत का महत्व हमेशा बना रहेगा।
+याद रखिए...
+भविष्य अपने आप नहीं बनता।
+उसे हम बनाते हैं।
+2050... एक नई दुनिया।
+एक ऐसी दुनिया, जिसे खूबसूरत बनाना आज से शुरू होता है।
+The Future Begins Today.

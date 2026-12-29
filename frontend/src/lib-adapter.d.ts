@@ -58,3 +58,5 @@ declare module "../../lib/directorAudioIntegration" {
   export const DIRECTOR_TIMELINE_TRACKS: string[];
 }
 
+
+ declare module '*.txt?raw' { const value: string; export default value; }

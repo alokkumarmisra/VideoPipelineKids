@@ -1,0 +1,107 @@
+{
+  "total_vehicles_machines": 4,
+  "assets": [
+    {
+      "asset_id": "VEH_001",
+      "asset_name": "Autonomous Flying Taxi (The 'Rooftop Flyer')",
+      "asset_category": "vehicle",
+      "description": "A silent, electric VTOL vehicle for personal and family transport.",
+      "design_language": "Bio-morphic, teardrop shape, smooth curves mimicking lotus petals.",
+      "body_shape": "Teardrop / Aerodynamic pod, transparent glass canopy.",
+      "materials": ["Carbon Fiber Skin", "Smart Glass Canopy", "Matte White Paint"],
+      "color_palette": ["Matte White", "Silver Accents", "Blue LED Strips"],
+      "lighting_features": ["Gentle blue LED underglow", "No flashing lights (silent)"],
+      "movement_characteristics": ["Silent hover", "Smooth transitions between flight and ground mode"],
+      "functional_features": ["Autonomous navigation", "Family seating for 4-5 people", "Solar skin charging"],
+      "visual_identity_prompt": "Exterior shot of autonomous flying taxi in futuristic Delhi, matte white teardrop shape with blue LED accents, smooth carbon fiber texture, transparent glass canopy showing interior seats, ARRI Alexa 65, wide angle, lens flares from sun reflecting off smart glass.",
+      "negative_prompt": "propeller noise implied visuals, loud engines, dirty vehicles, western style cars.",
+      "reference_views_required": [
+        "Front view (Hovering)",
+        "Side profile (In motion)",
+        "Interior view (Seating)"
+      ],
+      "scene_appearances": ["Scene 7"],
+      "continuity_rules": [
+        "Must always be white with blue accents.",
+        "Shape must remain teardrop/bio-morphic.",
+        "Never shown flying low over people unless safe zone."
+      ]
+    },
+    {
+      "asset_id": "VEH_002",
+      "asset_name": "Agricultural Monitoring Drone",
+      "asset_category": "vehicle",
+      "description": "Small quadcopter for crop monitoring and water spraying.",
+      "design_language": "Compact, industrial but elegant, propeller guards made of transparent plastic.",
+      "body_shape": "Cube-like body with 4 arms, low profile.",
+      "materials": ["Polycarbonate", "Matte Black/White Paint"],
+      "color_palette": ["Matte White", "Safety Orange Accents"],
+      "lighting_features": ["Small navigation LEDs (Green)"],
+      "movement_characteristics": ["Fast agile movement", "Hover stable over crops"],
+      "functional_features": ["Thermal imaging cameras", "Spray nozzles", "Data sensors"],
+      "visual_identity_prompt": "Close-up of agricultural drone hovering over green crops, matte white cube body with safety orange accents, four propeller arms with transparent guards, small navigation LEDs, ARRI Alexa 65, macro lens, ultra-detailed drone textures.",
+      "negative_prompt": "noisy industrial look, western brand logos, dirty drone.",
+      "reference_views_required": [
+        "Front view",
+        "Top-down view",
+        "Detail shot (Camera/Nozzle)"
+      ],
+      "scene_appearances": ["Scene 27"],
+      "continuity_rules": [
+        "Must always be clean and green-themed.",
+        "Accents must be safety orange."
+      ]
+    },
+    {
+      "asset_id": "ROBOT_001",
+      "asset_name": "Humanoid Collaborative Robot (Cobot)",
+      "asset_category": "robot",
+      "description": "A gentle robot designed to work alongside humans in labs and homes.",
+      "design_language": "Anthropomorphic but simplified, no scary eyes, smooth joints.",
+      "body_shape": "Slender humanoid, height slightly shorter than adult male.",
+      "materials": ["Polished White Metal", "Soft Rubber Gloves/Feet", "Translucent Chest Panel"],
+      "color_palette": ["White", "Light Grey", "Blue LED Rings at joints"],
+      "lighting_features": ["Soft blue light emanating from chest panel when active"],
+      "movement_characteristics": ["Fluid, dance-like movements", "No jerky motions"],
+      "functional_features": ["Carrying objects", "Assisting in experiments", "House chores"],
+      "visual_identity_prompt": "Medium shot of friendly humanoid robot assisting human in futuristic Indian lab, polished white metal body with translucent chest panel, soft blue LED rings at joints, smooth rubber gloves, ARRI Alexa 65, anamorphic lens, cinematic lighting.",
+      "negative_prompt": "scary red eyes, mechanical grinding sounds visualized, bulky industrial look, western robot designs.",
+      "reference_views_required": [
+        "Front view (Standing)",
+        "Side profile (Joint articulation)",
+        "Close-up of hands/gloves"
+      ],
+      "scene_appearances": ["Scene 25"],
+      "continuity_rules": [
+        "Must always look friendly and non-threatening.",
+        "Color palette must be White/Grey/Blue.",
+        "Translucent chest panel must glow blue when working."
+      ]
+    },
+    {
+      "asset_id": "ENV_001",
+      "asset_name": "Renewable Energy Grid (Solar/Wind Hybrid)",
+      "asset_category": "infrastructure",
+      "description": "Visible infrastructure on buildings and farms.",
+      "design_language": "Seamless integration, organic shapes for solar panels.",
+      "body_shape": "Curved solar trackers, vertical wind turbines with Indian aesthetic motifs.",
+      "materials": ["Silicon Glass", "Carbon Fiber Blades", "Steel Frames"],
+      "color_palette": ["Deep Blue (Glass)", "White (Blades)", "Silver (Frames)"],
+      "lighting_features": ["Glowing at night indicating power generation"],
+      "movement_characteristics": ["Solar panels track sun slowly", "Wind turbines rotate gently"],
+      "functional_features": ["Powering homes", "Grid balancing"],
+      "visual_identity_prompt": "Wide shot of renewable energy infrastructure on building roof, curved solar trackers following the sun, vertical wind turbine with subtle Indian pattern, bright sunny day, ARRI Alexa 65, wide angle, ultra-detailed textures.",
+      "negative_prompt": "dirty panels, broken blades, western style rigid solar farms.",
+      "reference_views_required": [
+        "Wide establishing view",
+        "Detail shot (Solar Panel Curve)",
+        "Detail shot (Wind Turbine)"
+      ],
+      "scene_appearances": ["Scene 27", "LOC_001 Background"],
+      "continuity_rules": [
+        "Must always appear clean and efficient.",
+        "Design must blend with Indian architecture."
+      ]
+    }
+  ]
+}

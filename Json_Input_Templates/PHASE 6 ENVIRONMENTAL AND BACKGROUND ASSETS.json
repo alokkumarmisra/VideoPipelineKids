@@ -1,0 +1,68 @@
+{
+  "total_environmental_assets": 3,
+  "assets": [
+    {
+      "asset_id": "ENV_001",
+      "asset_name": "Indian Skyline (2050)",
+      "asset_category": "landscape_background",
+      "importance": "recurring",
+      "description": "The backdrop for all city scenes.",
+      "shape_and_structure": "Mix of traditional domes and modern glass towers.",
+      "materials": ["Glass", "Stone", "Metal"],
+      "primary_colors": ["Sky Blue", "Sandstone", "Green Trees"],
+      "surface_details": ["Reflective windows", "Vegetation on buildings"],
+      "functional_description": "",
+      "interaction_with_characters": "",
+      "animation_requirements": ["Clouds moving slowly", "Traffic lights blinking (faint)"],
+      "visual_identity_prompt": "Background skyline of futuristic Delhi, mix of traditional Indian domes and modern glass towers, lush green trees on buildings, clear blue sky, ARRI Alexa 65, wide angle, cinematic background.",
+      "negative_prompt": "smog, grey concrete jungle, western skyscrapers.",
+      "reference_views_required": [
+        "Full Skyline",
+        "Close-up of Building Facade"
+      ],
+      "scene_appearances": ["All City Scenes"]
+    },
+    {
+      "asset_id": "ENV_002",
+      "asset_name": "Smart Cloud Interface (Holographic)",
+      "asset_category": "holographic_background",
+      "importance": "secondary",
+      "description": "Projected background for digital presentations.",
+      "shape_and_structure": "Dynamic geometric patterns representing data flow.",
+      "materials": ["Light Projection"],
+      "primary_colors": ["Blue", "White", "Orange Data Points"],
+      "surface_details": ["Flowing lines", "Floating numbers"],
+      "functional_description": "",
+      "interaction_with_characters": "",
+      "animation_requirements": ["Continuous data flow animation"],
+      "visual_identity_prompt": "Close-up of holographic cloud interface, dynamic geometric patterns in blue and white, flowing data lines, ARRI Alexa 65, macro lens, ultra-detailed light effects.",
+      "negative_prompt": "static image, western logos.",
+      "reference_views_required": [
+        "Full Interface",
+        "Detail shot (Data Flow)"
+      ],
+      "scene_appearances": ["Scene 10", "Scene 25"]
+    },
+    {
+      "asset_id": "ENV_003",
+      "asset_name": "Future Indian Village (Smart Farming)",
+      "asset_category": "landscape_background",
+      "importance": "secondary",
+      "description": "Rural background showing the benefits of tech in villages.",
+      "shape_and_structure": "Traditional huts with smart roofs, green fields.",
+      "materials": ["Clad Wood", "Smart Glass", "Soil"],
+      "primary_colors": ["Green", "Earth Brown", "Sky Blue"],
+      "surface_details": ["Healthy crops", "Clean water channels"],
+      "functional_description": "",
+      "interaction_with_characters": "",
+      "animation_requirements": ["Drone passing over fields", "Water flowing gently"],
+      "visual_identity_prompt": "Background of smart farming village, traditional huts with smart roofs, lush green fields, clean water channels, bright sunny day, ARRI Alexa 65, wide angle, cinematic rural background.",
+      "negative_prompt": "polluted water, dry crops, dilapidated huts.",
+      "reference_views_required": [
+        "Wide establishing view",
+        "Medium shot (Hut and Field)"
+      ],
+      "scene_appearances": ["Scene 27"]
+    }
+  ]
+}

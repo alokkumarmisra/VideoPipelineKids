@@ -5747,6 +5747,16 @@ button.rm-chip:disabled:hover { background: transparent; border-color: var(--lin
 .movie-keyframe-tools{display:flex;align-items:center;gap:9px;flex-wrap:wrap;margin-top:12px;padding-top:10px;border-top:1px solid var(--border,#374151)}.movie-keyframe-tools small{flex:1 1 220px;color:var(--muted,#9ca3af);font-size:10px;line-height:1.4}.movie-generated-keyframes{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:9px;margin-top:10px}.movie-generated-keyframes>article{overflow:hidden;border:1px solid var(--border,#374151);border-radius:10px!important;background:var(--surface,#111827)}.movie-generated-keyframes img{display:block;width:100%;aspect-ratio:16/9;object-fit:cover;background:#080d16}.movie-generated-keyframes>article>div{display:grid;gap:5px;padding:9px}.movie-generated-keyframes span{font-size:10px;color:var(--muted,#9ca3af)}.movie-generated-keyframes>article>div>div{display:flex;gap:6px}.movie-generated-keyframes button{font-size:10px;padding:6px 9px}
 
 .movie-job-error{display:block;margin-top:8px;padding:8px 9px;border:1px solid #7f1d1d;border-radius:8px!important;background:#301216;color:#fecaca;font-size:10px;line-height:1.45;overflow-wrap:anywhere}
+/* Phase 5 — per-shot media bar (LTX clip + Edge-TTS narration/dialogue) */
+.movie-media-tools{display:grid;gap:8px;margin:10px 13px 0;padding:11px 12px;border:1px solid color-mix(in srgb,var(--accent,#ef4444) 22%,var(--border,#374151));border-radius:10px;background:color-mix(in srgb,var(--accent,#ef4444) 4%,var(--inset,#0b1220))}
+.movie-media-tools:before{content:'GENERATE MEDIA · CLIP + AUDIO';display:block;font-size:9px;letter-spacing:.12em;color:var(--muted,#9ca3af)}
+.movie-media-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.movie-media-row label{display:flex;align-items:center;gap:6px;font-size:10px;color:var(--muted,#9ca3af)}
+.movie-media-row select{max-width:200px}
+.movie-media-hint{color:var(--muted,#9ca3af);font-size:10px;line-height:1.45}
+.movie-media-queue{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:10px;color:var(--muted,#9ca3af)}
+.movie-generated-keyframes audio{display:block;width:100%}
+.movie-scene-card>header button{padding:7px 10px!important;border-radius:8px!important;font-size:10px}
 
 .movie-shot-assignments{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:12px 0}.movie-shot-assignments label{display:grid;gap:5px;color:var(--muted,#9ca3af);font-size:10px}.movie-shot-assignments select[multiple]{min-height:66px;padding:6px;background:var(--surface,#111827);color:var(--text,#f3f4f6);border:1px solid var(--border,#374151);border-radius:7px}.movie-shot-assignments button{justify-self:start;align-self:end;font-size:10px}@media(max-width:560px){.movie-shot-assignments{grid-template-columns:1fr}}
 

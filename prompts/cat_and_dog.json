@@ -1,0 +1,9 @@
+{
+  "description": "Cat and Dog",
+  "display_name": "Cat and Dog",
+  "referencePrompt": "create 5 scenes for cat and dog for kids",
+  "duration": 3,
+  "presetId": "cinematic",
+  "sequence": [],
+  "folder_name": "cat_and_dog_57ead19d07ba"
+}
