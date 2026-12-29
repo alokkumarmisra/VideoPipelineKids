@@ -9,10 +9,198 @@ import { fileURLToPath } from "node:url";
 import { spawn } from "node:child_process";
 import { DatabaseSync } from "node:sqlite";
 import { Pool } from "pg";
-import { normalizeMovieCharacter, movieCapabilityRegistry, buildMovieReferencePacket, buildMovieKeyframePrompt, resolveMovieEnvironmentAssets } from "../lib/movie.mjs";
-import { movieDb, movieFilesDir, listMovieProjects, getMovieProject, getMovieCharacter, createMovieProject, addMovieCharacter, updateMovieCharacter, saveMovieProduction, setCharacterApproval, addCharacterReference, importMovieCharacterReference, reviewCharacterReference, setCanonicalReference, addMovieCostume, reviewCostume, addMovieEnvironmentAsset, updateMovieEnvironmentAsset, setMovieEnvironmentReference, reviewMovieEnvironmentReference, setMovieEnvironmentLock, createMovieJob, updateMovieJob, addMovieShotAsset, listMovieJobs, getMovieShotAsset, deleteMovieShotAsset, reviewMovieShotAsset } from "./movieStore.mjs";
+import { normalizeMovieCharacter, movieCapabilityRegistry, buildMovieReferencePacket, buildMovieKeyframePrompt, resolveMovieEnvironmentAssets, buildMovieClipPrompt, normalizeMovieClipSettings, buildMovieAudioPlan, MOVIE_AUDIO_KINDS } from "../lib/movie.mjs";
+import { movieDb, movieFilesDir, listMovieProjects, getMovieProject, getMovieCharacter, createMovieProject, addMovieCharacter, updateMovieCharacter, saveMovieProduction, saveMovieStoryAnalysis, saveMovieStoryDraft, reviewMovieStoryEntity, populateMovieDraftAssets, setCharacterApproval, addCharacterReference, importMovieCharacterReference, reviewCharacterReference, setCanonicalReference, addMovieCostume, reviewCostume, addMovieEnvironmentAsset, updateMovieEnvironmentAsset, setMovieEnvironmentReference, reviewMovieEnvironmentReference, setMovieEnvironmentLock, createMovieJob, getMovieJob, updateMovieJob, addMovieShotAsset, listMovieJobs, getMovieShotAsset, deleteMovieShotAsset, reviewMovieShotAsset, nextQueuedMovieJob, approvedMovieShotAsset, nextMovieAssetVersion, cancelMovieJob, retryMovieJob } from "./movieStore.mjs";
 
 const movieGenerationProcesses = new Map();
+
+// ---------------------------------------------------------------- Phase 5
+// ONE sequential Movie media pump. The ComfyUI queue is serial and the studio
+// already runs one generation at a time, so every Movie job — keyframe,
+// clip, narration, dialogue — rides this single worker. A scene can queue
+// several shots in one call; they render one after another, never in parallel,
+// and a successful job is never re-run (it keeps its review/approved row).
+const movieJobScripts = Object.freeze({
+  keyframe: "movie_keyframe.mjs",
+  clip: "movie_clip.mjs",
+  narration: "movie_audio.mjs",
+  dialogue: "movie_audio.mjs",
+});
+let movieMediaWorking = false;
+const movieCancelledJobs = new Set();
+
+/** Folder where the per-job JSON specifications are persisted. */
+function movieJobDir() {
+  const dir = path.join(path.dirname(movieFilesDir), "jobs");
+  fs.mkdirSync(dir, { recursive: true });
+  return dir;
+}
+
+/**
+ * Video workflow + model for a shot clip, READ from the actual workflow file
+ * the graph builder loads (never a hardcoded model name or node id): the
+ * UNETLoader node of workflows/ltx2_5_i2v.json carries the real checkpoint.
+ */
+function movieVideoWorkflowInfo() {
+  // Mirror lib/comfy.mjs's WF_DIR exactly (same absolute default, same
+  // cwd-relative behaviour for a relative WORKFLOWS_DIR override) so this
+  // reads the SAME file the graph builder actually loads.
+  const workflowsDir = process.env.WORKFLOWS_DIR || path.resolve(ROOT, "lib", "../workflows");
+  const file = path.join(workflowsDir, "ltx2_5_i2v.json");
+  let model = "";
+  try {
+    const graph = JSON.parse(fs.readFileSync(file, "utf8"));
+    const unet = Object.values(graph).find((node) => node && node.class_type === "UNETLoader");
+    model = String(unet?.inputs?.unet_name || "").trim();
+  } catch { /* reported as an empty model below — never invented */ }
+  if (!model) throw new Error(`Could not read the LTX video model from ${file}; clip generation was not queued.`);
+  return { workflow: "ltx2_5_i2v", model };
+}
+
+/**
+ * Persist one Movie job row + its JSON specification. The output path and the
+ * asset version are decided by the pump WHEN THE JOB STARTS, so two queued
+ * jobs for the same shot can never collide on a version number.
+ */
+function enqueueMovieJob({ project, shot, kind, prompt, workflow, model, provider = "comfyui", settings = {}, extra = {} }) {
+  const job = createMovieJob({ movie_id: project.movie_id, shot_id: shot.shot_id, kind, prompt, workflow, model, provider, settings });
+  const jobFile = path.join(movieJobDir(), `${job.job_id}.json`);
+  const extras = typeof extra === "function" ? extra(job) : extra;
+  fs.writeFileSync(jobFile, JSON.stringify({ job_id: job.job_id, kind, prompt, workflow, model, provider, settings, ...extras }, null, 2));
+  return { job, jobFile };
+}
+
+/** Run exactly one queued job to completion (success, failure or cancellation). */
+async function runMovieJob(job) {
+  const script = movieJobScripts[job.kind];
+  const fail = (error) => updateMovieJob(job.job_id, { status: "failed", error: String(error).slice(-1000) });
+  if (!script) return fail(`No renderer exists for job kind "${job.kind}"`);
+  const audioKind = ["narration", "dialogue"].includes(job.kind);
+  // Probe the provider THIS job actually needs: ComfyUI for images/video,
+  // the local edge-tts CLI for speech. An unavailable provider fails the job
+  // honestly instead of rendering something fake.
+  if (audioKind) {
+    const tts = edgeTtsAvailable();
+    if (!tts.ok) return fail(tts.detail);
+  } else {
+    const comfy = await directorComfyProbe();
+    if (!comfy.up) return fail(`ComfyUI is unavailable: ${comfy.error}`);
+  }
+  const jobFile = path.join(movieJobDir(), `${job.job_id}.json`);
+  if (!fs.existsSync(jobFile)) return fail("The saved job specification is missing on disk; re-queue this shot.");
+  let spec;
+  try { spec = JSON.parse(fs.readFileSync(jobFile, "utf8")); } catch (error) { return fail(`The job specification is unreadable: ${error.message}`); }
+  const found = findMovieShot(job.shot_id);
+  if (!found) return fail(`Shot ${job.shot_id} no longer exists in this movie`);
+  const { scene } = found;
+  const version = nextMovieAssetVersion(job.shot_id, job.kind);
+  const safeMovie = job.movie_id.replace(/[^A-Za-z0-9_-]/g, "_");
+  const safeShot = job.shot_id.replace(/[^A-Za-z0-9_-]/g, "_");
+  const ext = audioKind ? ".mp3" : job.kind === "clip" ? ".mp4" : ".png";
+  const output = path.join(path.dirname(movieFilesDir), "Movies", safeMovie, "Scenes", String(scene.scene_number), "Shots", safeShot,
+    `${job.kind}_v${version}_${job.job_id}${ext}`);
+  const relativeOutput = path.relative(ROOT, output).replaceAll("\\", "/");
+  if (fs.existsSync(output)) return fail(`Refusing to overwrite an existing file: ${relativeOutput}`);
+  // A cancel can land between the queue pick and this point — honour it.
+  const current = getMovieJob(job.job_id);
+  if (!current || current.status !== "queued") return;
+  updateMovieJob(job.job_id, { status: "running" });
+  let proc;
+  try {
+    proc = spawn(process.execPath, [path.join(ROOT, "scripts", script), "--job-file", jobFile, "--out", output],
+      { cwd: ROOT, env: process.env, windowsHide: true });
+  } catch (error) { return fail(`Could not start the ${job.kind} renderer: ${String(error.message || error).slice(-900)}`); }
+  movieGenerationProcesses.set(job.job_id, proc);
+  let log = "";
+  proc.stdout?.on("data", (chunk) => { log = `${log}${chunk}`.slice(-12000); });
+  proc.stderr?.on("data", (chunk) => { log = `${log}${chunk}`.slice(-12000); });
+  await new Promise((resolve) => {
+    const finish = (status, error = null) => {
+      movieGenerationProcesses.delete(job.job_id);
+      movieCancelledJobs.delete(job.job_id);
+      updateMovieJob(job.job_id, { status, error, asset_path: status === "review" ? relativeOutput : null });
+      resolve();
+    };
+    proc.on("error", (error) => finish("failed", String(error.message || error).slice(-1000)));
+    proc.on("close", (code) => {
+      // A render that COMPLETED before the cancel landed still becomes a review
+      // asset — the cancel arrived too late to discard finished work.
+      if (code === 0 && fs.existsSync(output)) {
+        addMovieShotAsset({ shot_id: job.shot_id, job_id: job.job_id, kind: job.kind, version, file_path: relativeOutput,
+          prompt: spec.prompt ?? job.prompt ?? "", workflow: spec.workflow ?? job.workflow ?? "", model: spec.model ?? job.model ?? "",
+          provider: spec.provider ?? job.provider ?? "comfyui", settings: spec.settings ?? job.settings ?? {} });
+        return finish("review");
+      }
+      if (movieCancelledJobs.has(job.job_id)) return finish("cancelled", "Cancelled by the user");
+      finish("failed", (log || `renderer exited with code ${code}`).slice(-1000));
+    });
+  });
+}
+
+/** Start the sequential Movie media worker if it is not already running. */
+function kickMovieMediaWorker() {
+  if (movieMediaWorking) return;
+  movieMediaWorking = true;
+  void (async () => {
+    try {
+      for (;;) {
+        const job = nextQueuedMovieJob();
+        if (!job) break;
+        try { await runMovieJob(job); }
+        catch (error) { updateMovieJob(job.job_id, { status: "failed", error: String(error?.message || error).slice(-1000) }); }
+      }
+    } catch (error) { console.error("[movie-media] worker stopped:", error); }
+    finally { movieMediaWorking = false; }
+  })();
+}
+
+/**
+ * Validate + enqueue ONE shot keyframe. The single-shot route and the
+ * scene-level "generate all" route both call it, so every keyframe job passes
+ * the SAME gates (references required, ComfyUI up, reference nodes installed,
+ * no duplicate active job) and carries the SAME prompt.
+ * @throws {Error & {status?:number}} an honest message when a gate fails
+ */
+async function queueMovieKeyframe({ project, scene, shot }) {
+  const shotId = shot.shot_id;
+  const gate = (message, status = 409) => Object.assign(new Error(message), { status });
+  const characterPackets = moviePacketsForShot(project, scene, shot);
+  const environment = movieEnvironmentForShot(project, scene, shot);
+  if (!characterPackets.length && !environment.locations.length && !environment.objects.length)
+    throw gate("Assign a locked character or add a named, locked location/object reference for this shot before generating.");
+  const comfy = await directorComfyProbe();
+  if (!comfy.up) throw gate(`ComfyUI is unavailable: ${comfy.error}`, 503);
+  const active = movieDb.prepare("SELECT job_id FROM movie_generation_jobs WHERE shot_id=? AND kind='keyframe' AND status IN ('queued','running')").get(shotId);
+  if (active) throw gate("A keyframe is already generating for this shot");
+  // The full object_info dump (1500+ nodes) can take seconds through the
+  // reverse-proxy tunnel, especially while another render is in flight — so
+  // the timeout is generous and an abort is reported as the honest 503 it
+  // is (it once escaped as a bare 409 "operation was aborted due to timeout").
+  let inventory;
+  try {
+    const inventoryResponse = await fetch(`${String(process.env.COMFY_BASE).replace(/\/+$/, "")}/object_info`, { signal: AbortSignal.timeout(8000) });
+    if (!inventoryResponse.ok) throw new Error(`node inventory answered HTTP ${inventoryResponse.status}`);
+    inventory = await inventoryResponse.json();
+  } catch (error) {
+    throw gate(`Could not inspect the ComfyUI node inventory (${error.message}); keyframe generation was not queued.`, 503);
+  }
+  const requiredReferenceNodes = ["ReferenceLatent", "ImageScaleToTotalPixels", "LoadImage", "VAEEncode"];
+  const missingReferenceNodes = requiredReferenceNodes.filter((node) => !inventory[node]);
+  if (missingReferenceNodes.length) throw gate(`The installed ComfyUI is missing Movie reference nodes: ${missingReferenceNodes.join(", ")}.`, 503);
+  const prompt = buildMovieKeyframePrompt({ characters: characterPackets.map(({ character, costume, state, packet }) => ({ character, costume, state,
+    secondary_reference_type: [packet.face_profile_view?.replaceAll("_", " ") || "", packet.costume_reference ? "costume" : packet.body_reference ? "full-body" : ""].filter(Boolean).join(" then ") })),
+    locations: environment.locations, objects: environment.objects, shot, scene });
+  const workflow = resolveImageWorkflow("flux", "flux");
+  const environment_references = [...environment.locations, ...environment.objects].map(({ asset_id, kind, name, description, identity_version, reference_path }) => ({ asset_id, kind, name, description, identity_version, reference_path }));
+  const safeMovie = project.movie_id.replace(/[^A-Za-z0-9_-]/g, "_");
+  const safeShot = shotId.replace(/[^A-Za-z0-9_-]/g, "_");
+  // Phase 5: the job is QUEUED, not spawned — the sequential Movie media
+  // pump renders one job at a time (ComfyUI's queue is serial anyway).
+  const { job } = enqueueMovieJob({ project, shot, kind: "keyframe", prompt, workflow: workflow.id, model: workflow.model, provider: "comfyui",
+    extra: (created) => ({ packets: characterPackets.map((entry) => entry.packet), environment_references,
+      prefix: `movie/${safeMovie}/scene_${scene.scene_number}/${safeShot}/${created.job_id}` }) });
+  return { job, workflow: workflow.id, model: workflow.model, prompt, characterPackets, environment };
+}
 
 function resolveMoviePacketFiles(packet) {
   const resolve = (rel) => {
@@ -38,6 +226,14 @@ function findMovieShot(shotId) {
       const shot = scene.shots.find((item) => item.shot_id === shotId);
       if (shot) return { project, scene, shot };
     }
+  }
+  return null;
+}
+function findMovieScene(sceneId) {
+  for (const row of listMovieProjects()) {
+    const project = getMovieProject(row.movie_id);
+    const scene = project.scenes.find((item) => item.scene_id === sceneId);
+    if (scene) return { project, scene };
   }
   return null;
 }
@@ -117,7 +313,7 @@ import {
   resolvePresetId,
 } from "../lib/presets.mjs";
 import { applyMasterToBeats } from "../lib/master_prompt.mjs";
-import { audioDuration, dialogueWavFile } from "../lib/tts.mjs";
+import { audioDuration, dialogueWavFile, edgeTtsAvailable, DEFAULT_VOICE } from "../lib/tts.mjs";
 import {
   AV_TRACK_BLUEPRINTS, avProductionFromBoard, buildAVContext,
   generateAVTimeline, validateAVTimeline, buildProductionPackage,
@@ -6296,6 +6492,40 @@ const server = http.createServer(async (req, res) => {
       if (!String(body.title || "").trim()) return json(res, 400, { error: "Movie title is required" });
       return json(res, 201, createMovieProject(String(body.title).trim()));
     }
+    const movieStoryDraft = p.match(/^\/api\/movie\/projects\/([^/]+)\/story-draft$/);
+    if (movieStoryDraft && req.method === "PUT") {
+      const movieId = decodeURIComponent(movieStoryDraft[1]), body = await readJson(req);
+      try { return json(res, 200, saveMovieStoryDraft(movieId, body)); } catch (error) { return json(res, 404, { error: error.message }); }
+    }
+    const movieStoryAnalyze = p.match(/^\/api\/movie\/projects\/([^/]+)\/story-analysis$/);
+    if (movieStoryAnalyze && req.method === "POST") {
+      const movieId = decodeURIComponent(movieStoryAnalyze[1]), body = await readJson(req), source = String(body.story || "").trim();
+      if (!getMovieProject(movieId)) return json(res, 404, { error: "Movie not found" });
+      if (!source) return json(res, 400, { error: "Paste a story before analysis" });
+      if (source.length > 120000) return json(res, 413, { error: "Story exceeds the 120,000 character limit; no content was truncated." });
+      const liveId = String(body.liveId || "").replace(/[^a-zA-Z0-9._-]/g, "").slice(0, 64) || null;
+      if (liveId) liveBegin(liveId, { phase: "movie-story-analysis" });
+      try {
+        const masterPrompt = String(body.master_prompt || "").trim();
+        const raw = await llmChatJsonLive({ system: "Analyze the supplied story for cinematic production. Return JSON only. Preserve dialogue. Separate explicit facts, inferences and unknowns and cite source evidence. Never invent physical characteristics or events. Return arrays characters, locations, objects, props, costumes, scenes, events, dialogue, continuity_issues plus synopsis, genre, themes, chronology and world. Scenes are dramatic units, not paragraphs.", user: `${masterPrompt ? `${masterPrompt}\n\n` : ""}STORY SOURCE (verbatim):\n${source}`, maxTokens: 12000, temperature: 0.2, rawTag: `movie_story_${Date.now().toString(36)}.log`, liveId, tag: "movie-story" });
+        const result = typeof raw === "string" ? JSON.parse(raw) : raw;
+        if (!result || typeof result !== "object" || Array.isArray(result)) throw new Error("Expected a JSON object");
+        result.registry_links = populateMovieDraftAssets(movieId, result);
+        const saved = saveMovieStoryAnalysis(movieId, source, result);
+        return json(res, 200, { ...saved, result });
+      } catch (error) { return json(res, 502, { error: `Story analysis failed: ${error.message}` }); }
+      finally { if (liveId) liveEnd(liveId); }
+    }
+    const movieStoryLive = p.match(/^\/api\/movie\/story-analysis-live\/([^/]+)$/);
+    if (movieStoryLive && req.method === "GET") {
+      const state = directorLive.get(decodeURIComponent(movieStoryLive[1]));
+      return json(res, 200, { active: !!state?.active, text: state?.text || "" });
+    }
+    const movieStoryReview = p.match(/^\/api\/movie\/story-analyses\/([^/]+)\/entities\/(\d+)$/);
+    if (movieStoryReview && req.method === "PUT") {
+      try { return json(res, 200, reviewMovieStoryEntity(decodeURIComponent(movieStoryReview[1]), Number(movieStoryReview[2]), await readJson(req))); }
+      catch (error) { return json(res, 400, { error: error.message }); }
+    }
     const movieProjectMatch = p.match(/^\/api\/movie\/projects\/([^/]+)$/);
     const movieProductionMatch = p.match(/^\/api\/movie\/projects\/([^/]+)\/production$/);
     if (movieProductionMatch && req.method === "GET") {
@@ -6325,77 +6555,140 @@ const server = http.createServer(async (req, res) => {
       const movieId = decodeURIComponent(movieJobsMatch[1]);
       if (!getMovieProject(movieId)) return json(res, 404, { error: "Movie not found" });
       // Jobs are persisted, but their renderer processes are in-memory. After a
-      // server restart an old queued/running row would otherwise keep the UI
-      // showing "Generating keyframe…" forever even though no render exists.
-      const stranded = movieDb.prepare("SELECT job_id FROM movie_generation_jobs WHERE movie_id=? AND status IN ('queued','running')").all(movieId)
+      // server restart: a RUNNING job's fate is unknown, so it fails honestly
+      // and the user retries it. A QUEUED job never started — the pump resumes
+      // it, and successful jobs (review/approved rows) are never re-run.
+      const runningStranded = movieDb.prepare("SELECT job_id FROM movie_generation_jobs WHERE movie_id=? AND status='running'").all(movieId)
         .filter(({ job_id }) => !movieGenerationProcesses.has(job_id));
-      for (const { job_id } of stranded) updateMovieJob(job_id, { status: "failed", error: "Renderer process is no longer active. Retry keyframe generation." });
+      for (const { job_id } of runningStranded) updateMovieJob(job_id, { status: "failed", error: "Renderer process is no longer active. Retry this job." });
+      const queuedLeft = movieDb.prepare("SELECT job_id FROM movie_generation_jobs WHERE movie_id=? AND status='queued'").all(movieId);
+      if (queuedLeft.length) kickMovieMediaWorker();
       return json(res, 200, listMovieJobs(movieId));
     }
     const movieShotAction = p.match(/^\/api\/movie\/shots\/([^/]+)\/(keyframe|reference-packets|assets)$/);
     if (movieShotAction && req.method === "POST" && movieShotAction[2] === "keyframe") {
       const shotId = decodeURIComponent(movieShotAction[1]), found = findMovieShot(shotId);
       if (!found) return json(res, 404, { error: "Movie shot not found" });
+      try {
+        const result = await queueMovieKeyframe(found);
+        kickMovieMediaWorker();
+        return json(res, 202, { job: result.job, workflow: result.workflow, model: result.model,
+          message: `Keyframe queued with ${result.characterPackets.length} character packet(s), ${result.environment.locations.length} location reference(s), and ${result.environment.objects.length} object reference(s). It renders when the previous media job finishes; the result appears here for review.` });
+      } catch (e) { return json(res, e.status || 409, { error: e.message }); }
+    }
+    // ---------------------------------------------------------- Phase 5 media
+    // Shot clip: animates the shot's APPROVED keyframe with the existing LTX
+    // i2v graph (workflows/ltx2_5_i2v.json via buildLtxGraph). One clip job
+    // per shot at a time; a regeneration always becomes a NEW version.
+    const movieClipAction = p.match(/^\/api\/movie\/shots\/([^/]+)\/clip$/);
+    if (movieClipAction && req.method === "POST") {
+      const shotId = decodeURIComponent(movieClipAction[1]);
+      const found = findMovieShot(shotId);
+      if (!found) return json(res, 404, { error: "Movie shot not found" });
       const { project, scene, shot } = found;
       try {
-        const characterPackets = moviePacketsForShot(project, scene, shot);
-        const environment = movieEnvironmentForShot(project, scene, shot);
-        if (!characterPackets.length && !environment.locations.length && !environment.objects.length)
-          return json(res, 409, { error: "Assign a locked character or add a named, locked location/object reference for this shot before generating." });
+        const keyframe = approvedMovieShotAsset(shotId, "keyframe");
+        if (!keyframe) return json(res, 409, { error: "Approve a keyframe for this shot before generating a clip." });
+        const active = movieDb.prepare("SELECT job_id FROM movie_generation_jobs WHERE shot_id=? AND kind='clip' AND status IN ('queued','running')").get(shotId);
+        if (active) return json(res, 409, { error: "A clip is already generating for this shot", job_id: active.job_id });
         const comfy = await directorComfyProbe();
         if (!comfy.up) return json(res, 503, { error: `ComfyUI is unavailable: ${comfy.error}` });
-        const active = movieDb.prepare("SELECT job_id FROM movie_generation_jobs WHERE shot_id=? AND kind='keyframe' AND status IN ('queued','running')").get(shotId);
-        if (active) return json(res, 409, { error: "A keyframe is already generating for this shot", job_id: active.job_id });
-        const inventoryResponse = await fetch(`${String(process.env.COMFY_BASE).replace(/\/+$/, "")}/object_info`, { signal: AbortSignal.timeout(2500) });
-        if (!inventoryResponse.ok) return json(res, 503, { error: "Could not inspect the ComfyUI node inventory; keyframe generation was not queued." });
-        const inventory = await inventoryResponse.json();
-        const requiredReferenceNodes = ["ReferenceLatent", "ImageScaleToTotalPixels", "LoadImage", "VAEEncode"];
-        const missingReferenceNodes = requiredReferenceNodes.filter((node) => !inventory[node]);
-        if (missingReferenceNodes.length) return json(res, 503, { error: `The installed ComfyUI is missing Movie reference nodes: ${missingReferenceNodes.join(", ")}.` });
-        const prompt = buildMovieKeyframePrompt({ characters: characterPackets.map(({ character, costume, state, packet }) => ({ character, costume, state,
-          secondary_reference_type: [packet.face_profile_view?.replaceAll("_", " ") || "", packet.costume_reference ? "costume" : packet.body_reference ? "full-body" : ""].filter(Boolean).join(" then ") })),
-          locations: environment.locations, objects: environment.objects, shot, scene });
-        const workflow = resolveImageWorkflow("flux", "flux");
-        const job = createMovieJob({ movie_id: project.movie_id, shot_id: shotId, kind: "keyframe", prompt, workflow: workflow.id, model: workflow.model });
-        const safeMovie = project.movie_id.replace(/[^A-Za-z0-9_-]/g, "_");
-        const safeShot = shotId.replace(/[^A-Za-z0-9_-]/g, "_");
-        const version = Number(movieDb.prepare("SELECT COALESCE(MAX(version),0)+1 AS n FROM movie_shot_assets WHERE shot_id=? AND kind='keyframe'").get(shotId).n);
-        const movieRoot = path.dirname(movieFilesDir);
-        const output = path.join(movieRoot, "Movies", safeMovie, "Scenes", String(scene.scene_number), "Shots", safeShot, `keyframe_v${version}_${job.job_id}.png`);
-        const relativeOutput = path.relative(ROOT, output).replaceAll("\\", "/");
-        const jobDir = path.join(movieRoot, "jobs"); fs.mkdirSync(jobDir, { recursive: true });
-        const jobFile = path.join(jobDir, `${job.job_id}.json`);
-        const environment_references = [...environment.locations, ...environment.objects].map(({ asset_id, kind, name, description, identity_version, reference_path }) => ({ asset_id, kind, name, description, identity_version, reference_path }));
-        fs.writeFileSync(jobFile, JSON.stringify({ job_id: job.job_id, prompt, packets: characterPackets.map((entry) => entry.packet), environment_references, workflow: workflow.id, model: workflow.model,
-          prefix: `movie/${safeMovie}/scene_${scene.scene_number}/${safeShot}/${job.job_id}` }, null, 2));
-        updateMovieJob(job.job_id, { status: "running" });
-        let proc;
-        try {
-          proc = spawn(process.execPath, [path.join(ROOT, "scripts/movie_keyframe.mjs"), "--job-file", jobFile, "--out", output],
-            { cwd: ROOT, env: process.env, windowsHide: true });
-        } catch (error) {
-          movieGenerationProcesses.delete(job.job_id);
-          updateMovieJob(job.job_id, { status: "failed", error: `Could not start Movie keyframe renderer: ${String(error.message || error).slice(-900)}` });
-          return json(res, 500, { error: "Could not start the keyframe renderer. The job was marked failed; retry generation." });
+        const body = await readJson(req).catch(() => ({}));
+        const settings = normalizeMovieClipSettings(body || {}, shot);
+        const prompt = String(body?.prompt || "").trim() || buildMovieClipPrompt({ shot, scene });
+        const video = movieVideoWorkflowInfo();
+        const { job } = enqueueMovieJob({ project, shot, kind: "clip", prompt, workflow: video.workflow, model: video.model, provider: "comfyui", settings,
+          extra: (created) => ({ keyframe: path.resolve(ROOT, keyframe.file_path), keyframe_asset_id: keyframe.asset_id,
+            keyframe_version: keyframe.version, scene_number: scene.scene_number, shot_id: shotId,
+            prefix: `movie/clip/${created.job_id}` }) });
+        kickMovieMediaWorker();
+        return json(res, 202, { job, workflow: video.workflow, model: video.model, settings,
+          message: `Clip queued from approved keyframe v${keyframe.version} (${settings.duration}s @ ${settings.fps}fps). It renders when the previous media job finishes.` });
+      } catch (e) { return json(res, 400, { error: e.message }); }
+    }
+    // Shot audio: narration or character dialogue via the studio's existing
+    // Edge-TTS provider (lib/tts.mjs). The CLI is probed BEFORE queueing — an
+    // absent provider is reported honestly, never faked.
+    const movieAudioAction = p.match(/^\/api\/movie\/shots\/([^/]+)\/audio$/);
+    if (movieAudioAction && req.method === "POST") {
+      const shotId = decodeURIComponent(movieAudioAction[1]);
+      const found = findMovieShot(shotId);
+      if (!found) return json(res, 404, { error: "Movie shot not found" });
+      const { project, scene, shot } = found;
+      try {
+        const body = await readJson(req).catch(() => ({}));
+        const kind = String(body?.kind || "dialogue");
+        if (!MOVIE_AUDIO_KINDS.includes(kind)) return json(res, 400, { error: `kind must be one of: ${MOVIE_AUDIO_KINDS.join(", ")}` });
+        const tts = edgeTtsAvailable();
+        if (!tts.ok) return json(res, 503, { error: tts.detail });
+        const active = movieDb.prepare("SELECT job_id FROM movie_generation_jobs WHERE shot_id=? AND kind IN ('narration','dialogue') AND status IN ('queued','running')").get(shotId);
+        if (active) return json(res, 409, { error: "An audio job is already generating for this shot", job_id: active.job_id });
+        const plan = buildMovieAudioPlan({ kind, shot, scene, characters: project.characters || [], voice: body?.voice, language: body?.language });
+        const voice = plan.voice || DEFAULT_VOICE;
+        const { job } = enqueueMovieJob({ project, shot, kind, prompt: plan.text, workflow: "edge-tts", model: voice, provider: "edge-tts",
+          settings: { voice, speaker: plan.speaker, language: plan.language, source: plan.source },
+          extra: { text: plan.text, voice, speaker: plan.speaker, language: plan.language, rate: String(body?.rate || ""), pitch: String(body?.pitch || "") } });
+        kickMovieMediaWorker();
+        return json(res, 202, { job, provider: "edge-tts", model: voice, plan,
+          message: `${kind === "narration" ? "Narration" : "Dialogue"} queued${plan.speaker ? ` for ${plan.speaker}` : ""} (source: ${plan.source}). It renders when the previous media job finishes.` });
+      } catch (e) { return json(res, 400, { error: e.message }); }
+    }
+    // Cancel a queued/running job, or re-queue a failed/cancelled one with its
+    // ORIGINAL prompt and settings (a retry never silently changes the spec).
+    const movieJobAction = p.match(/^\/api\/movie\/shots\/([^/]+)\/jobs\/([^/]+)\/(cancel|retry)$/);
+    if (movieJobAction && req.method === "POST") {
+      const shotId = decodeURIComponent(movieJobAction[1]), jobId = decodeURIComponent(movieJobAction[2]), action = movieJobAction[3];
+      const found = findMovieShot(shotId);
+      if (!found) return json(res, 404, { error: "Movie shot not found" });
+      const job = getMovieJob(jobId);
+      if (!job || job.shot_id !== shotId) return json(res, 404, { error: "Generation job not found for this shot" });
+      if (action === "cancel") {
+        if (job.status === "running") {
+          movieCancelledJobs.add(jobId);
+          const proc = movieGenerationProcesses.get(jobId);
+          try { proc?.kill(); } catch { /* already gone */ }
         }
-        movieGenerationProcesses.set(job.job_id, proc);
-        let log = "";
-        proc.stdout?.on("data", (chunk) => { log = `${log}${chunk}`.slice(-12000); });
-        proc.stderr?.on("data", (chunk) => { log = `${log}${chunk}`.slice(-12000); });
-        proc.on("error", (error) => {
-          movieGenerationProcesses.delete(job.job_id);
-          updateMovieJob(job.job_id, { status: "failed", error: String(error.message || error).slice(-1000) });
-        });
-        proc.on("close", (code) => {
-          movieGenerationProcesses.delete(job.job_id);
-          if (code === 0 && fs.existsSync(output)) {
-            addMovieShotAsset({ shot_id: shotId, job_id: job.job_id, kind: "keyframe", version, file_path: relativeOutput,
-              prompt, workflow: workflow.id, model: workflow.model });
-            updateMovieJob(job.job_id, { status: "review", asset_path: relativeOutput });
-          } else updateMovieJob(job.job_id, { status: "failed", error: (log || `renderer exited with code ${code}`).slice(-1000) });
-        });
-        return json(res, 202, { job, workflow: workflow.id, model: workflow.model, message: `Keyframe generation started with ${characterPackets.length} character packet(s), ${environment.locations.length} location reference(s), and ${environment.objects.length} object reference(s). The result will appear here for review when rendering completes.` });
-      } catch (e) { return json(res, 409, { error: e.message }); }
+        try { return json(res, 200, { job: cancelMovieJob(jobId) }); }
+        catch (error) { return json(res, 409, { error: error.message }); }
+      }
+      try { const job2 = retryMovieJob(jobId); kickMovieMediaWorker(); return json(res, 200, { job: job2 }); }
+      catch (error) { return json(res, 409, { error: error.message }); }
+    }
+    // Scene-level "generate all": queue a keyframe for EVERY shot in the scene
+    // that does not already have one in flight. The pump renders them one at a
+    // time; shots that fail a gate are REPORTED, never silently skipped.
+    const movieSceneGenerate = p.match(/^\/api\/movie\/scenes\/([^/]+)\/generate$/);
+    if (movieSceneGenerate && req.method === "POST") {
+      const found = findMovieScene(decodeURIComponent(movieSceneGenerate[1]));
+      if (!found) return json(res, 404, { error: "Movie scene not found" });
+      const { project, scene } = found;
+      const body = await readJson(req).catch(() => ({}));
+      const kinds = (Array.isArray(body?.kinds) ? body.kinds : ["keyframe"]).filter((kind) => ["keyframe", "clip", "narration", "dialogue"].includes(kind));
+      if (!kinds.includes("keyframe")) return json(res, 400, { error: "Scene generation currently supports the keyframe stage (kinds: keyframe)" });
+      const queued = [], skipped = [];
+      for (const shot of scene.shots || []) {
+        try {
+          const result = await queueMovieKeyframe({ project, scene, shot });
+          queued.push({ shot_id: shot.shot_id, job_id: result.job.job_id });
+        } catch (error) { skipped.push({ shot_id: shot.shot_id, reason: String(error.message || error) }); }
+      }
+      if (queued.length) kickMovieMediaWorker();
+      return json(res, queued.length ? 202 : 409, { queued, skipped,
+        message: queued.length
+          ? `${queued.length} keyframe(s) queued for scene ${scene.scene_number}; ${skipped.length} shot(s) skipped with reasons. They render one at a time.`
+          : `No keyframe was queued: every shot in scene ${scene.scene_number} was skipped (see reasons).` });
+    }
+    // Honest provider availability for the media panel: ComfyUI (images and
+    // video) and the local edge-tts CLI (speech) are probed independently.
+    if (p === "/api/movie/media-capabilities" && req.method === "GET") {
+      const comfy = await directorComfyProbe();
+      const tts = edgeTtsAvailable();
+      return json(res, 200, {
+        image: { provider: "comfyui", workflow: resolveImageWorkflow("flux", "flux").id, available: comfy.up, detail: comfy.up ? "" : comfy.error },
+        video: (() => { try { const info = movieVideoWorkflowInfo(); return { provider: "comfyui", workflow: info.workflow, model: info.model, available: comfy.up, detail: comfy.up ? "" : comfy.error }; }
+          catch (error) { return { provider: "comfyui", workflow: "", model: "", available: false, detail: String(error.message || error) }; } })(),
+        audio: { provider: "edge-tts", workflow: "edge-tts", available: tts.ok, detail: tts.ok ? "" : tts.detail },
+      });
     }
     if (movieShotAction && req.method === "GET" && movieShotAction[2] === "assets") {
       const found = findMovieShot(decodeURIComponent(movieShotAction[1]));
@@ -6598,7 +6891,11 @@ const server = http.createServer(async (req, res) => {
     }
     const movieShotAssetRoute = p.match(/^\/api\/movie\/shot-assets\/([^/]+)\/(approve|reject|image|media|delete)$/);
     if (movieShotAssetRoute && req.method === "POST" && !["image", "media", "delete"].includes(movieShotAssetRoute[2])) {
-      try { return json(res, 200, reviewMovieShotAsset(decodeURIComponent(movieShotAssetRoute[1]), movieShotAssetRoute[2])); }
+      // The URL carries the VERB (approve/reject); the store validates the
+      // ADJECTIVE (approved/rejected) — exactly like the character-reference
+      // route above. Without this mapping every media approval failed 400.
+      const status = movieShotAssetRoute[2] === "approve" ? "approved" : "rejected";
+      try { return json(res, 200, reviewMovieShotAsset(decodeURIComponent(movieShotAssetRoute[1]), status)); }
       catch (e) { return json(res, 400, { error: e.message }); }
     }
     if (movieShotAssetRoute && req.method === "DELETE" && movieShotAssetRoute[2] === "delete") {

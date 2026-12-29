@@ -355,7 +355,7 @@ function Studio({ user, onLogout, theme, onToggleTheme, draftBg, draftBtn, onDra
   const [directorProjectProgress, setDirectorProjectProgress] = useState<Record<string, { directorId: string; scenesGenerated: number; scenesTotal: number; shotsGenerated: number; shotsTotal: number; assetsGenerated: number; assetsTotal: number; images: number; videos: number }>>({});
   const [directorBoardRequest, setDirectorBoardRequest] = useState<{ id: string; nonce: number } | null>(null);
   const [directorSelectedBoardId, setDirectorSelectedBoardId] = useState<string | null>(null);
-  const [view, setView] = useState<"home" | "workspace" | "resource" | "director" | "movie" | "song" | "documentary" | "database" | "components" | "settings">("home");
+  const [view, setView] = useState<"home" | "workspace" | "resource" | "director" | "movie" | "song" | "documentary" | "reference" | "database" | "components" | "settings">("home");
   const [name, setName] = useState("");
   const [cfg, setCfg] = useState<Scenario | null>(null);
   const [cfgLoading, setCfgLoading] = useState(false);
@@ -2409,7 +2409,7 @@ function Studio({ user, onLogout, theme, onToggleTheme, draftBg, draftBtn, onDra
               onRegen={(kind, index) => handleRegen(kind, index, cutFormat === "vertical" ? "vertical" : undefined)}
               onStitch={() => requestRun({ stitch: true, ...cutFormatParam })}
               onDialogue={(index) => requestRun({ mode: "dialogue", beats: String(index), noStitch: true, ...cutFormatParam })}
-              runBusy={runActive}
+              runBusy={runActive || !!serverRun}
               runQueue={runQueue}
             />
           )}
@@ -2422,7 +2422,7 @@ function Studio({ user, onLogout, theme, onToggleTheme, draftBg, draftBtn, onDra
               engine={engine}
               refreshKey={refreshKey}
               totalScenes={editor && Array.isArray(editor.config.sequence) ? editor.config.sequence.length : null}
-              runBusy={runActive}
+              runBusy={runActive || !!serverRun}
               verticalGenerating={runActive && runFormat === "vertical" && runScenario === contentName}
               onCreate={() => requestRun({ format: "vertical" })}
             />

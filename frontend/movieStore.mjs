@@ -54,6 +54,17 @@ CREATE TABLE IF NOT EXISTS movie_screenplays (
   screenplay_text TEXT NOT NULL DEFAULT '', genre TEXT NOT NULL DEFAULT '', status TEXT NOT NULL DEFAULT 'draft',
   updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
+CREATE TABLE IF NOT EXISTS movie_story_analyses (
+  analysis_id TEXT PRIMARY KEY, movie_id TEXT NOT NULL REFERENCES movie_projects(movie_id) ON DELETE CASCADE,
+  source_text TEXT NOT NULL, result_json TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'review',
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE TABLE IF NOT EXISTS movie_story_drafts (
+  movie_id TEXT PRIMARY KEY REFERENCES movie_projects(movie_id) ON DELETE CASCADE,
+  title TEXT NOT NULL DEFAULT '', description TEXT NOT NULL DEFAULT '', source_text TEXT NOT NULL DEFAULT '',
+  language TEXT NOT NULL DEFAULT 'auto', version INTEGER NOT NULL DEFAULT 1, updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS movie_story_analyses_project_idx ON movie_story_analyses(movie_id,created_at DESC);
 CREATE TABLE IF NOT EXISTS movie_scenes (
   scene_id TEXT PRIMARY KEY, movie_id TEXT NOT NULL REFERENCES movie_projects(movie_id) ON DELETE CASCADE,
   scene_number INTEGER NOT NULL, title TEXT NOT NULL, location TEXT NOT NULL DEFAULT '', time_of_day TEXT NOT NULL DEFAULT '',
@@ -81,12 +92,14 @@ CREATE TABLE IF NOT EXISTS movie_generation_jobs (
   job_id TEXT PRIMARY KEY, movie_id TEXT NOT NULL REFERENCES movie_projects(movie_id) ON DELETE CASCADE,
   shot_id TEXT NOT NULL REFERENCES movie_shots(shot_id) ON DELETE CASCADE, kind TEXT NOT NULL,
   status TEXT NOT NULL DEFAULT 'queued', prompt TEXT NOT NULL, workflow TEXT NOT NULL, model TEXT NOT NULL,
+  provider TEXT NOT NULL DEFAULT 'comfyui', settings_json TEXT NOT NULL DEFAULT '{}',
   asset_path TEXT, error TEXT, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 CREATE TABLE IF NOT EXISTS movie_shot_assets (
   asset_id TEXT PRIMARY KEY, shot_id TEXT NOT NULL REFERENCES movie_shots(shot_id) ON DELETE CASCADE,
   job_id TEXT NOT NULL REFERENCES movie_generation_jobs(job_id) ON DELETE CASCADE, kind TEXT NOT NULL,
   version INTEGER NOT NULL, file_path TEXT NOT NULL, prompt TEXT NOT NULL, workflow TEXT NOT NULL, model TEXT NOT NULL,
+  provider TEXT NOT NULL DEFAULT 'comfyui', settings_json TEXT NOT NULL DEFAULT '{}',
   status TEXT NOT NULL DEFAULT 'review', created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, UNIQUE(shot_id,kind,version)
 );
 CREATE INDEX IF NOT EXISTS movie_characters_movie_idx ON movie_characters(movie_id);
@@ -101,6 +114,12 @@ try { movieDb.exec("ALTER TABLE movie_character_references ADD COLUMN source_boa
 try { movieDb.exec("ALTER TABLE movie_character_references ADD COLUMN source_asset_id TEXT"); } catch { /* already migrated */ }
 try { movieDb.exec("ALTER TABLE movie_shots ADD COLUMN location_ids_json TEXT NOT NULL DEFAULT '[]'"); } catch { /* already migrated */ }
 try { movieDb.exec("ALTER TABLE movie_shots ADD COLUMN object_ids_json TEXT NOT NULL DEFAULT '[]'"); } catch { /* already migrated */ }
+// Phase 5: a generated output must keep the settings and provider that made
+// it (project/scene/shot stay a JOIN away — shot_id is the foreign key).
+try { movieDb.exec("ALTER TABLE movie_shot_assets ADD COLUMN provider TEXT NOT NULL DEFAULT 'comfyui'"); } catch { /* already migrated */ }
+try { movieDb.exec("ALTER TABLE movie_shot_assets ADD COLUMN settings_json TEXT NOT NULL DEFAULT '{}'"); } catch { /* already migrated */ }
+try { movieDb.exec("ALTER TABLE movie_generation_jobs ADD COLUMN settings_json TEXT NOT NULL DEFAULT '{}'"); } catch { /* already migrated */ }
+try { movieDb.exec("ALTER TABLE movie_generation_jobs ADD COLUMN provider TEXT NOT NULL DEFAULT 'comfyui'"); } catch { /* already migrated */ }
 
 function characterRow(row) {
   if (!row) return null;
@@ -126,7 +145,47 @@ export function getMovieProject(id) {
     state_snapshots: movieDb.prepare("SELECT * FROM movie_character_state_snapshots WHERE scene_id=? ORDER BY character_id,version").all(scene.scene_id).map((row) => ({ ...row, state: JSON.parse(row.state_json), approved: !!row.approved })),
   }));
   return { ...project, screenplay, scenes, characters: movieDb.prepare("SELECT * FROM movie_characters WHERE movie_id=? ORDER BY created_at").all(id).map(characterRow),
-    environment_assets: listMovieEnvironmentAssets(id) };
+    environment_assets: listMovieEnvironmentAssets(id), story_draft: movieDb.prepare("SELECT * FROM movie_story_drafts WHERE movie_id=?").get(id)||null,
+    story_analyses: movieDb.prepare("SELECT analysis_id,source_text,result_json,status,created_at FROM movie_story_analyses WHERE movie_id=? ORDER BY created_at DESC").all(id).map(row=>({...row,result:JSON.parse(row.result_json)})) };
+}
+export function saveMovieStoryAnalysis(movieId, sourceText, result) {
+  if (!movieDb.prepare("SELECT 1 FROM movie_projects WHERE movie_id=?").get(movieId)) throw new Error("Movie not found");
+  const analysisId=`STORY_${cryptoRandom()}`;
+  movieDb.prepare("INSERT INTO movie_story_analyses(analysis_id,movie_id,source_text,result_json) VALUES(?,?,?,?)")
+    .run(analysisId,movieId,sourceText,JSON.stringify(result));
+  return movieDb.prepare("SELECT analysis_id,source_text,result_json,status,created_at FROM movie_story_analyses WHERE analysis_id=?").get(analysisId);
+}
+export function populateMovieDraftAssets(movieId, result={}) {
+  const nameOf=x=>String(x?.name||x?.canonical_name||x?.title||"").trim();
+  const arrays={characters:result.characters||[],locations:result.locations||[],objects:[...(result.objects||[]),...(result.props||[])],costumes:result.costumes||[]};
+  const linked={characters:[],locations:[],objects:[],costumes:[]};
+  movieDb.exec("BEGIN IMMEDIATE");
+  try {
+    for(const row of arrays.characters){const name=nameOf(row);if(!name)continue;let found=movieDb.prepare("SELECT character_id FROM movie_characters WHERE movie_id=? AND lower(trim(name))=lower(trim(?))").get(movieId,name);if(!found){const id=`CHAR_${String(movieDb.prepare("SELECT COALESCE(MAX(CAST(substr(character_id,6) AS INTEGER)),0)+1 n FROM movie_characters").get().n).padStart(3,"0")}`;const identity={};for(const [k,v] of Object.entries(row.appearance||row.physical_appearance||{}))identity[k]=typeof v==="string"?v:JSON.stringify(v);const d=String(row.description||row.physical_description||row.appearance_description||"");movieDb.prepare("INSERT INTO movie_characters(character_id,movie_id,name,identity_json,personality,background,relationships_json,description,approval_status) VALUES(?,?,?,?,?,?,?,?, 'draft')").run(id,movieId,name,JSON.stringify(identity),String(row.personality||row.behavior||""),String(row.background||row.role||""),JSON.stringify(row.relationships||[]),d);movieDb.prepare("INSERT INTO movie_identity_versions(character_id,version,identity_json) VALUES(?,1,?)").run(id,JSON.stringify(identity));found={character_id:id};}linked.characters.push({name,character_id:found.character_id});}
+    const asset=(kind,row)=>{const name=nameOf(row);if(!name)return;let found=movieDb.prepare("SELECT asset_id FROM movie_environment_assets WHERE movie_id=? AND kind=? AND lower(trim(name))=lower(trim(?))").get(movieId,kind,name);if(!found){const id=`${kind==="location"?"LOC":"OBJ"}_${cryptoRandom()}`;movieDb.prepare("INSERT INTO movie_environment_assets(asset_id,movie_id,kind,name,description,aliases_json,approval_status) VALUES(?,?,?,?,?,?, 'draft')").run(id,movieId,kind,name,String(row.description||row.physical_appearance||row.environment||""),JSON.stringify(row.aliases||[]));found={asset_id:id};}linked[kind==="location"?"locations":"objects"].push({name,asset_id:found.asset_id});};
+    for(const row of arrays.locations)asset("location",row);for(const row of arrays.objects)asset("object",row);
+    for(const row of arrays.costumes){const name=nameOf(row);if(!name)continue;const char=linked.characters.find(x=>x.name.toLocaleLowerCase()===String(row.character||row.character_name||"").toLocaleLowerCase());if(!char)continue;let found=movieDb.prepare("SELECT costume_id FROM movie_costumes WHERE character_id=? AND lower(trim(name))=lower(trim(?))").get(char.character_id,name);if(!found){const id=`COST_${cryptoRandom()}`;movieDb.prepare("INSERT INTO movie_costumes(costume_id,character_id,name,description,color,fabric,accessories,approval_status) VALUES(?,?,?,?,?,?,?,'draft')").run(id,char.character_id,name,String(row.description||row.outfit||""),String(row.color||""),String(row.material||row.fabric||""),Array.isArray(row.accessories)?row.accessories.join(", "):String(row.accessories||""));found={costume_id:id};}linked.costumes.push({name,costume_id:found.costume_id});}
+    movieDb.exec("COMMIT");
+  } catch(error){movieDb.exec("ROLLBACK");throw error;}
+  return linked;
+}
+export function saveMovieStoryDraft(movieId, draft={}) {
+  if (!movieDb.prepare("SELECT 1 FROM movie_projects WHERE movie_id=?").get(movieId)) throw new Error("Movie not found");
+  const prior=movieDb.prepare("SELECT version FROM movie_story_drafts WHERE movie_id=?").get(movieId);
+  movieDb.prepare(`INSERT INTO movie_story_drafts(movie_id,title,description,source_text,language,version,updated_at) VALUES(?,?,?,?,?,?,CURRENT_TIMESTAMP)
+    ON CONFLICT(movie_id) DO UPDATE SET title=excluded.title,description=excluded.description,source_text=excluded.source_text,language=excluded.language,version=excluded.version,updated_at=CURRENT_TIMESTAMP`)
+    .run(movieId,String(draft.title||""),String(draft.description||""),String(draft.source_text||""),String(draft.language||"auto"),prior?prior.version+1:1);
+  return movieDb.prepare("SELECT * FROM movie_story_drafts WHERE movie_id=?").get(movieId);
+}
+export function reviewMovieStoryEntity(analysisId, index, patch={}) {
+  const row=movieDb.prepare("SELECT result_json FROM movie_story_analyses WHERE analysis_id=?").get(analysisId);
+  if(!row) throw new Error("Story analysis not found");
+  const result=JSON.parse(row.result_json), categories=["characters","locations","objects","props","costumes","scenes","events","dialogue"];
+  const category=String(patch.category||""); if(!categories.includes(category)) throw new Error("Unsupported extracted entity category");
+  const i=Number(index), list=result[category]; if(!Array.isArray(list)||!list[i]) throw new Error("Extracted entity not found");
+  const current=list[i]; list[i]={...current,...(patch.entity||{}),review_status:patch.status||current.review_status||"pending",uncertain:patch.uncertain===undefined?!!current.uncertain:!!patch.uncertain};
+  movieDb.prepare("UPDATE movie_story_analyses SET result_json=? WHERE analysis_id=?").run(JSON.stringify(result),analysisId);
+  return list[i];
 }
 export function saveMovieProduction(movieId, screenplay, scenes) {
   if (!movieDb.prepare("SELECT 1 FROM movie_projects WHERE movie_id=?").get(movieId)) throw new Error("Movie not found");
@@ -311,31 +370,94 @@ export function setMovieEnvironmentLock(id, locked) {
     .run(locked?1:0,locked?"approved":"draft",id);
   return environmentAssetRow(movieDb.prepare("SELECT * FROM movie_environment_assets WHERE asset_id=?").get(id));
 }
-export function createMovieJob({ movie_id, shot_id, kind, prompt, workflow, model }) {
+export function createMovieJob({ movie_id, shot_id, kind, prompt, workflow, model, provider = "comfyui", settings = {} }) {
   const job_id = `MJOB_${cryptoRandom()}`;
-  movieDb.prepare(`INSERT INTO movie_generation_jobs(job_id,movie_id,shot_id,kind,status,prompt,workflow,model)
-    VALUES(?,?,?,?,'queued',?,?,?)`).run(job_id,movie_id,shot_id,kind,prompt,workflow,model);
-  return movieDb.prepare("SELECT * FROM movie_generation_jobs WHERE job_id=?").get(job_id);
+  movieDb.prepare(`INSERT INTO movie_generation_jobs(job_id,movie_id,shot_id,kind,status,prompt,workflow,model,provider,settings_json)
+    VALUES(?,?,?,?,'queued',?,?,?,?,?)`).run(job_id,movie_id,shot_id,kind,prompt,workflow,model,provider,JSON.stringify(settings ?? {}));
+  return getMovieJob(job_id);
+}
+export function getMovieJob(jobId) {
+  const row = movieDb.prepare("SELECT * FROM movie_generation_jobs WHERE job_id=?").get(jobId);
+  return row ? withJobSettings(row) : null;
+}
+function withJobSettings(row) {
+  let settings = {};
+  try { settings = JSON.parse(row.settings_json || "{}"); } catch { settings = {}; }
+  const { settings_json, ...rest } = row;
+  return { ...rest, settings };
+}
+/** Oldest queued Movie job — the single-flight pump runs exactly one at a time. */
+export function nextQueuedMovieJob() {
+  const row = movieDb.prepare(`SELECT * FROM movie_generation_jobs WHERE status='queued'
+    ORDER BY created_at ASC, rowid ASC LIMIT 1`).get();
+  return row ? withJobSettings(row) : null;
+}
+export function queuedMovieJobCount() {
+  return movieDb.prepare("SELECT COUNT(*) n FROM movie_generation_jobs WHERE status='queued'").get().n;
+}
+/** Cancel a queued job outright, or flag a running one for its process kill. */
+export function cancelMovieJob(jobId) {
+  const row = movieDb.prepare("SELECT * FROM movie_generation_jobs WHERE job_id=?").get(jobId);
+  if (!row) return null;
+  if (row.status === "queued") {
+    movieDb.prepare("UPDATE movie_generation_jobs SET status='cancelled',error=?,updated_at=CURRENT_TIMESTAMP WHERE job_id=?")
+      .run("Cancelled before rendering started", jobId);
+  } else if (row.status === "running") {
+    movieDb.prepare("UPDATE movie_generation_jobs SET error=?,updated_at=CURRENT_TIMESTAMP WHERE job_id=?")
+      .run("Cancellation requested", jobId);
+  } else return null;
+  return getMovieJob(jobId);
+}
+/** Re-queue a failed/cancelled job with its ORIGINAL prompt and settings. */
+export function retryMovieJob(jobId) {
+  const row = movieDb.prepare("SELECT * FROM movie_generation_jobs WHERE job_id=?").get(jobId);
+  if (!row) return null;
+  if (!["failed", "cancelled"].includes(row.status)) throw new Error(`Job ${jobId} is ${row.status}; only failed or cancelled jobs can be retried`);
+  movieDb.prepare("UPDATE movie_generation_jobs SET status='queued',error=NULL,updated_at=CURRENT_TIMESTAMP WHERE job_id=?").run(jobId);
+  return getMovieJob(jobId);
 }
 export function updateMovieJob(jobId, { status, error = null, asset_path = null }) {
   movieDb.prepare(`UPDATE movie_generation_jobs SET status=?,error=?,asset_path=COALESCE(?,asset_path),updated_at=CURRENT_TIMESTAMP WHERE job_id=?`)
     .run(status,error,asset_path,jobId);
-  return movieDb.prepare("SELECT * FROM movie_generation_jobs WHERE job_id=?").get(jobId);
+  return getMovieJob(jobId);
 }
-export function addMovieShotAsset({ shot_id, job_id, kind, version, file_path, prompt, workflow, model }) {
+export function addMovieShotAsset({ shot_id, job_id, kind, version, file_path, prompt, workflow, model, provider = "comfyui", settings = {} }) {
   const asset_id = `MASS_${cryptoRandom()}`;
-  movieDb.prepare(`INSERT INTO movie_shot_assets(asset_id,shot_id,job_id,kind,version,file_path,prompt,workflow,model,status)
-    VALUES(?,?,?,?,?,?,?,?,?,'review')`).run(asset_id,shot_id,job_id,kind,version,file_path,prompt,workflow,model);
-  return movieDb.prepare("SELECT * FROM movie_shot_assets WHERE asset_id=?").get(asset_id);
+  movieDb.prepare(`INSERT INTO movie_shot_assets(asset_id,shot_id,job_id,kind,version,file_path,prompt,workflow,model,provider,settings_json,status)
+    VALUES(?,?,?,?,?,?,?,?,?,?,?,'review')`).run(asset_id,shot_id,job_id,kind,version,file_path,prompt,workflow,model,provider,JSON.stringify(settings ?? {}));
+  return getMovieShotAsset(asset_id);
+}
+export function listMovieShotAssets(shotId) {
+  return movieDb.prepare("SELECT * FROM movie_shot_assets WHERE shot_id=? ORDER BY kind,version DESC").all(shotId).map(withAssetSettings);
+}
+/** Newest version of one kind on a shot (undefined when none exist). */
+export function latestMovieShotAsset(shotId, kind) {
+  const row = movieDb.prepare("SELECT * FROM movie_shot_assets WHERE shot_id=? AND kind=? ORDER BY version DESC LIMIT 1").get(shotId, kind);
+  return row ? withAssetSettings(row) : undefined;
+}
+/** Newest APPROVED version of one kind on a shot — the clip's input gate. */
+export function approvedMovieShotAsset(shotId, kind) {
+  const row = movieDb.prepare("SELECT * FROM movie_shot_assets WHERE shot_id=? AND kind=? AND status='approved' ORDER BY version DESC LIMIT 1").get(shotId, kind);
+  return row ? withAssetSettings(row) : undefined;
+}
+export function nextMovieAssetVersion(shotId, kind) {
+  return Number(movieDb.prepare("SELECT COALESCE(MAX(version),0)+1 AS n FROM movie_shot_assets WHERE shot_id=? AND kind=?").get(shotId, kind).n);
+}
+function withAssetSettings(row) {
+  if (!row) return row;
+  let settings = {};
+  try { settings = JSON.parse(row.settings_json || "{}"); } catch { settings = {}; }
+  const { settings_json, ...rest } = row;
+  return { ...rest, settings };
 }
 export function listMovieJobs(movieId) {
   return {
-    jobs: movieDb.prepare("SELECT * FROM movie_generation_jobs WHERE movie_id=? ORDER BY created_at DESC").all(movieId),
+    jobs: movieDb.prepare("SELECT * FROM movie_generation_jobs WHERE movie_id=? ORDER BY created_at DESC").all(movieId).map(withJobSettings),
     assets: movieDb.prepare(`SELECT a.* FROM movie_shot_assets a JOIN movie_shots s USING(shot_id) JOIN movie_scenes c USING(scene_id)
-      WHERE c.movie_id=? ORDER BY a.created_at DESC`).all(movieId),
+      WHERE c.movie_id=? ORDER BY a.created_at DESC`).all(movieId).map(withAssetSettings),
   };
 }
-export function getMovieShotAsset(assetId) { return movieDb.prepare("SELECT * FROM movie_shot_assets WHERE asset_id=?").get(assetId); }
+export function getMovieShotAsset(assetId) { return withAssetSettings(movieDb.prepare("SELECT * FROM movie_shot_assets WHERE asset_id=?").get(assetId)); }
 export function deleteMovieShotAsset(assetId) {
   const asset = getMovieShotAsset(assetId);
   if (!asset) return null;
